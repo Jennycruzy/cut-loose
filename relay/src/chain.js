@@ -4,14 +4,28 @@ import { parseTx } from './limits.js';
 
 // runGnokey runs one gnokey command with the key password on stdin and returns
 // its combined output. Only this module touches the key.
-function run(bin, args, stdin) {
+// A command that has not finished in timeoutMs is killed and refused, so one
+// stuck node call can never hold the queue for everyone behind it.
+export function run(bin, args, stdin, timeoutMs = 110000) {
   return new Promise((resolve, reject) => {
     const p = spawn(bin, args, { stdio: ['pipe', 'pipe', 'pipe'] });
     let out = '';
+    let done = false;
+    const timer = setTimeout(() => {
+      done = true;
+      p.kill('SIGKILL');
+      reject(new Error('The test network took too long to answer.'));
+    }, timeoutMs);
     p.stdout.on('data', (d) => (out += d));
     p.stderr.on('data', (d) => (out += d));
-    p.on('error', reject);
-    p.on('close', () => resolve(out));
+    p.on('error', (e) => {
+      clearTimeout(timer);
+      if (!done) reject(e);
+    });
+    p.on('close', () => {
+      clearTimeout(timer);
+      if (!done) resolve(out);
+    });
     p.stdin.end(stdin || '');
   });
 }
@@ -42,7 +56,7 @@ export class Chain {
     ];
     for (const x of args) a.push('-args', String(x));
     a.push(c.keyName);
-    const out = await run(c.gnokey, a, this.password());
+    const out = await run(c.gnokey, a, this.password(), c.timeoutMs);
     return parseTx(out);
   }
   async balance() {

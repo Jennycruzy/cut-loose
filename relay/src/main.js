@@ -23,6 +23,7 @@ const cfg = {
   explorer: env.CUTLOOSE_EXPLORER || 'https://gnoscan.io',
   gasFee: env.CUTLOOSE_GAS_FEE || '30000ugnot',
   gasWanted: Number(env.CUTLOOSE_GAS_WANTED || 30000000),
+  timeoutMs: Number(env.CUTLOOSE_NODE_TIMEOUT_MS || 110000), // a node call longer than this is killed
   maxDeposit: env.CUTLOOSE_MAX_DEPOSIT || '5000000ugnot',
   budgetUgnot: Number(env.CUTLOOSE_BUDGET_UGNOT || 20000000),
   ipPerMinute: Number(env.CUTLOOSE_IP_PER_MIN || 20),

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp } from '../src/server.js';
+import { run } from '../src/chain.js';
 import { SlidingWindow, Budget, parseTx, explorerLink, validateToken, validateLevel, validateRope } from '../src/limits.js';
 
 test('tokens: 8 to 32 characters of a-z and 0-9', () => {
@@ -239,4 +240,11 @@ test('a body that is not JSON or is too large is refused', async () => {
   const big = await fetch(base + '/api/hang', { method: 'POST', body: 'x'.repeat(5000) });
   assert.equal(big.status, 413);
   await app.close();
+});
+
+test('a node call that does not finish is killed and refused, not waited on for ever', async () => {
+  const t0 = Date.now();
+  await assert.rejects(() => run('/bin/sleep', ['5'], '', 200), /took too long/);
+  assert.ok(Date.now() - t0 < 2000, 'refused soon after the limit');
+  assert.equal(await run('/bin/echo', ['fine'], '', 2000), 'fine\n');
 });
