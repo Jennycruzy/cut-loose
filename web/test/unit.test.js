@@ -147,6 +147,8 @@ test('relay refusals are put in plain words', () => {
   assert.match(plainError({ ok: false, code: 'chain_refused', error: 'that rope is already cut' }, 422), /already cut/);
   assert.match(plainError({ ok: false, code: 'chain_refused', error: 'no rig for this key' }, 422), /taken down/);
   assert.match(plainError({ ok: false, code: 'chain_unreachable', error: 'x' }, 502), /did not answer/);
+  assert.match(plainError({ ok: false, code: 'chain_refused', error: 'RPC error -32603 - Internal error: request timeout' }, 422), /slow to answer/);
+  assert.match(plainError({ ok: false, code: 'chain_unreachable', error: 'The test network took too long to answer.' }, 502), /slow to answer/);
   assert.match(plainError(null, 500), /Something went wrong/);
   assert.doesNotMatch(plainError({ ok: false, code: 'budget_used', error: '9999 ugnot balance' }, 429), /ugnot|balance/, 'no money figures in visitor messages');
 });

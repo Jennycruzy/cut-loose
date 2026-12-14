@@ -52,10 +52,14 @@ export function deposit(storageDelta) {
 // plainError turns a relay refusal into words a visitor can act on.
 export function plainError(body, status) {
   if (!body || body.ok !== false) return 'Something went wrong. Try again in a moment.';
+  if (/time.?out|timed out|took too long/i.test(body.error || '')) return 'The test network was slow to answer. Wait a few seconds and try again.';
   switch (body.code) {
     case 'ip_rate_limit':
     case 'token_rate_limit':
-      return 'You are going a little fast. Wait ' + Math.max(1, Math.ceil((body.retryAfterMs || 5000) / 1000)) + ' seconds and try again.';
+    {
+      const secs = Math.max(1, Math.ceil((body.retryAfterMs || 5000) / 1000));
+      return `You are going a little fast. Wait ${secs} ${secs === 1 ? 'second' : 'seconds'} and try again.`;
+    }
     case 'budget_used':
       return "The tavern's budget for today is used up. It opens again at 00:00 UTC.";
     case 'chain_unreachable':

@@ -280,7 +280,13 @@ async function startLevel(n) {
   $('#overlayText').textContent = `Hanging level ${n} on ${NET.label}. This takes a few seconds, because it is a real transaction.`;
   document.querySelectorAll('[data-level]').forEach((b) => b.setAttribute('aria-current', String(Number(b.dataset.level) === n)));
   try {
-    await api('/hang', { token: S.token, level: n });
+    try {
+      await api('/hang', { token: S.token, level: n });
+    } catch (e) {
+      // a slow node can answer late after the hang has landed: look before giving up
+      const there = await evalJSON(`Rig("${S.token}")`).catch(() => null);
+      if (!(there && there.level === n && !there.ropes.some((r) => r.cut))) throw e;
+    }
     $('#overlayText').textContent = 'Reading the chain for the number of every object…';
     const rig = await evalJSON(`Rig("${S.token}")`);
     S.ids = await walkRig(S.token, rig);
@@ -299,8 +305,9 @@ async function startLevel(n) {
   } catch (e) {
     $('#overlay').hidden = true;
     S.rig = null;
+    setPhase('idle');
+    await showPreview(n);
     showError(e.message || 'Something went wrong. Try again in a moment.');
-    showPreview(n);
   }
 }
 
