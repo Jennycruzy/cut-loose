@@ -1,0 +1,537 @@
+package rigging
+
+import (
+	"strconv"
+	"strings"
+	"testing"
+)
+
+func names(s Shape, ids []int) string {
+	var out []string
+	for _, id := range ids {
+		out = append(out, s.Things[id].Name)
+	}
+	return strings.Join(out, ",")
+}
+
+// checkShape verifies the rules every shape must keep: ropes and holds point
+// at things that exist, no two ropes share a slot, every non-hook thing has a
+// holder, and the rope count fits the cut mask.
+func checkShape(t *testing.T, s Shape) {
+	t.Helper()
+	n := len(s.Things)
+	if n == 0 {
+		t.Fatal("no things")
+	}
+	if len(s.Ropes) == 0 || len(s.Ropes) > 63 {
+		t.Fatalf("rope count %d does not fit the cut mask", len(s.Ropes))
+	}
+	held := make([]int, n)
+	slots := map[string]bool{}
+	names := map[string]bool{}
+	hooks := 0
+	for _, d := range s.Things {
+		if names[d.Name] {
+			t.Fatalf("name %q used twice", d.Name)
+		}
+		names[d.Name] = true
+		if d.Kind == KindHook {
+			hooks++
+		}
+	}
+	if hooks == 0 {
+		t.Fatal("no hook")
+	}
+	for i, rp := range s.Ropes {
+		if rp.From < 0 || rp.From >= n || rp.To < 0 || rp.To >= n {
+			t.Fatalf("rope %d points outside the shape", i)
+		}
+		if rp.From == rp.To {
+			t.Fatalf("rope %d holds its own thing", i)
+		}
+		if s.Things[rp.To].Kind == KindHook {
+			t.Fatalf("rope %d holds a hook", i)
+		}
+		key := strconv.Itoa(rp.From) + ":" + strconv.Itoa(rp.Slot)
+		if slots[key] {
+			t.Fatalf("rope %d reuses slot %s", i, key)
+		}
+		slots[key] = true
+		held[rp.To]++
+	}
+	for _, h := range s.Hidden {
+		if h.Thing < 0 || h.Thing >= n {
+			t.Fatalf("hidden hold on a thing that does not exist")
+		}
+		held[h.Thing]++
+	}
+	for i, d := range s.Things {
+		if d.Kind != KindHook && held[i] == 0 {
+			t.Fatalf("%s starts with nothing holding it", d.Name)
+		}
+	}
+}
+
+func TestLevelsAreValid(t *testing.T) {
+	for l := 1; l <= MaxLevel; l++ {
+		s := LevelShape(l, 20000)
+		if s.Level != l {
+			t.Fatalf("level %d reports level %d", l, s.Level)
+		}
+		if s.Title == "" || s.Lesson == "" {
+			t.Fatalf("level %d has no title or lesson", l)
+		}
+		checkShape(t, s)
+	}
+}
+
+func TestUnknownLevelPanics(t *testing.T) {
+	for _, l := range []int{0, 8, -1, 100} {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Fatalf("level %d should panic", l)
+				}
+			}()
+			LevelShape(l, 0)
+		}()
+	}
+}
+
+func TestTeachingLevelOrder(t *testing.T) {
+	if HasGhost(LevelShape(1, 0)) || HasGhost(LevelShape(2, 0)) || HasGhost(LevelShape(4, 0)) || HasGhost(LevelShape(5, 0)) {
+		t.Fatal("only levels 3 and 6 may hold a ghost pair")
+	}
+	if !HasGhost(LevelShape(3, 0)) || !HasGhost(LevelShape(6, 0)) {
+		t.Fatal("levels 3 and 6 must hold a ghost pair")
+	}
+	if len(LevelShape(1, 0).Hidden) != 0 || len(LevelShape(2, 0).Hidden) != 0 || len(LevelShape(3, 0).Hidden) != 0 {
+		t.Fatal("levels 1 to 3 have no hidden holds")
+	}
+	if len(LevelShape(4, 0).Hidden) == 0 {
+		t.Fatal("level 4 teaches the hidden hold")
+	}
+}
+
+// Every rope of every teaching level, against the answer worked out by hand.
+func TestPredictTeachingLevels(t *testing.T) {
+	cases := []struct {
+		level int
+		rope  int
+		want  string
+	}{
+		// level 1: plain fall
+		{1, 0, "Brass lantern,Oak barrel,Tin lantern,Ale keg"},
+		{1, 1, "Oak barrel,Ale keg"},
+		{1, 2, "Tin lantern"},
+		{1, 3, "Ale keg"},
+		{1, 4, "Inn sign"},
+		// level 2: shared hold
+		{2, 0, "Left lantern,Spare barrel"},
+		{2, 1, "Right lantern"},
+		{2, 2, ""},
+		{2, 3, ""},
+		{2, 4, "Spare barrel"},
+		// level 3: ghost pair
+		{3, 0, "Oak barrel,Spare keg"},
+		{3, 1, ""},
+		{3, 2, "Twin lantern B"},
+		{3, 3, ""},
+		{3, 4, "Spare keg"},
+		// level 4: hidden hold in the ledger
+		{4, 0, "Oak barrel,Brass lantern"},
+		{4, 1, "Brass lantern"},
+		{4, 2, ""},
+		// level 5: shared hold and a pocket
+		{5, 0, "Oak barrel"},
+		{5, 1, "Brass lantern"},
+		{5, 2, ""},
+		{5, 3, ""},
+		{5, 4, "Brass bell"},
+		{5, 5, ""},
+		// level 6: shared hold, ghost pair, key ring
+		{6, 0, "Oak barrel"},
+		{6, 1, "Brass lantern"},
+		{6, 2, ""},
+		{6, 3, ""},
+		{6, 4, "Brass bell"},
+		{6, 5, ""},
+		{6, 6, "Twin lantern B"},
+		{6, 7, ""},
+		{6, 8, ""},
+		{6, 9, "Inn sign"},
+	}
+	for _, c := range cases {
+		s := LevelShape(c.level, 0)
+		fall, why := Predict(s, 0, c.rope)
+		if why != "" {
+			t.Fatalf("level %d rope %d refused: %s", c.level, c.rope, why)
+		}
+		if got := names(s, fall); got != c.want {
+			t.Errorf("level %d rope %d: fall %q, want %q", c.level, c.rope, got, c.want)
+		}
+	}
+}
+
+func TestPredictRefusals(t *testing.T) {
+	s := LevelShape(1, 0)
+	if _, why := Predict(s, 0, -1); why != "no such rope" {
+		t.Fatalf("negative rope: %q", why)
+	}
+	if _, why := Predict(s, 0, len(s.Ropes)); why != "no such rope" {
+		t.Fatalf("rope past the end: %q", why)
+	}
+	if _, why := Predict(s, 1<<1, 1); why != "that rope is already cut" {
+		t.Fatalf("already cut: %q", why)
+	}
+	// rope 1 hangs from the brass lantern; cut rope 0 first and it fell with it.
+	if _, why := Predict(s, 1<<0, 1); why != "that rope fell with what held it" {
+		t.Fatalf("fell with parent: %q", why)
+	}
+}
+
+func TestPredictSequence(t *testing.T) {
+	// Level 2: cut both ropes into the chandelier, then it falls.
+	s := LevelShape(2, 0)
+	fall, _ := Predict(s, 1<<2, 3)
+	if got := names(s, fall); got != "Chandelier" {
+		t.Fatalf("second cut into the chandelier: %q", got)
+	}
+	// Cut the right rope first; then the left rope above the chandelier drops it too.
+	fall, _ = Predict(s, 1<<1, 0)
+	if got := names(s, fall); got != "Left lantern,Chandelier,Spare barrel" {
+		t.Fatalf("left hook after right: %q", got)
+	}
+	// Level 3: both ghosts survive every cut order.
+	g := LevelShape(3, 0)
+	dead := Dead(g, 1<<0|1<<1)
+	if dead[2] || dead[3] {
+		t.Fatal("ghost pair must not be swept")
+	}
+	if !dead[1] || !dead[4] {
+		t.Fatal("barrel and keg must be swept")
+	}
+}
+
+func TestPredictOrderDoesNotMatter(t *testing.T) {
+	for l := 1; l <= TeachingLevels; l++ {
+		s := LevelShape(l, 0)
+		n := len(s.Ropes)
+		for a := 0; a < n; a++ {
+			for b := 0; b < n; b++ {
+				if a == b {
+					continue
+				}
+				d1 := Dead(s, uint64(1)<<uint(a)|uint64(1)<<uint(b))
+				// cut a, then predict b on top of it
+				fa, why := Predict(s, uint64(1)<<uint(a), b)
+				da := Dead(s, uint64(1)<<uint(a))
+				if why != "" {
+					continue
+				}
+				for _, id := range fa {
+					da[id] = true
+				}
+				for i := range d1 {
+					if d1[i] != da[i] {
+						t.Fatalf("level %d ropes %d,%d: order changed the result", l, a, b)
+					}
+				}
+			}
+		}
+	}
+}
+
+func TestNightlyIsSeededByDay(t *testing.T) {
+	a := LevelShape(NightlyLevel, 20800)
+	b := LevelShape(NightlyLevel, 20800)
+	if JSONShape(a) != JSONShape(b) {
+		t.Fatal("the same day must give the same rigging")
+	}
+	differ := 0
+	for d := int64(1); d <= 30; d++ {
+		if JSONShape(LevelShape(NightlyLevel, 20800+d)) != JSONShape(a) {
+			differ++
+		}
+	}
+	if differ < 25 {
+		t.Fatalf("only %d of 30 other days differ", differ)
+	}
+	if a.Title != "Tonight's rigging" || a.Level != NightlyLevel {
+		t.Fatalf("title %q level %d", a.Title, a.Level)
+	}
+}
+
+func JSONShape(s Shape) string {
+	return LevelJSON(s) + names(s, nil) + Describe(s, nil)
+}
+
+func TestNightlyShapesAreValidAndLoopFree(t *testing.T) {
+	for day := int64(0); day < 400; day++ {
+		s := LevelShape(NightlyLevel, day)
+		checkShape(t, s)
+		if HasGhost(s) {
+			t.Fatalf("day %d: the nightly rigging must not hold a ghost pair", day)
+		}
+		if len(s.Hidden) == 0 {
+			t.Fatalf("day %d: the nightly rigging has no hidden hold", day)
+		}
+	}
+}
+
+func TestGenerateWithGhost(t *testing.T) {
+	ghosts := 0
+	for seed := int64(0); seed < 100; seed++ {
+		s := Generate(seed, Options{Ghost: true, Hidden: true})
+		checkShape(t, s)
+		if !HasGhost(s) {
+			t.Fatalf("seed %d: no ghost pair", seed)
+		}
+		ghosts++
+	}
+	if ghosts != 100 {
+		t.Fatal("expected a ghost in every shape")
+	}
+}
+
+func TestGenerateSizes(t *testing.T) {
+	minT, maxT := 1000, 0
+	for seed := int64(0); seed < 300; seed++ {
+		s := Generate(seed, Options{Ghost: true, Hidden: true})
+		if len(s.Things) < minT {
+			minT = len(s.Things)
+		}
+		if len(s.Things) > maxT {
+			maxT = len(s.Things)
+		}
+	}
+	if minT < 9 || maxT > 18 {
+		t.Fatalf("generated sizes %d..%d are out of the planned range", minT, maxT)
+	}
+}
+
+func TestGenerateUsesEveryHiddenPlace(t *testing.T) {
+	seen := map[string]bool{}
+	for seed := int64(0); seed < 200; seed++ {
+		for _, h := range Generate(seed, Options{Hidden: true}).Hidden {
+			seen[h.Where] = true
+		}
+	}
+	for _, w := range []string{WhereLedger, WherePocket, WhereRing} {
+		if !seen[w] {
+			t.Fatalf("no generated rigging used the %s", w)
+		}
+	}
+}
+
+func TestBuildMatchesShape(t *testing.T) {
+	for l := 1; l <= MaxLevel; l++ {
+		s := LevelShape(l, 20800)
+		rg := Build(s, 20800)
+		hooks := 0
+		for _, d := range s.Things {
+			if d.Kind == KindHook {
+				hooks++
+			}
+		}
+		if len(rg.Hooks) != hooks {
+			t.Fatalf("level %d: %d hooks built, want %d", l, len(rg.Hooks), hooks)
+		}
+		reached := rg.Reached(len(s.Things))
+		for i, ok := range reached {
+			if !ok {
+				t.Fatalf("level %d: %s is not reachable in a fresh rig", l, s.Things[i].Name)
+			}
+		}
+		for _, rp := range s.Ropes {
+			from := rg.Find(rp.From)
+			if from == nil || from.Holds[rp.Slot] == nil || from.Holds[rp.Slot].ID != rp.To {
+				t.Fatalf("level %d: rope %v is not built", l, rp)
+			}
+		}
+	}
+}
+
+func TestBuildPlacesHiddenHolds(t *testing.T) {
+	rg := Build(LevelShape(4, 0), 0)
+	if len(rg.Ledger) != 1 || rg.Ledger[0].Name != "Ale keg" || rg.Pocket != nil || rg.Ring != nil {
+		t.Fatal("level 4 keeps the ale keg in the ledger only")
+	}
+	rg = Build(LevelShape(5, 0), 0)
+	if rg.Pocket == nil || rg.Pocket.Size() != 1 || len(rg.Ledger) != 0 || rg.Ring != nil {
+		t.Fatal("level 5 keeps one thing in the pocket only")
+	}
+	if v := rg.Pocket.Get("p06"); v == nil || v.(*Thing).Name != "Ale keg" {
+		t.Fatal("the pocket holds the ale keg under its key")
+	}
+	rg = Build(LevelShape(6, 0), 0)
+	if rg.Ring == nil || len(rg.Ring) != 1 || rg.Ring["keeper"].Name != "Ale keg" {
+		t.Fatal("level 6 keeps the ale keg on the key ring")
+	}
+}
+
+func TestBuildRefusesUnknownPlace(t *testing.T) {
+	defer func() {
+		if recover() == nil {
+			t.Fatal("an unknown hiding place must panic")
+		}
+	}()
+	s := LevelShape(4, 0)
+	s.Hidden[0].Where = "boot"
+	Build(s, 0)
+}
+
+// Letting go of a rope in memory and asking what the rig still reaches. Reach
+// is not the chain's answer: a ghost pair is unreachable here and still stored
+// there. The predictor says who is swept; the rig says who is reachable.
+func TestReachAfterLetGo(t *testing.T) {
+	s := LevelShape(3, 0)
+	rg := Build(s, 0)
+	rg.Find(1).Holds[0] = nil // rope 1: barrel -> twin lantern A
+	reach := rg.Reached(len(s.Things))
+	if reach[2] || reach[3] {
+		t.Fatal("the twin lanterns are not reachable once the rope above them is cut")
+	}
+	if !reach[1] || !reach[4] {
+		t.Fatal("barrel and keg are still reachable")
+	}
+	fall, _ := Predict(s, 0, 1)
+	if len(fall) != 0 {
+		t.Fatal("the predictor says nothing is swept: the twins hold each other")
+	}
+}
+
+func TestHiddenHoldKeepsReach(t *testing.T) {
+	s := LevelShape(4, 0)
+	rg := Build(s, 0)
+	rg.Find(1).Holds[1] = nil
+	if !rg.Reached(len(s.Things))[3] {
+		t.Fatal("the ale keg is in the ledger and stays reachable")
+	}
+	rg.Ledger[0] = nil
+	if rg.Reached(len(s.Things))[3] {
+		t.Fatal("with the ledger entry gone the keg is unreachable")
+	}
+}
+
+func TestCutMask(t *testing.T) {
+	rg := &Rig{}
+	for i := 0; i < 63; i++ {
+		if rg.IsCut(i) {
+			t.Fatalf("rope %d starts cut", i)
+		}
+	}
+	rg.MarkCut(0)
+	rg.MarkCut(5)
+	rg.MarkCut(62)
+	for i := 0; i < 63; i++ {
+		want := i == 0 || i == 5 || i == 62
+		if rg.IsCut(i) != want {
+			t.Fatalf("rope %d cut=%v want %v", i, rg.IsCut(i), want)
+		}
+	}
+}
+
+func TestRngIsDeterministic(t *testing.T) {
+	a, b := newRng(7), newRng(7)
+	for i := 0; i < 50; i++ {
+		if a.next() != b.next() {
+			t.Fatal("same seed, different numbers")
+		}
+	}
+	c := newRng(8)
+	same := 0
+	d := newRng(7)
+	for i := 0; i < 50; i++ {
+		if c.next() == d.next() {
+			same++
+		}
+	}
+	if same > 2 {
+		t.Fatal("different seeds should give different numbers")
+	}
+	r := newRng(3)
+	for i := 0; i < 1000; i++ {
+		if v := r.n(5); v < 0 || v > 4 {
+			t.Fatalf("n(5) gave %d", v)
+		}
+	}
+}
+
+func TestJSON(t *testing.T) {
+	rg := Build(LevelShape(1, 0), 0)
+	rg.MarkCut(0)
+	rg.Find(0).Holds[0] = nil
+	j := rg.JSON("tok12345")
+	for _, want := range []string{
+		`"token":"tok12345"`, `"level":1`, `"title":"Plain fall"`,
+		`"name":"Brass lantern","reached":false`,
+		`"name":"Inn sign","reached":true`,
+		`{"rope":0,"from":0,"slot":0,"to":2,"cut":true}`,
+		`"hidden":[]`,
+	} {
+		if !strings.Contains(j, want) {
+			t.Errorf("JSON is missing %s\n%s", want, j)
+		}
+	}
+	if !strings.Contains(j, `"holds":[null]`) {
+		t.Errorf("the beam hook should hold a null slot after the cut\n%s", j)
+	}
+}
+
+func TestLevelJSON(t *testing.T) {
+	j := LevelJSON(LevelShape(3, 0))
+	want := `{"level":3,"title":"Ghost pair","lesson":"Two things tied only to each other never fall, even with nothing above them.","things":5,"ropes":5,"hidden":0,"ghost":true}`
+	if j != want {
+		t.Fatalf("got %s", j)
+	}
+}
+
+func TestLayoutFitsTheDrawing(t *testing.T) {
+	for l := 1; l <= MaxLevel; l++ {
+		s := LevelShape(l, 20800)
+		xs, ys, h := Layout(s)
+		seen := map[string]bool{}
+		for i := range xs {
+			if xs[i] <= 0 || xs[i] >= 640 || ys[i] <= 0 || ys[i] >= h {
+				t.Fatalf("level %d thing %d at %d,%d is outside 640x%d", l, i, xs[i], ys[i], h)
+			}
+			key := strconv.Itoa(xs[i]) + "," + strconv.Itoa(ys[i])
+			if seen[key] {
+				t.Fatalf("level %d: two things at %s", l, key)
+			}
+			seen[key] = true
+		}
+	}
+}
+
+func TestDraw(t *testing.T) {
+	s := LevelShape(3, 0)
+	svg := Draw(s, 1<<1, []bool{true, true, false, false, true})
+	if !strings.HasPrefix(svg, "<svg ") || !strings.HasSuffix(svg, "</svg>") {
+		t.Fatal("not an svg")
+	}
+	if strings.Count(svg, "<circle") != len(s.Things) || strings.Count(svg, "<line") != len(s.Ropes) {
+		t.Fatal("one circle per thing and one line per rope")
+	}
+	if strings.Count(svg, "stroke-dasharray=\"4 5\"") != 1 {
+		t.Fatal("exactly one cut rope is dashed")
+	}
+	if !strings.HasPrefix(DataURI(svg), "data:image/svg+xml;base64,") {
+		t.Fatal("data uri prefix")
+	}
+}
+
+func TestDescribe(t *testing.T) {
+	s := LevelShape(4, 0)
+	d := Describe(s, []bool{true, true, false, true})
+	if !strings.Contains(d, "- Oak barrel (barrel) holds Brass lantern on rope 1, Ale keg on rope 2. Reached.") {
+		t.Fatalf("barrel line wrong:\n%s", d)
+	}
+	if !strings.Contains(d, "- Ale keg (keg); also kept in the ledger. Reached.") {
+		t.Fatalf("keg line wrong:\n%s", d)
+	}
+	if !strings.Contains(d, "- Brass lantern (lantern). Not reached.") {
+		t.Fatalf("lantern line wrong:\n%s", d)
+	}
+}
