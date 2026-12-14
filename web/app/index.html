@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shrikhand&family=Jost:wght@400;600;700&family=Courier+Prime:wght@700&display=swap" rel="stylesheet">
+<title>Play · Cut Loose</title>
+<meta name="description" content="Call which things fall when one rope is cut. The chain answers.">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../css/site.css">
+</head>
+<body data-phase="idle">
+<a class="skip" href="#play">Skip to the game</a>
+<header class="top">
+  <a class="mark" href="../">Cut Loose</a><span class="net" id="net">on gno.land</span>
+  <nav class="nav" aria-label="Pages"><a href="./" aria-current="page">Play</a><a href="../proof/">Proof</a><a href="https://github.com/Jennycruzy/cut-loose" rel="noopener">GitHub</a></nav>
+</header>
+<main class="poster">
+  <div class="hero">
+    <section class="copy">
+      <h1 id="h1" class="app-title">Cut one rope. The chain decides what falls.</h1>
+      <p class="lede" id="lede">Call it, cut it, and let gno.land have the last word. Every cut is a real transaction.</p>
+      <nav class="levels" id="levels" aria-label="Levels"></nav>
+      <div class="card" id="intro">
+        <p class="ltitle">Level 1 first</p>
+        <p class="ask">Hang a rigging in the rafters. Then you call which things will fall, cut one rope, and the chain answers.</p>
+        <button class="btn" id="start" type="button">Hang level 1</button>
+      </div>
+      <div class="card" id="play" hidden>
+        <p class="ltitle" id="ltitle"></p>
+        <p class="ask" id="ask"></p>
+        <p class="calln" id="calln" aria-live="polite"></p>
+        <button class="btn" id="cut" type="button">Cut</button>
+        <p class="wait" id="wait" aria-live="polite"></p>
+        <div id="result" hidden>
+          <p class="score" id="score"></p>
+          <p class="surprise" id="surprise" hidden></p>
+          <p id="note"></p>
+          <p class="rmeta" id="lists"></p>
+          <p class="rmeta">Block <b id="block"></b> · tx <a id="tx" target="_blank" rel="noopener"></a></p>
+          <p id="bytes"></p>
+          <div class="row">
+            <button class="btn small" id="again" type="button">Cut another rope</button>
+            <button class="btn small alt" id="next" type="button">Next rigging</button>
+            <button class="btn small alt" id="replay" type="button">Hang this level again</button>
+          </div>
+        </div>
+      </div>
+      <p class="error" id="error" role="alert" hidden></p>
+      <p class="record" id="record"></p>
+    </section>
+    <figure class="stage sticky" id="stage">
+      <svg id="scene" viewBox="0 0 600 520" role="group" aria-label="The rafters, with things hanging on ropes"></svg>
+      <div class="overlay" id="overlay" hidden><div class="spinner" id="spin" aria-hidden="true"></div><p id="overlayText" role="status"></p></div>
+      <figcaption>Live on gno.land. Tags show the chain's own object numbers: tap things you think will fall, tap a rope to pick which one to cut.</figcaption>
+    </figure>
+  </div>
+</main>
+<section class="code"><p>This realm has no delete code. <code>Cut</code> runs one line:</p><pre class="line">*slot = nil</pre><p>The chain removes whatever nothing holds any more.</p></section>
+<footer class="foot"><a id="sourcelink" href="#" rel="noopener">Realm source on gnoweb</a><a href="../proof/">Receipts</a><a href="../">About</a></footer>
+<script type="module" src="../js/game.js"></script>
+</body>
+</html>
