@@ -49,9 +49,13 @@ export function thing(kind, n) {
 }
 
 // tag is the pill with the chain's own object number under a thing.
-export function tag(n, label, title) {
-  const w = Math.round(label.length * 9 + 24);
+// fs is the font size in scene units; the page raises it on small screens so the
+// tag is never under 12 px on the real display.
+export function tag(n, label, title, fs = 14.5) {
+  const k = fs / 14.5;
+  const w = Math.round((label.length * 9 + 24) * k);
+  const h = Math.round(26 * k);
   const x = n.x - w / 2;
   const y = n.y + 38;
-  return `<title>${esc(title)}</title><rect x="${x}" y="${y}" width="${w}" height="26" rx="13"/><text x="${n.x}" y="${y + 18}" text-anchor="middle" font-family="Courier Prime,monospace" font-weight="700" font-size="14.5">${esc(label)}</text>`;
+  return `<title>${esc(title)}</title><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}"/><text x="${n.x}" y="${y + h * 0.69}" text-anchor="middle" font-family="Courier Prime,monospace" font-weight="700" font-size="${fs}">${esc(label)}</text>`;
 }

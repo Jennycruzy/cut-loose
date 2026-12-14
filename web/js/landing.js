@@ -40,7 +40,7 @@ function render(L, st) {
     if (t.kind === 'hook') continue;
     const n = L.nodes[t.id];
     const cls = ['thing', st.called.has(t.id) ? 'called' : '', st.found.has(t.id) ? 'found' : '', st.ghosty && (t.id === 2 || t.id === 3) ? 'ghosty' : ''].join(' ');
-    out.push(`<g class="${cls}" aria-hidden="true"><g class="body" style="transform-origin:${n.x}px ${n.y}px">${skin.thing(t.kind, n)}</g><g class="tag">${skin.tag(n, '#' + st.oids[t.id], 'replay')}</g></g>`);
+    out.push(`<g class="${cls}" aria-hidden="true"><g class="body" style="transform-origin:${n.x}px ${n.y}px">${skin.thing(t.kind, n)}</g><g class="tag">${skin.tag(n, '#' + st.oids[t.id], 'replay', st.fs)}</g></g>`);
   }
   return out.join('');
 }
@@ -59,7 +59,8 @@ async function main() {
   const cap = $('#replaycap');
   const label = (extra) => `Replay of a real cut on the ${NET.label}: block ${fmt(cut.height)} · tx <a href="${txLink(cut.tx)}" target="_blank" rel="noopener">${cut.tx.slice(0, 8)}…</a>${extra ? ' · ' + extra : ''}`;
   const base = { chosen: null, cut: null, called: new Set(), found: new Set(), ghosty: false, oids };
-  const draw = (st) => { svg.innerHTML = render(L, { ...base, ...st }); };
+  const fs = Math.round(Math.max(14.5, 13 / ((svg.getBoundingClientRect().width || L.width) / L.width)) * 10) / 10;
+  const draw = (st) => { svg.innerHTML = render(L, { ...base, fs, ...st }); };
   if (reduce()) {
     draw({ cut: 1, found: new Set([1, 2, 3, 4]), ghosty: true });
     cap.innerHTML = label('the chain still finds both twins');
