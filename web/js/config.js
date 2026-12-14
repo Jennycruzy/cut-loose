@@ -1,0 +1,24 @@
+// Everything that names a network lives here. Switching networks is a change
+// to this one object.
+export const NET = {
+  label: 'Onyx testnet',
+  chainId: 'onyx-1',
+  rpc: 'https://rpc.onyx.testnets.gno.land',
+  realm: 'gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v0',
+  packagePath: 'gno.land/p/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/rigging/v0',
+  explorer: 'https://gnoscan.io',
+  source: 'https://onyx.testnets.gno.land',
+  api: '/api',
+  repo: 'https://github.com/Jennycruzy/cut-loose',
+};
+
+// txLink is the explorer page of a transaction on this network.
+export function txLink(hash) {
+  return NET.explorer + '/transactions/details?txhash=' + encodeURIComponent(hash) + '&chainId=' + encodeURIComponent(NET.chainId);
+}
+
+// sourceLink is the gnoweb page of the realm or the package.
+export function sourceLink(kind) {
+  if (kind === 'package') return NET.source + '/p/' + NET.packagePath.split('/p/')[1];
+  return NET.source + '/r/' + NET.realm.split('/r/')[1];
+}
