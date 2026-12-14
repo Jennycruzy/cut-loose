@@ -31,7 +31,7 @@ func main(cur realm) {
 //     -                "@type": "/gno.PointerValue",
 //     -                "Base": {
 //     -                    "@type": "/gno.RefValue",
-//     -                    "Hash": "41801a54d972d208458f30c3eacd55837e86a21e",
+//     -                    "Hash": "4bf2c99a5523f5e08b579a9ad6cefad4bb437a89",
 //     -                    "ObjectID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:34"
 //     -                },
 //     -                "Index": "0",
@@ -43,7 +43,7 @@ func main(cur realm) {
 //              "ID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:6",
 //              "LastObjectSize": "390",
 //     -        "ModTime": "33",
-//     +        "ModTime": "56",
+//     +        "ModTime": "42",
 //              "OwnerID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:5",
 //              "RefCount": "1"
 //          }
@@ -52,8 +52,8 @@ func main(cur realm) {
 //              },
 //              "V": {
 //                  "@type": "/gno.RefValue",
-//     -            "Hash": "021d4d30bb1c4308f07b6bc058d84639338322d2",
-//     +            "Hash": "296eb6a6e34b9d547bfed71bd1f3210ee808fb8d",
+//     -            "Hash": "418de49af36198feb44748119ad133c384b9e934",
+//     +            "Hash": "327ba9b9f2656aed2a5b5f5ae05a9cc9944b3dff",
 //                  "ObjectID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:6"
 //              }
 //          }
@@ -62,8 +62,8 @@ func main(cur realm) {
 //                  "@type": "/gno.PointerValue",
 //                  "Base": {
 //                      "@type": "/gno.RefValue",
-//     -                "Hash": "c1e72f8f605eb413581ef53bb3c004b85f91451e",
-//     +                "Hash": "ee5689ffe63e634ba5747f4f759993bc85af05cf",
+//     -                "Hash": "6fe87615a505c233f80fb616aaef4979bff2691c",
+//     +                "Hash": "0d8ad48a29bd43091a2160b656056782fbe7d97f",
 //                      "ObjectID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:5"
 //                  },
 //                  "Index": "0",
@@ -72,31 +72,17 @@ func main(cur realm) {
 //                  },
 //                  "V": {
 //                      "@type": "/gno.RefValue",
-//     +                "Hash": "8eb274b3c8dc6c984a4c9359f2d9ccfc83e699bb",
+//     +                "Hash": "6cd2b45c27ea421c95b3082782084896ad337fb4",
 //                      "ObjectID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:4"
 //                  }
 //              },
 // d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:34](-343)
 // d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:35](-733)
 // d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:36](-353)
-// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:37](-900)
-// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:38](-617)
-// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:39](-355)
-// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:40](-596)
-// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:41](-397)
-// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:42](-355)
-// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:43](-603)
-// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:44](-617)
-// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:45](-355)
-// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:46](-599)
-// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:47](-397)
-// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:48](-355)
-// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:49](-460)
-// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:50](-355)
-// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:51](-468)
-// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:52](-355)
-// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:53](-596)
-// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:54](-397)
-// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:55](-355)
-// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:56](-462)
+// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:37](-747)
+// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:38](-579)
+// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:39](-378)
+// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:40](-245)
+// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:41](-245)
+// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:42](-245)
 // finalizerealm["gno.land/r/test/player"]

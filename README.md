@@ -4,7 +4,7 @@ Cut one rope, and gno.land decides what falls. This program has no delete code: 
 
 ## What it is
 
-Lanterns, barrels and a chandelier hang in the rafters of a tavern, each on a rope from a hook or from another thing. `Cut` lets go of one rope. It runs one line, `parent.Holds[slot] = nil`, and nothing else. When the transaction ends, the Gno VM deletes every stored object that nothing holds any more.
+Lanterns, barrels and a chandelier hang in the rafters of a tavern, each on a rope from a hook or from another thing. `Cut` lets go of one rope. It runs one line, `*slot = nil`, and nothing else. When the transaction ends, the Gno VM deletes every stored object that nothing holds any more.
 
 You are asked to call the drop before you cut: which things will fall? Four things you can get wrong:
 
@@ -49,6 +49,10 @@ The agreement test checks the predictor against the VM itself:
 
 It writes filetests for 200 random riggings (with ghost pairs and hidden holds), for levels 1 to 6 and for a run of nightly riggings through the real realm. For every rope it hangs a fresh rig, cuts that rope, reads the object IDs the VM deleted from the store log, maps them to things, and requires the set to equal what the predictor said.
 
+## Storage
+
+A rig is small on purpose, because the account that hangs it pays for the bytes it stores until the rig is reset. A thing carries no name and no kind: only its slots. Names come from the shape of the level. One hang stores about 3 to 5.7 KB depending on the level, and `Reset` gives it back.
+
 ## How a cut is read back
 
-Every thing is stored as a box, a struct, and an array for its ropes. After a cut, a lookup of each object number on the chain answers either the object or "not found". The realm also answers `Rig(key)` with its own view as JSON and draws the rigging with `Render` as an SVG.
+Every thing is stored as one object: an array of slots, each slot holding the thing below it. After a cut, a lookup of each object number on the chain answers either the object or "not found". The realm also answers `Rig(key)` with its own view as JSON and draws the rigging with `Render` as an SVG.

@@ -42,16 +42,8 @@ func unreached(j string) string {
 
 // Realm:
 // finalizerealm["gno.land/r/cutloose/cutloose/v0"]
-// u[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:37](5)=
-//     @@ -30,7 +30,6 @@
-//                      "@type": "/gno.SliceValue",
-//                      "Base": {
-//                          "@type": "/gno.RefValue",
-//     -                    "Hash": "1fab0179fa6344c20f14cdd7fe0ab4a4c4d76d37",
-//                          "ObjectID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:38"
-//                      },
-//                      "Length": "1",
-//     @@ -77,6 +76,7 @@
+// u[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:37](-128)=
+//     @@ -22,6 +22,7 @@
 //                  }
 //              },
 //              {
@@ -59,60 +51,51 @@ func unreached(j string) string {
 //                  "T": {
 //                      "@type": "/gno.PrimitiveType",
 //                      "value": "65536"
-//     @@ -93,7 +93,7 @@
+//     @@ -31,17 +32,6 @@
+//                  "T": {
+//                      "@type": "/gno.RefType",
+//                      "ID": "gno.land/p/cutloose/rigging/v0.Thing"
+//     -            },
+//     -            "V": {
+//     -                "@type": "/gno.SliceValue",
+//     -                "Base": {
+//     -                    "@type": "/gno.RefValue",
+//     -                    "Hash": "06c4f0a24b645be853ba01a00d26b21a0f089b03",
+//     -                    "ObjectID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:38"
+//     -                },
+//     -                "Length": "2",
+//     -                "Maxcap": "2",
+//     -                "Offset": "0"
+//                  }
+//              },
+//              {
+//     @@ -55,7 +45,7 @@
 //          "ObjectInfo": {
 //              "ID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:37",
-//              "LastObjectSize": "900",
+//              "LastObjectSize": "614",
 //     -        "ModTime": "0",
-//     +        "ModTime": "52",
+//     +        "ModTime": "41",
 //              "OwnerID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:36",
 //              "RefCount": "1"
 //          }
-// u[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:41](-125)=
-//     @@ -8,23 +8,13 @@
-//                          "@type": "/gno.RefType",
-//                          "ID": "gno.land/p/cutloose/rigging/v0.Thing"
-//                      }
-//     -            },
-//     -            "V": {
-//     -                "@type": "/gno.PointerValue",
-//     -                "Base": {
-//     -                    "@type": "/gno.RefValue",
-//     -                    "Hash": "0490f292d14fde9ffebd89375e7993e9689d7d16",
-//     -                    "ObjectID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:42"
-//     -                },
-//     -                "Index": "0",
-//     -                "TV": null
-//                  }
-//              }
-//          ],
-//          "ObjectInfo": {
-//              "ID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:41",
-//              "LastObjectSize": "397",
-//     -        "ModTime": "0",
-//     +        "ModTime": "52",
-//              "OwnerID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:40",
-//              "RefCount": "1"
-//          }
-// u[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:45](5)=
-//     @@ -3,8 +3,8 @@
-//              "ID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:45",
+// u[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:39](5)=
+//     @@ -23,7 +23,7 @@
+//              "ID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:39",
 //              "IsEscaped": true,
-//              "LastObjectSize": "356",
+//              "LastObjectSize": "379",
 //     -        "ModTime": "0",
 //     -        "RefCount": "2"
-//     +        "ModTime": "52",
+//     +        "ModTime": "41",
 //     +        "RefCount": "1"
-//          },
-//          "Value": {
-//              "T": {
+//          }
+//      }
 // u[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:36](5)=
 //     @@ -2,7 +2,7 @@
 //          "ObjectInfo": {
 //              "ID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:36",
 //              "LastObjectSize": "353",
 //     -        "ModTime": "0",
-//     +        "ModTime": "52",
+//     +        "ModTime": "41",
 //              "OwnerID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:35",
 //              "RefCount": "1"
 //          },
@@ -120,8 +103,8 @@ func unreached(j string) string {
 //              },
 //              "V": {
 //                  "@type": "/gno.RefValue",
-//     -            "Hash": "1ba914759a5790e45377361c8d37b71d489e159b",
-//     +            "Hash": "eb9b69af11f5e4792ad928ecdfbdf97ec293872f",
+//     -            "Hash": "3c8650aa86dda9a56ea3b53fd73189210fc8a5f5",
+//     +            "Hash": "7d2134da673869dea8163006b45668032359e03e",
 //                  "ObjectID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:37"
 //              }
 //          }
@@ -130,8 +113,8 @@ func unreached(j string) string {
 //                      "@type": "/gno.PointerValue",
 //                      "Base": {
 //                          "@type": "/gno.RefValue",
-//     -                    "Hash": "327bbb8162d37995ed2200035f7760d51019d6fa",
-//     +                    "Hash": "be8b4bffaa2ce496fc424116cb646302de9de5af",
+//     -                    "Hash": "e8b6849bdb94928c7aeb8c7e78c026d1fa129361",
+//     +                    "Hash": "fe2cb7b152c800c94fb2528a2ce180de3430adab",
 //                          "ObjectID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:36"
 //                      },
 //                      "Index": "0",
@@ -140,7 +123,7 @@ func unreached(j string) string {
 //              "ID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:35",
 //              "LastObjectSize": "733",
 //     -        "ModTime": "0",
-//     +        "ModTime": "52",
+//     +        "ModTime": "41",
 //              "OwnerID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:34",
 //              "RefCount": "1"
 //          }
@@ -150,7 +133,7 @@ func unreached(j string) string {
 //              "ID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:34",
 //              "LastObjectSize": "343",
 //     -        "ModTime": "0",
-//     +        "ModTime": "52",
+//     +        "ModTime": "41",
 //              "OwnerID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:6",
 //              "RefCount": "1"
 //          },
@@ -158,8 +141,8 @@ func unreached(j string) string {
 //              },
 //              "V": {
 //                  "@type": "/gno.RefValue",
-//     -            "Hash": "3fd14ec888033cb15e631d306357f6b9ee4130fb",
-//     +            "Hash": "55e8ad3c52144c97b4241fdce6f42633380a9435",
+//     -            "Hash": "d30082b4636e96d3ff99f5830144bba0a49aa1eb",
+//     +            "Hash": "4400272d7eb34bde63cd5566d94fe6e46a46595c",
 //                  "ObjectID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:35"
 //              }
 //          }
@@ -168,8 +151,8 @@ func unreached(j string) string {
 //                      "@type": "/gno.PointerValue",
 //                      "Base": {
 //                          "@type": "/gno.RefValue",
-//     -                    "Hash": "cfe4ba07dadd607661887f9db7bdd50db1a3017b",
-//     +                    "Hash": "219d17c146c861c9829e8d4929b3d33db11cf4dc",
+//     -                    "Hash": "bebd0f94769d66004a87c58ccaae09c871585128",
+//     +                    "Hash": "cb01b3f96aee5328bf1475ac724bbb6d470e4e51",
 //                          "ObjectID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:34"
 //                      },
 //                      "Index": "0",
@@ -178,7 +161,7 @@ func unreached(j string) string {
 //              "ID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:6",
 //              "LastObjectSize": "390",
 //     -        "ModTime": "33",
-//     +        "ModTime": "52",
+//     +        "ModTime": "41",
 //              "OwnerID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:5",
 //              "RefCount": "1"
 //          }
@@ -187,8 +170,8 @@ func unreached(j string) string {
 //              },
 //              "V": {
 //                  "@type": "/gno.RefValue",
-//     -            "Hash": "9c89a9b625ad7a922bbd1f0905203e364f8387c1",
-//     +            "Hash": "0a950ea875d02d70c3dcfe5fc1b5042541a1cadc",
+//     -            "Hash": "907212c8d2d7dcadd4cee1cdf5dab4b858947c17",
+//     +            "Hash": "2cb073309fef2c158e88c7d3a1b99318f039c760",
 //                  "ObjectID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:6"
 //              }
 //          }
@@ -197,8 +180,8 @@ func unreached(j string) string {
 //                  "@type": "/gno.PointerValue",
 //                  "Base": {
 //                      "@type": "/gno.RefValue",
-//     -                "Hash": "0fce40f4d62a64f76bb7fee96f326004398e55d3",
-//     +                "Hash": "ee9e1cba21481936cdeaf6b5cbf4d5f1d0d676e6",
+//     -                "Hash": "8190f8af2721012273f56fb0e2a0723a15af0312",
+//     +                "Hash": "64e940f23ecb5f9fdb9128495d554a26998ec66f",
 //                      "ObjectID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:5"
 //                  },
 //                  "Index": "0",
@@ -207,71 +190,11 @@ func unreached(j string) string {
 //                  },
 //                  "V": {
 //                      "@type": "/gno.RefValue",
-//     +                "Hash": "94094d4ef52c78f53ab61a974d17bd03ed68f5d8",
+//     +                "Hash": "b510046cc5cadd5c960fc46674503bb2ce152528",
 //                      "ObjectID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:4"
 //                  }
 //              },
-// u[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:40](5)=
-//     @@ -42,7 +42,7 @@
-//                      "@type": "/gno.SliceValue",
-//                      "Base": {
-//                          "@type": "/gno.RefValue",
-//     -                    "Hash": "eb6932c5d8db4a7beb7e66455c40308f4db643ca",
-//     +                    "Hash": "c20014b8da978a0e99acdcfc7885aaef6ea803a2",
-//                          "ObjectID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:41"
-//                      },
-//                      "Length": "1",
-//     @@ -54,7 +54,7 @@
-//          "ObjectInfo": {
-//              "ID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:40",
-//              "LastObjectSize": "598",
-//     -        "ModTime": "0",
-//     +        "ModTime": "52",
-//              "OwnerID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:39",
-//              "RefCount": "1"
-//          }
-// u[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:39](5)=
-//     @@ -2,7 +2,7 @@
-//          "ObjectInfo": {
-//              "ID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:39",
-//              "LastObjectSize": "355",
-//     -        "ModTime": "0",
-//     +        "ModTime": "52",
-//              "OwnerID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:38",
-//              "RefCount": "1"
-//          },
-//     @@ -13,7 +13,7 @@
-//              },
-//              "V": {
-//                  "@type": "/gno.RefValue",
-//     -            "Hash": "6d4a681bcc9e7cee4020101ff6ed58a5bca6d13f",
-//     +            "Hash": "7b5fdce9815e025e7215d86b7eee4eb1446a49ca",
-//                  "ObjectID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:40"
-//              }
-//          }
-// u[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:38](5)=
-//     @@ -13,7 +13,7 @@
-//                      "@type": "/gno.PointerValue",
-//                      "Base": {
-//                          "@type": "/gno.RefValue",
-//     -                    "Hash": "15a9e7e55328e33f4d725770f4544f3f2b8209c4",
-//     +                    "Hash": "e882e4fc3ceb27a527906b2b8f671fbcbb1ce05a",
-//                          "ObjectID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:39"
-//                      },
-//                      "Index": "0",
-//     @@ -24,7 +24,7 @@
-//          "ObjectInfo": {
-//              "ID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:38",
-//              "LastObjectSize": "397",
-//     -        "ModTime": "0",
-//     +        "ModTime": "52",
-//              "OwnerID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:37",
-//              "RefCount": "1"
-//          }
-// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:42](-355)
-// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:43](-599)
-// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:44](-617)
-// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:51](-355)
-// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:52](-462)
+// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:38](-579)
+// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:41](-245)
 // finalizerealm["gno.land/r/cutloose/cutloose/v0"]
 // finalizerealm["gno.land/r/test/player"]

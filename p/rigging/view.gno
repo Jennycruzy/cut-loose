@@ -12,9 +12,50 @@ import (
 // objects; the chain's answer about deleted objects is a separate query.
 func (r *Rig) JSON(token string) string {
 	s := r.Shape()
-	reached := r.Reached(len(s.Things))
-	byID := map[int]*Thing{}
-	r.walk(func(t *Thing) { byID[t.ID] = t })
+	live := r.Live(s)
+	hooks := hookIndex(s)
+	reached := r.Reached(s)
+	// what each reached thing holds now, slot by slot, read from the live
+	// objects: the id of the thing in the slot, or null when it is let go
+	slotsOf := make([]int, len(s.Things))
+	for _, rp := range s.Ropes {
+		if rp.Slot+1 > slotsOf[rp.From] {
+			slotsOf[rp.From] = rp.Slot + 1
+		}
+	}
+	holds := func(i int) string {
+		if !reached[i] {
+			return "[]"
+		}
+		var b strings.Builder
+		b.WriteString("[")
+		for slot := 0; slot < slotsOf[i]; slot++ {
+			if slot > 0 {
+				b.WriteString(",")
+			}
+			var held Thing
+			if hooks[i] >= 0 {
+				held = *r.hookSlot(hooks[i])
+			} else if live[i] != nil {
+				held = live[i][slot]
+			}
+			id := -1
+			if held != nil {
+				for _, rp := range s.Ropes {
+					if rp.From == i && rp.Slot == slot {
+						id = rp.To
+					}
+				}
+			}
+			if id < 0 {
+				b.WriteString("null")
+			} else {
+				b.WriteString(strconv.Itoa(id))
+			}
+		}
+		b.WriteString("]")
+		return b.String()
+	}
 
 	var b strings.Builder
 	b.WriteString(`{"token":` + strconv.Quote(token))
@@ -30,20 +71,7 @@ func (r *Rig) JSON(token string) string {
 		b.WriteString(`,"kind":` + strconv.Quote(d.Kind))
 		b.WriteString(`,"name":` + strconv.Quote(d.Name))
 		b.WriteString(`,"reached":` + strconv.FormatBool(reached[i]))
-		b.WriteString(`,"holds":[`)
-		if t := byID[i]; t != nil {
-			for j, h := range t.Holds {
-				if j > 0 {
-					b.WriteString(",")
-				}
-				if h == nil {
-					b.WriteString("null")
-				} else {
-					b.WriteString(strconv.Itoa(h.ID))
-				}
-			}
-		}
-		b.WriteString("]}")
+		b.WriteString(`,"holds":` + holds(i) + "}")
 	}
 	b.WriteString(`],"ropes":[`)
 	for i, rp := range s.Ropes {

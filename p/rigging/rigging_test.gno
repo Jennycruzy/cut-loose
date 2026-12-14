@@ -39,8 +39,16 @@ func checkShape(t *testing.T, s Shape) {
 			hooks++
 		}
 	}
-	if hooks == 0 {
-		t.Fatal("no hook")
+	if hooks == 0 || hooks > 2 {
+		t.Fatalf("%d hooks: a rigging has one or two", hooks)
+	}
+	for _, rp := range s.Ropes {
+		if s.Things[rp.From].Kind == KindHook && rp.Slot != 0 {
+			t.Fatal("a hook holds one thing, in slot 0")
+		}
+		if rp.Slot < 0 || rp.Slot > 1 {
+			t.Fatal("a thing has two slots")
+		}
 	}
 	for i, rp := range s.Ropes {
 		if rp.From < 0 || rp.From >= n || rp.To < 0 || rp.To >= n {
@@ -147,8 +155,7 @@ func TestPredictTeachingLevels(t *testing.T) {
 		{5, 1, "Brass lantern"},
 		{5, 2, ""},
 		{5, 3, ""},
-		{5, 4, "Brass bell"},
-		{5, 5, ""},
+		{5, 4, ""},
 		// level 6: shared hold, ghost pair, key ring
 		{6, 0, "Oak barrel"},
 		{6, 1, "Brass lantern"},
@@ -159,7 +166,7 @@ func TestPredictTeachingLevels(t *testing.T) {
 		{6, 6, "Twin lantern B"},
 		{6, 7, ""},
 		{6, 8, ""},
-		{6, 9, "Inn sign"},
+		
 	}
 	for _, c := range cases {
 		s := LevelShape(c.level, 0)
@@ -305,7 +312,7 @@ func TestGenerateSizes(t *testing.T) {
 			maxT = len(s.Things)
 		}
 	}
-	if minT < 9 || maxT > 18 {
+	if minT < 8 || maxT > 10 {
 		t.Fatalf("generated sizes %d..%d are out of the planned range", minT, maxT)
 	}
 }
@@ -328,24 +335,19 @@ func TestBuildMatchesShape(t *testing.T) {
 	for l := 1; l <= MaxLevel; l++ {
 		s := LevelShape(l, 20800)
 		rg := Build(s, 20800)
-		hooks := 0
-		for _, d := range s.Things {
-			if d.Kind == KindHook {
-				hooks++
-			}
-		}
-		if len(rg.Hooks) != hooks {
-			t.Fatalf("level %d: %d hooks built, want %d", l, len(rg.Hooks), hooks)
-		}
-		reached := rg.Reached(len(s.Things))
+		reached := rg.Reached(s)
 		for i, ok := range reached {
 			if !ok {
 				t.Fatalf("level %d: %s is not reachable in a fresh rig", l, s.Things[i].Name)
 			}
 		}
-		for _, rp := range s.Ropes {
-			from := rg.Find(rp.From)
-			if from == nil || from.Holds[rp.Slot] == nil || from.Holds[rp.Slot].ID != rp.To {
+		live := rg.Live(s)
+		for n, rp := range s.Ropes {
+			slot := rg.Slot(s, n)
+			if slot == nil {
+				t.Fatalf("level %d: rope %d has no holder", l, n)
+			}
+			if !Same(*slot, live[rp.To]) || *slot == nil {
 				t.Fatalf("level %d: rope %v is not built", l, rp)
 			}
 		}
@@ -353,19 +355,22 @@ func TestBuildMatchesShape(t *testing.T) {
 }
 
 func TestBuildPlacesHiddenHolds(t *testing.T) {
-	rg := Build(LevelShape(4, 0), 0)
-	if len(rg.Ledger) != 1 || rg.Ledger[0].Name != "Ale keg" || rg.Pocket != nil || rg.Ring != nil {
+	s4 := LevelShape(4, 0)
+	rg := Build(s4, 0)
+	if len(rg.Ledger()) != 1 || !Same(rg.Live(s4)[s4.Hidden[0].Thing], rg.Ledger()[0]) || s4.Things[s4.Hidden[0].Thing].Name != "Ale keg" || rg.Pocket() != nil || rg.Ring() != nil {
 		t.Fatal("level 4 keeps the ale keg in the ledger only")
 	}
-	rg = Build(LevelShape(5, 0), 0)
-	if rg.Pocket == nil || rg.Pocket.Size() != 1 || len(rg.Ledger) != 0 || rg.Ring != nil {
+	s5 := LevelShape(5, 0)
+	rg = Build(s5, 0)
+	if rg.Pocket() == nil || rg.Pocket().Size() != 1 || len(rg.Ledger()) != 0 || rg.Ring() != nil {
 		t.Fatal("level 5 keeps one thing in the pocket only")
 	}
-	if v := rg.Pocket.Get("p06"); v == nil || v.(*Thing).Name != "Ale keg" {
+	if v := rg.Pocket().Get("p05"); v == nil || !Same(v.(Thing), rg.Live(s5)[s5.Hidden[0].Thing]) || s5.Things[s5.Hidden[0].Thing].Name != "Ale keg" {
 		t.Fatal("the pocket holds the ale keg under its key")
 	}
-	rg = Build(LevelShape(6, 0), 0)
-	if rg.Ring == nil || len(rg.Ring) != 1 || rg.Ring["keeper"].Name != "Ale keg" {
+	s6 := LevelShape(6, 0)
+	rg = Build(s6, 0)
+	if rg.Ring() == nil || len(rg.Ring()) != 1 || !Same(rg.Ring()["keeper"], rg.Live(s6)[s6.Hidden[0].Thing]) || s6.Things[s6.Hidden[0].Thing].Name != "Ale keg" {
 		t.Fatal("level 6 keeps the ale keg on the key ring")
 	}
 }
@@ -387,8 +392,8 @@ func TestBuildRefusesUnknownPlace(t *testing.T) {
 func TestReachAfterLetGo(t *testing.T) {
 	s := LevelShape(3, 0)
 	rg := Build(s, 0)
-	rg.Find(1).Holds[0] = nil // rope 1: barrel -> twin lantern A
-	reach := rg.Reached(len(s.Things))
+	*rg.Slot(s, 1) = nil // rope 1: barrel -> twin lantern A
+	reach := rg.Reached(s)
 	if reach[2] || reach[3] {
 		t.Fatal("the twin lanterns are not reachable once the rope above them is cut")
 	}
@@ -404,12 +409,12 @@ func TestReachAfterLetGo(t *testing.T) {
 func TestHiddenHoldKeepsReach(t *testing.T) {
 	s := LevelShape(4, 0)
 	rg := Build(s, 0)
-	rg.Find(1).Holds[1] = nil
-	if !rg.Reached(len(s.Things))[3] {
+	*rg.Slot(s, 2) = nil // rope 2: barrel -> ale keg
+	if !rg.Reached(s)[3] {
 		t.Fatal("the ale keg is in the ledger and stays reachable")
 	}
-	rg.Ledger[0] = nil
-	if rg.Reached(len(s.Things))[3] {
+	rg.Ledger()[0] = nil
+	if rg.Reached(s)[3] {
 		t.Fatal("with the ledger entry gone the keg is unreachable")
 	}
 }
@@ -461,12 +466,12 @@ func TestRngIsDeterministic(t *testing.T) {
 func TestJSON(t *testing.T) {
 	rg := Build(LevelShape(1, 0), 0)
 	rg.MarkCut(0)
-	rg.Find(0).Holds[0] = nil
+	*rg.Slot(rg.Shape(), 0) = nil
 	j := rg.JSON("tok12345")
 	for _, want := range []string{
 		`"token":"tok12345"`, `"level":1`, `"title":"Plain fall"`,
 		`"name":"Brass lantern","reached":false`,
-		`"name":"Inn sign","reached":true`,
+		`"name":"Inn sign","reached":true,"holds":[]`,
 		`{"rope":0,"from":0,"slot":0,"to":2,"cut":true}`,
 		`"hidden":[]`,
 	} {

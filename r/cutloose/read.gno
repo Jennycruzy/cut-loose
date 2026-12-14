@@ -117,7 +117,7 @@ func renderRig(token string) string {
 	}
 	rg := v.(*rigging.Rig)
 	s := rg.Shape()
-	reached := rg.Reached(len(s.Things))
+	reached := rg.Reached(s)
 	cuts := 0
 	for i := range s.Ropes {
 		if rg.IsCut(i) {

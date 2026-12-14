@@ -7,13 +7,11 @@ var rig *rigging.Rig
 
 func init() {
 	rig = rigging.Build(rigging.LevelShape(4, 0), 0)
-	shape := rigging.LevelShape(4, 0)
-	hold := shape.Ropes[2]
-	rig.Find(hold.From).Holds[hold.Slot] = nil
+	*rig.Slot(rigging.LevelShape(4, 0), 2) = nil
 }
 
 func main(cur realm) {
-	rig.Ledger[0] = nil
+	rig.Ledger()[0] = nil
 	println("done")
 }
 
@@ -22,48 +20,49 @@ func main(cur realm) {
 
 // Realm:
 // finalizerealm["gno.land/r/test/holds"]
-// u[0a93a145cde6085642b9867af6571289e2219a17:18](-125)=
-//     @@ -8,23 +8,13 @@
-//                          "@type": "/gno.RefType",
-//                          "ID": "gno.land/p/cutloose/rigging/v0.Thing"
-//                      }
+// u[0a93a145cde6085642b9867af6571289e2219a17:11](-128)=
+//     @@ -5,24 +5,13 @@
+//                  "T": {
+//                      "@type": "/gno.RefType",
+//                      "ID": "gno.land/p/cutloose/rigging/v0.Thing"
 //     -            },
 //     -            "V": {
-//     -                "@type": "/gno.PointerValue",
+//     -                "@type": "/gno.SliceValue",
 //     -                "Base": {
 //     -                    "@type": "/gno.RefValue",
-//     -                    "Hash": "f9114fce82bc6837a4af83e1b0f431b961a0ef53",
-//     -                    "ObjectID": "0a93a145cde6085642b9867af6571289e2219a17:19"
+//     -                    "Hash": "43330c6c9a3e39e0739f3b3552e475fe72bf6523",
+//     -                    "ObjectID": "0a93a145cde6085642b9867af6571289e2219a17:12"
 //     -                },
-//     -                "Index": "0",
-//     -                "TV": null
+//     -                "Length": "1",
+//     -                "Maxcap": "1",
+//     -                "Offset": "0"
 //                  }
 //              }
 //          ],
 //          "ObjectInfo": {
-//              "ID": "0a93a145cde6085642b9867af6571289e2219a17:18",
-//              "LastObjectSize": "396",
+//              "ID": "0a93a145cde6085642b9867af6571289e2219a17:11",
+//              "LastObjectSize": "377",
 //     -        "ModTime": "0",
-//     +        "ModTime": "20",
+//     +        "ModTime": "12",
 //              "OwnerID": "0a93a145cde6085642b9867af6571289e2219a17:8",
 //              "RefCount": "1"
 //          }
 // u[0a93a145cde6085642b9867af6571289e2219a17:8](5)=
-//     @@ -53,7 +53,7 @@
+//     @@ -61,7 +61,7 @@
 //                      "@type": "/gno.SliceValue",
 //                      "Base": {
 //                          "@type": "/gno.RefValue",
-//     -                    "Hash": "5757b4699453a430a523165ce187deab74003764",
-//     +                    "Hash": "8aadb0a802c5ffc5a0b109d25f5211c448de2171",
-//                          "ObjectID": "0a93a145cde6085642b9867af6571289e2219a17:18"
+//     -                    "Hash": "d18e36e697f32b779166a8525a8d693c8c49f88b",
+//     +                    "Hash": "057bc69f758b0bb7fd665a5d278c7774e6fcb441",
+//                          "ObjectID": "0a93a145cde6085642b9867af6571289e2219a17:11"
 //                      },
 //                      "Length": "1",
-//     @@ -102,7 +102,7 @@
+//     @@ -73,7 +73,7 @@
 //          "ObjectInfo": {
 //              "ID": "0a93a145cde6085642b9867af6571289e2219a17:8",
-//              "LastObjectSize": "1030",
+//              "LastObjectSize": "820",
 //     -        "ModTime": "0",
-//     +        "ModTime": "20",
+//     +        "ModTime": "12",
 //              "OwnerID": "0a93a145cde6085642b9867af6571289e2219a17:7",
 //              "RefCount": "1"
 //          }
@@ -73,7 +72,7 @@ func main(cur realm) {
 //              "ID": "0a93a145cde6085642b9867af6571289e2219a17:7",
 //              "LastObjectSize": "350",
 //     -        "ModTime": "0",
-//     +        "ModTime": "20",
+//     +        "ModTime": "12",
 //              "OwnerID": "0a93a145cde6085642b9867af6571289e2219a17:3",
 //              "RefCount": "1"
 //          },
@@ -81,8 +80,8 @@ func main(cur realm) {
 //              },
 //              "V": {
 //                  "@type": "/gno.RefValue",
-//     -            "Hash": "229399451d30afaf15388c43f7a3d6080cd2f659",
-//     +            "Hash": "6850b6f8cc5c530560b7ec732a89a1d44311e70c",
+//     -            "Hash": "ff527670a7a3cb86f87266337bf18a0a9ed49dfc",
+//     +            "Hash": "d34e3e48280b855808644f9e9d6a64e9a857b5db",
 //                  "ObjectID": "0a93a145cde6085642b9867af6571289e2219a17:8"
 //              }
 //          }
@@ -92,7 +91,7 @@ func main(cur realm) {
 //              "ID": "0a93a145cde6085642b9867af6571289e2219a17:3",
 //              "LastObjectSize": "400",
 //     -        "ModTime": "6",
-//     +        "ModTime": "20",
+//     +        "ModTime": "12",
 //              "OwnerID": "0a93a145cde6085642b9867af6571289e2219a17:2",
 //              "RefCount": "1"
 //          },
@@ -100,8 +99,8 @@ func main(cur realm) {
 //                  "@type": "/gno.PointerValue",
 //                  "Base": {
 //                      "@type": "/gno.RefValue",
-//     -                "Hash": "f1a7ab6f015f34affd79810204a20dec46e4fff5",
-//     +                "Hash": "ce4d3c546d83c72666d5b5e20a7d570234fc7839",
+//     -                "Hash": "29bee6f896a67334adff2e726abf8ff24ea7cff4",
+//     +                "Hash": "3c6466ec4a783f44f1712c76d53a91fde6ac9782",
 //                      "ObjectID": "0a93a145cde6085642b9867af6571289e2219a17:7"
 //                  },
 //                  "Index": "0",
@@ -110,10 +109,9 @@ func main(cur realm) {
 //                  },
 //                  "V": {
 //                      "@type": "/gno.RefValue",
-//     -                "Hash": "3297ec917a3fa42c167da02fcd24b85065e2e0b0",
-//     +                "Hash": "f6515ebe2b574e791fbd69e304c0295c480797bc",
+//     -                "Hash": "6cc5675bb10ea620ab5cf8c0c6a1e2cae097cf06",
+//     +                "Hash": "90e4463f926029230a140ed2a964f98354d36f66",
 //                      "ObjectID": "0a93a145cde6085642b9867af6571289e2219a17:3"
 //                  }
 //              },
-// d[0a93a145cde6085642b9867af6571289e2219a17:19](-355)
-// d[0a93a145cde6085642b9867af6571289e2219a17:20](-460)
+// d[0a93a145cde6085642b9867af6571289e2219a17:12](-245)

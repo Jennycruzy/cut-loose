@@ -48,6 +48,9 @@ type trial struct {
 	rig    string
 	rope   int
 	expect string // names the predictor printed, comma separated
+	names  []string
+	hooks  []int
+	ropes  [][3]int // from, slot, to
 }
 
 func main() {
@@ -153,6 +156,24 @@ func tail(s string, n int) string {
 	return s
 }
 
+// describeFunc is added to every generated filetest. It prints the names of a
+// shape's things, which of them are hooks, and its ropes, in one line.
+const describeFunc = `
+func describe(s rigging.Shape) string {
+	var names, hooks, ropes []string
+	for i, d := range s.Things {
+		names = append(names, d.Name)
+		if d.Kind == rigging.KindHook {
+			hooks = append(hooks, strconv.Itoa(i))
+		}
+	}
+	for _, r := range s.Ropes {
+		ropes = append(ropes, strconv.Itoa(r.From)+"."+strconv.Itoa(r.Slot)+"."+strconv.Itoa(r.To))
+	}
+	return strings.Join(names, ";") + "|" + strings.Join(hooks, ",") + "|" + strings.Join(ropes, ",")
+}
+`
+
 const tail1 = `
 // Output:
 // x
@@ -199,9 +220,10 @@ func main(cur realm) {
 			names = append(names, s.Things[id].Name)
 		}
 		println("AGREE", "L%d-D%d", rope, strings.Join(names, ","))
+		println("SHAPE", "L%d-D%d", rope, describe(s))
 	}
 }
-%s`, day, day, level, level, level, day, tail1)
+%s%s`, day, day, level, level, level, day, level, day, describeFunc, tail1)
 	path := filepath.Join(dir, name)
 	mustWrite(path, src)
 	return path
@@ -236,9 +258,10 @@ func main(cur realm) {
 			names = append(names, s.Things[id].Name)
 		}
 		println("AGREE", "S%d", rope, strings.Join(names, ","))
+		println("SHAPE", "S%d", rope, describe(s))
 	}
 }
-%s`, seed, seed, tail1)
+%s%s`, seed, seed, seed, describeFunc, tail1)
 	path := filepath.Join(dir, name)
 	mustWrite(path, src)
 	return path
@@ -293,6 +316,43 @@ func checkFile(path string) ([]result, error) {
 			exp = parts[3]
 		}
 		predictions = append(predictions, trial{file: path, rig: parts[1], rope: rope, expect: exp})
+	}
+	shapes := 0
+	for _, l := range strings.Split(text[oi:ri], "\n") {
+		l = strings.TrimPrefix(l, "// ")
+		if !strings.HasPrefix(l, "SHAPE ") {
+			continue
+		}
+		parts := strings.SplitN(l, " ", 4)
+		if shapes >= len(predictions) || len(parts) != 4 {
+			return nil, fmt.Errorf("unexpected SHAPE line: %s", l)
+		}
+		pieces := strings.Split(parts[3], "|")
+		if len(pieces) != 3 {
+			return nil, fmt.Errorf("bad SHAPE line: %s", l)
+		}
+		p := &predictions[shapes]
+		p.names = strings.Split(pieces[0], ";")
+		for _, h := range strings.Split(pieces[1], ",") {
+			if h != "" {
+				n, _ := strconv.Atoi(h)
+				p.hooks = append(p.hooks, n)
+			}
+		}
+		for _, r := range strings.Split(pieces[2], ",") {
+			f := strings.Split(r, ".")
+			if len(f) != 3 {
+				continue
+			}
+			a, _ := strconv.Atoi(f[0])
+			b, _ := strconv.Atoi(f[1])
+			c, _ := strconv.Atoi(f[2])
+			p.ropes = append(p.ropes, [3]int{a, b, c})
+		}
+		shapes++
+	}
+	if shapes != len(predictions) {
+		return nil, fmt.Errorf("%d SHAPE lines for %d trials", shapes, len(predictions))
 	}
 	// the Realm section ends at the next directive, if any
 	realm := text[ri+len("\n// Realm:\n"):]
@@ -368,50 +428,72 @@ func parseObjects(lines []string) map[string]*object {
 	return objs
 }
 
+// refOf returns the object a slice or pointer value refers to, or "".
+func refOf(f any) string {
+	m, _ := f.(map[string]any)
+	v, _ := m["V"].(map[string]any)
+	base, _ := v["Base"].(map[string]any)
+	id, _ := base["ObjectID"].(string)
+	return id
+}
+
 // thingNames maps every object that belongs to a thing to that thing's name.
-// A thing is a struct of a kind string, a name string, an int and a slice; it
-// sits in a box (the owner of the struct) and its ropes are an array it owns.
-func thingNames(objs map[string]*object) (byObject map[string]string, members map[string][]string) {
+// A thing is one array of slots (one object); a slot that holds another thing
+// refers to that thing's array. The rig is the one struct whose fields 4 and 5
+// are the things hanging from the two hooks. The walk starts at the hooks and
+// follows the shape's ropes, so the mapping comes from the stored objects and
+// the shape only, never from what the predictor says.
+func thingNames(objs map[string]*object, p trial) (byObject map[string]string, members map[string][]string) {
 	byObject = map[string]string{}
 	members = map[string][]string{}
-	for id, o := range objs {
+	var rig []any
+	for _, o := range objs {
 		fields, ok := o.value["Fields"].([]any)
-		if !ok || len(fields) != 4 {
+		if !ok || len(fields) != 7 {
 			continue
 		}
-		name := stringField(fields[1])
-		kind := stringField(fields[0])
-		if name == "" || kind == "" || !strings.Contains(fmt.Sprint(fields[3]), "SliceType") {
-			continue
+		if strings.Contains(fmt.Sprint(fields[4]), "rigging/v0.Thing") && strings.Contains(fmt.Sprint(fields[1]), "PrimitiveType") {
+			rig = fields
 		}
-		add := func(oid string) {
-			byObject[oid] = name
-			members[name] = append(members[name], oid)
-		}
-		add(id)
-		if o.owner != "" {
-			add(o.owner) // the box
-		}
-		for oid, other := range objs {
-			if other.owner == id && other.value["List"] != nil {
-				add(oid) // the array of ropes
+	}
+	if rig == nil {
+		return
+	}
+	obj := map[int]string{} // thing id -> object id
+	hookOf := map[int]int{}
+	for k, h := range p.hooks {
+		hookOf[h] = k
+	}
+	for changed := true; changed; {
+		changed = false
+		for _, r := range p.ropes {
+			from, slot, to := r[0], r[1], r[2]
+			var ref string
+			if k, isHook := hookOf[from]; isHook {
+				ref = refOf(rig[4+k])
+			} else if parent, ok := obj[from]; ok {
+				if list, ok := objs[parent].value["List"].([]any); ok && slot < len(list) {
+					ref = refOf(list[slot])
+				}
+			}
+			if ref != "" && obj[to] == "" {
+				obj[to] = ref
+				changed = true
 			}
 		}
 	}
+	for id, oid := range obj {
+		name := p.names[id]
+		byObject[oid] = name
+		members[name] = append(members[name], oid)
+	}
 	return
-}
-
-func stringField(f any) string {
-	m, _ := f.(map[string]any)
-	v, _ := m["V"].(map[string]any)
-	s, _ := v["value"].(string)
-	return s
 }
 
 func compare(p trial, build, cut []string) result {
 	res := result{rope: p.rope}
 	objs := parseObjects(build)
-	byObject, members := thingNames(objs)
+	byObject, members := thingNames(objs, p)
 	if len(members) == 0 {
 		res.problem = "no things found in the hang's log"
 		return res

@@ -151,19 +151,17 @@ func levelMixedOne() Shape {
 			{KindBarrel, "Oak barrel"},     // 2
 			{KindLantern, "Brass lantern"}, // 3
 			{KindChandelier, "Chandelier"}, // 4
-			{KindBell, "Brass bell"},       // 5
-			{KindKeg, "Ale keg"},           // 6
+			{KindKeg, "Ale keg"},           // 5
 		},
 		Ropes: []Rope{
 			{0, 0, 2}, // 0: left hook -> oak barrel
 			{1, 0, 3}, // 1: right hook -> brass lantern
 			{2, 0, 4}, // 2: oak barrel -> chandelier
 			{3, 0, 4}, // 3: brass lantern -> chandelier
-			{4, 0, 5}, // 4: chandelier -> brass bell
-			{2, 1, 6}, // 5: oak barrel -> ale keg
+			{2, 1, 5}, // 4: oak barrel -> ale keg
 		},
 		Hidden: []Hidden{
-			{WherePocket, "p06", 6}, // the gnome's pocket holds the ale keg
+			{WherePocket, "p05", 5}, // the gnome's pocket holds the ale keg
 		},
 	}
 }
@@ -176,30 +174,27 @@ func levelMixedTwo() Shape {
 		Things: []Def{
 			{KindHook, "Beam hook"},         // 0
 			{KindHook, "Lintel hook"},       // 1
-			{KindHook, "Wall hook"},         // 2
-			{KindBarrel, "Oak barrel"},      // 3
-			{KindLantern, "Brass lantern"},  // 4
-			{KindChandelier, "Chandelier"},  // 5
-			{KindBell, "Brass bell"},        // 6
-			{KindLantern, "Twin lantern A"}, // 7
-			{KindLantern, "Twin lantern B"}, // 8
-			{KindKeg, "Ale keg"},            // 9
-			{KindSign, "Inn sign"},          // 10
+			{KindBarrel, "Oak barrel"},      // 2
+			{KindLantern, "Brass lantern"},  // 3
+			{KindChandelier, "Chandelier"},  // 4
+			{KindBell, "Brass bell"},        // 5
+			{KindLantern, "Twin lantern A"}, // 6
+			{KindLantern, "Twin lantern B"}, // 7
+			{KindKeg, "Ale keg"},            // 8
 		},
 		Ropes: []Rope{
-			{0, 0, 3},  // 0: beam hook -> oak barrel
-			{1, 0, 4},  // 1: lintel hook -> brass lantern
-			{3, 0, 5},  // 2: oak barrel -> chandelier
-			{4, 0, 5},  // 3: brass lantern -> chandelier
-			{5, 0, 6},  // 4: chandelier -> brass bell
-			{3, 1, 7},  // 5: oak barrel -> twin lantern A
-			{7, 0, 8},  // 6: twin lantern A -> twin lantern B
-			{8, 0, 7},  // 7: twin lantern B -> twin lantern A
-			{4, 1, 9},  // 8: brass lantern -> ale keg
-			{2, 0, 10}, // 9: wall hook -> inn sign
+			{0, 0, 2}, // 0: beam hook -> oak barrel
+			{1, 0, 3}, // 1: lintel hook -> brass lantern
+			{2, 0, 4}, // 2: oak barrel -> chandelier
+			{3, 0, 4}, // 3: brass lantern -> chandelier
+			{4, 0, 5}, // 4: chandelier -> brass bell
+			{2, 1, 6}, // 5: oak barrel -> twin lantern A
+			{6, 0, 7}, // 6: twin lantern A -> twin lantern B
+			{7, 0, 6}, // 7: twin lantern B -> twin lantern A
+			{3, 1, 8}, // 8: brass lantern -> ale keg
 		},
 		Hidden: []Hidden{
-			{WhereRing, "keeper", 9}, // the keeper's key ring holds the ale keg
+			{WhereRing, "keeper", 8}, // the keeper's key ring holds the ale keg
 		},
 	}
 }

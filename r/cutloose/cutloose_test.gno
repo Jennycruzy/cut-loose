@@ -23,7 +23,7 @@ func fresh(t *testing.T) {
 	t.Helper()
 	house = houseAddr
 	rigs = avl.NewTree()
-	perToken, perDay, ghostPerDay = 30, 400, 60
+	perToken, perDay, ghostPerDay = 30, 400, 20
 	today, usedTotal, usedGhost = 0, 0, 0
 	setDay(dayOne)
 }
@@ -137,7 +137,7 @@ func TestHangEveryLevel(cur realm, t *testing.T) {
 		if !strings.Contains(Rig(tok), `"level":`+string(rune('0'+l))) {
 			t.Fatalf("Rig JSON does not name level %d", l)
 		}
-		reached := rg.Reached(len(rg.Shape().Things))
+		reached := rg.Reached(rg.Shape())
 		for i, ok := range reached {
 			if !ok {
 				t.Fatalf("level %d: thing %d starts unreached", l, i)
@@ -194,20 +194,21 @@ func TestCutLetsGoOfOneHold(cur realm, t *testing.T) {
 	testing.SetRealm(testing.NewUserRealm(houseAddr))
 	Hang(cross(cur), "abcdefgh", 1)
 	rg := rigFor("abcdefgh")
-	if rg.Find(2) == nil || rg.Find(0).Holds[0] == nil {
+	sh := rg.Shape()
+	if rg.Live(sh)[2] == nil || rg.H0 == nil {
 		t.Fatal("the brass lantern should hang from the beam hook")
 	}
 	Cut(cross(cur), "abcdefgh", 0)
-	if rg.Find(0).Holds[0] != nil {
+	if rg.H0 != nil {
 		t.Fatal("rope 0 should be let go")
 	}
 	if !rg.IsCut(0) || rg.IsCut(1) {
 		t.Fatal("only rope 0 is marked cut")
 	}
-	if rg.Find(2) != nil {
+	if rg.Live(sh)[2] != nil {
 		t.Fatal("nothing the rig reaches holds the brass lantern now")
 	}
-	if rg.Find(6) == nil {
+	if rg.Live(sh)[6] == nil {
 		t.Fatal("the inn sign is on another hook and stays")
 	}
 }
@@ -233,12 +234,13 @@ func TestCutSharedHoldThenLast(cur realm, t *testing.T) {
 	testing.SetRealm(testing.NewUserRealm(houseAddr))
 	Hang(cross(cur), "abcdefgh", 2)
 	rg := rigFor("abcdefgh")
+	sh := rg.Shape()
 	Cut(cross(cur), "abcdefgh", 2)
-	if rg.Find(4) == nil {
+	if rg.Live(sh)[4] == nil {
 		t.Fatal("the chandelier is still held by the right lantern")
 	}
 	Cut(cross(cur), "abcdefgh", 3)
-	if rg.Find(4) != nil {
+	if rg.Live(sh)[4] != nil {
 		t.Fatal("with both ropes cut nothing reaches the chandelier")
 	}
 }
@@ -365,12 +367,12 @@ func TestLimitsJSON(cur realm, t *testing.T) {
 	fresh(t)
 	testing.SetRealm(testing.NewUserRealm(houseAddr))
 	got := Limits()
-	if got != `{"day":20800,"perKey":30,"perDay":400,"leftToday":400,"ghostLeftToday":60}` {
+	if got != `{"day":20800,"perKey":30,"perDay":400,"leftToday":400,"ghostLeftToday":20}` {
 		t.Fatalf("fresh limits: %s", got)
 	}
 	Hang(cross(cur), "abcdefgh", 3)
 	got = Limits()
-	if got != `{"day":20800,"perKey":30,"perDay":400,"leftToday":399,"ghostLeftToday":59}` {
+	if got != `{"day":20800,"perKey":30,"perDay":400,"leftToday":399,"ghostLeftToday":19}` {
 		t.Fatalf("after one ghost hang: %s", got)
 	}
 	setDay(dayOne + 1)

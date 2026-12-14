@@ -29,7 +29,7 @@ var rigs = avl.NewTree()
 var (
 	perToken    = 30  // rigs one key may hang per day
 	perDay      = 400 // rigs the whole tavern may hang per day
-	ghostPerDay = 60  // ghost levels the whole tavern may hang per day
+	ghostPerDay = 20  // ghost levels the whole tavern may hang per day
 
 	today     int64
 	usedTotal int
@@ -84,13 +84,12 @@ func Cut(cur realm, token string, rope int) {
 	if rg.IsCut(rope) {
 		panic("that rope is already cut")
 	}
-	held := shape.Ropes[rope]
-	parent := rg.Find(held.From)
-	if parent == nil {
+	slot := rg.Slot(shape, rope)
+	if slot == nil {
 		panic("that rope is gone: what held it has already fallen")
 	}
 	rg.MarkCut(rope)
-	parent.Holds[held.Slot] = nil // the one line: let go of this hold
+	*slot = nil // the one line: let go of this hold
 	chain.Emit("Cut",
 		"token", token,
 		"level", strconv.Itoa(rg.Level),

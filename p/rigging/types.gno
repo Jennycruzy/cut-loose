@@ -26,16 +26,24 @@ const (
 	WhereRing   = "ring"   // a map: the keeper's key ring
 )
 
-// Thing is one object in the rafters. Holds are its ropes down to other
-// things; a nil slot means the rope is cut.
-type Thing struct {
-	Kind  string
-	Name  string
-	ID    int
-	Holds []*Thing
+// Thing is one object in the rafters: a list of slots, each a rope down to
+// another thing. A nil slot means the rope is cut. Being a slice of things, it
+// is a single stored object and holds nothing else, to keep the bytes locked
+// per rig small: its kind and name come from the shape, by the position the
+// rig was built in.
+type Thing []Thing
+
+// Same reports whether two things are the same object. A nil thing is the
+// same as nothing.
+func Same(a, b Thing) bool {
+	if len(a) == 0 || len(b) == 0 {
+		return len(a) == 0 && len(b) == 0
+	}
+	return &a[0] == &b[0]
 }
 
-// Def names a thing in a shape. Its index in Shape.Things is its ID.
+// Def names a thing in a shape. Its index in Shape.Things is its ID. A hook
+// holds exactly one thing, in slot 0; any other thing holds up to two.
 type Def struct {
 	Kind string
 	Name string

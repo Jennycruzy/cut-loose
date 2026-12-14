@@ -41,15 +41,15 @@ var adjectives = []string{
 
 var bodyKinds = []string{KindLantern, KindBarrel, KindKeg, KindChandelier, KindSign, KindBell}
 
-// maxSlots is how many ropes any one thing or hook can hold.
+// maxSlots is how many ropes any one thing can hold; a hook holds one.
 const maxSlots = 2
 
 // Generate builds a rigging from a seed. The result is a valid shape: every
 // thing has at least one holder, and without Options.Ghost there are no loops.
 func Generate(seed int64, opts Options) Shape {
 	r := newRng(seed)
-	hooks := 2 + r.n(2)  // 2 or 3
-	bodies := 5 + r.n(5) // 5 to 9
+	hooks := 2           // every rigging has two hooks
+	bodies := 4 + r.n(3) // 4 to 6
 
 	s := Shape{Level: 0, Title: "Generated rigging", Lesson: "A generated rigging."}
 	used := []int{} // ropes used per thing
@@ -67,14 +67,14 @@ func Generate(seed int64, opts Options) Shape {
 	freeHolders := func(below int) []int {
 		var out []int
 		for i := 0; i < below; i++ {
-			if used[i] < maxSlots {
+			if used[i] < maxSlots && s.Things[i].Kind != KindHook {
 				out = append(out, i)
 			}
 		}
 		return out
 	}
 
-	hookNames := []string{"Beam hook", "Lintel hook", "Wall hook"}
+	hookNames := []string{"Beam hook", "Lintel hook"}
 	for i := 0; i < hooks; i++ {
 		add(KindHook, hookNames[i])
 	}
@@ -133,7 +133,8 @@ func Generate(seed int64, opts Options) Shape {
 	}
 
 	if opts.Hidden {
-		wheres := []string{WhereLedger, WherePocket, WhereRing}
+		// one place keeps every hidden hold of a rigging
+		where := []string{WhereLedger, WherePocket, WhereRing}[r.n(3)]
 		picked := map[int]bool{}
 		for h := 1 + r.n(2); h > 0; h-- {
 			id := hooks + r.n(bodies)
@@ -141,15 +142,14 @@ func Generate(seed int64, opts Options) Shape {
 				continue
 			}
 			picked[id] = true
-			w := wheres[r.n(len(wheres))]
 			key := ""
-			switch w {
+			switch where {
 			case WherePocket:
 				key = "p" + pad2(id)
 			case WhereRing:
 				key = "k" + pad2(id)
 			}
-			s.Hidden = append(s.Hidden, Hidden{w, key, id})
+			s.Hidden = append(s.Hidden, Hidden{where, key, id})
 		}
 	}
 	return s

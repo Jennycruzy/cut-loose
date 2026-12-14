@@ -25,10 +25,9 @@ func Build(cur realm, key string, seed int64) {
 // Cut lets go of one rope of the rigging under a key.
 func Cut(cur realm, key string, rope int) {
 	e := entries.Get(key).(*entry)
-	held := e.shape.Ropes[rope]
-	parent := e.rig.Find(held.From)
-	if parent == nil {
+	slot := e.rig.Slot(e.shape, rope)
+	if slot == nil {
 		panic("that rope is gone")
 	}
-	parent.Holds[held.Slot] = nil // the one line, as in the real realm
+	*slot = nil // the one line, as in the real realm
 }
