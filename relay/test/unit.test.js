@@ -209,6 +209,14 @@ test('health reports queue, balance and budget', async () => {
   await app.close();
 });
 
+test('health shows the balance only to a direct local caller, never through the proxy', async () => {
+  const { app, base } = await start();
+  const viaProxy = await fetch(base + '/api/health', { headers: { 'x-forwarded-for': '203.0.113.9' } }).then((r) => r.json());
+  assert.deepEqual(Object.keys(viaProxy).sort(), ['ok', 'queued']);
+  assert.equal(viaProxy.ok, true);
+  await app.close();
+});
+
 test('the sweeper resets idle tokens only', async () => {
   let t = 1000000;
   const { app, chain, post } = await start({ now: () => t, idleMs: 60000 });

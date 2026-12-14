@@ -132,7 +132,11 @@ export function createApp(cfg, chain) {
     send(res, 200, txBody(func, tx));
   }
 
-  async function health(res) {
+  // health: the full picture (house balance and budget) goes only to a caller on
+  // this machine that did not come through the proxy; everyone else learns
+  // just whether the relay is up.
+  async function health(req, res) {
+    const local = !req.headers['x-forwarded-for'] && ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
     let balance = null;
     let b = null;
     try {
@@ -141,6 +145,7 @@ export function createApp(cfg, chain) {
     } catch {
       /* health still answers when the node does not */
     }
+    if (!local) return send(res, 200, { ok: balance !== null, queued });
     send(res, 200, {
       ok: balance !== null,
       queued,
@@ -171,7 +176,7 @@ export function createApp(cfg, chain) {
         }
         return res.end();
       }
-      if (url.pathname === '/api/health' && req.method === 'GET') return health(res);
+      if (url.pathname === '/api/health' && req.method === 'GET') return health(req, res);
       if (url.pathname === '/api/hang') {
         return act(req, res, 'Hang', (b) => validateLevel(b.level) || [b.token, b.level]);
       }
