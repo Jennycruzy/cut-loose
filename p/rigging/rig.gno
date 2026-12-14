@@ -18,6 +18,7 @@ type Rig struct {
 	Pocket  *avl.Tree         // hidden holds kept in an avl tree
 	Ring    map[string]*Thing // hidden holds kept in a map
 	CutMask uint64            // bit n set: rope n has been cut
+	Hung    int               // rigs hung under this key on the day in Seed
 }
 
 // Build creates the live objects for a shape. Rope n of the shape is slot

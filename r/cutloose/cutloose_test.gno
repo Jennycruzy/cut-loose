@@ -25,7 +25,6 @@ func fresh(t *testing.T) {
 	rigs = avl.NewTree()
 	perToken, perDay, ghostPerDay = 30, 400, 60
 	today, usedTotal, usedGhost = 0, 0, 0
-	usedBy = avl.NewTree()
 	setDay(dayOne)
 }
 
@@ -266,6 +265,30 @@ func TestBudgetPerKey(cur realm, t *testing.T) {
 	Hang(cross(cur), "abcdefgh", 1) // a new day resets the count
 	if usedTotal != 1 {
 		t.Fatalf("the new day should count from zero, got %d", usedTotal)
+	}
+}
+
+// The per-key count rides in the key's own rig: replacing the rig carries it,
+// a new day starts it again, and resetting forgets it. No second structure is
+// kept, so nothing is left in storage to free later.
+func TestKeyCountLivesInTheRig(cur realm, t *testing.T) {
+	fresh(t)
+	testing.SetRealm(testing.NewUserRealm(houseAddr))
+	Hang(cross(cur), "abcdefgh", 1)
+	Hang(cross(cur), "abcdefgh", 2)
+	Hang(cross(cur), "abcdefgh", 3)
+	if rigFor("abcdefgh").Hung != 3 {
+		t.Fatalf("count %d, want 3", rigFor("abcdefgh").Hung)
+	}
+	setDay(dayOne + 1)
+	Hang(cross(cur), "abcdefgh", 1)
+	if rigFor("abcdefgh").Hung != 1 {
+		t.Fatal("a new day starts the count again")
+	}
+	Reset(cross(cur), "abcdefgh")
+	Hang(cross(cur), "abcdefgh", 1)
+	if rigFor("abcdefgh").Hung != 1 {
+		t.Fatal("a reset forgets the count")
 	}
 }
 

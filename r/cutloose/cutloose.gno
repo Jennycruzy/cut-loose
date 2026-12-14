@@ -24,7 +24,8 @@ var house address
 // One rig per key. A key is a short token (house only) or an address.
 var rigs = avl.NewTree()
 
-// Daily budget. Everything resets when the day number changes.
+// Daily budget. The tavern-wide counters reset when the day number changes;
+// a key's own count is kept in its rig.
 var (
 	perToken    = 30  // rigs one key may hang per day
 	perDay      = 400 // rigs the whole tavern may hang per day
@@ -33,7 +34,6 @@ var (
 	today     int64
 	usedTotal int
 	usedGhost int
-	usedBy    = avl.NewTree() // key -> rigs hung today
 )
 
 func init(cur realm) {
@@ -48,7 +48,7 @@ func Hang(cur realm, token string, level int) {
 		panic("level must be from 1 to " + strconv.Itoa(rigging.MaxLevel))
 	}
 	day := rollDay()
-	hung := countFor(token)
+	hung := hungToday(token, day)
 	if hung >= perToken {
 		panic("this key has hung all its rigs for today")
 	}
@@ -63,8 +63,9 @@ func Hang(cur realm, token string, level int) {
 		usedGhost++
 	}
 	usedTotal++
-	usedBy.Set(token, hung+1)
-	rigs.Set(token, rigging.Build(shape, day))
+	rg := rigging.Build(shape, day)
+	rg.Hung = hung + 1
+	rigs.Set(token, rg)
 	chain.Emit("Hang",
 		"token", token,
 		"level", strconv.Itoa(level),
@@ -165,14 +166,18 @@ func rollDay() int64 {
 		today = day
 		usedTotal = 0
 		usedGhost = 0
-		usedBy = avl.NewTree()
 	}
 	return day
 }
 
-func countFor(token string) int {
-	if v := usedBy.Get(token); v != nil {
-		return v.(int)
+// hungToday is how many rigs this key has hung on this day. The count lives in
+// the key's own rig, so it costs no storage of its own and nothing is left
+// behind to free later; Reset starts the count again.
+func hungToday(token string, day int64) int {
+	if v := rigs.Get(token); v != nil {
+		if rg := v.(*rigging.Rig); rg.Seed == day {
+			return rg.Hung
+		}
 	}
 	return 0
 }
