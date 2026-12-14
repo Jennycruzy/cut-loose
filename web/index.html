@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shrikhand&family=Jost:wght@400;600;700&family=Courier+Prime:wght@700&display=swap" rel="stylesheet">
+<title>Cut Loose · cut one rope, the chain decides what falls</title>
+<meta name="description" content="A game on gno.land. Call which things fall when one rope is cut, then watch the chain answer.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/site.css">
+<link rel="stylesheet" href="css/landing.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="top">
+  <a class="mark" href="./">Cut Loose</a><span class="net">on gno.land</span>
+  <nav class="nav" aria-label="Pages"><a href="app/">Play</a><a href="proof/">Proof</a><a href="https://github.com/Jennycruzy/cut-loose" rel="noopener">GitHub</a></nav>
+</header>
+<main id="main">
+<section class="poster landing">
+  <div class="hero">
+    <div class="copy">
+      <h1>Cut one rope. The chain decides what falls.</h1>
+      <p class="lede">Lanterns, barrels and a pair of twins hang in the rafters of a tavern. You say what will drop. gno.land says what does, and it does not always agree with gravity.</p>
+      <a class="btn big" href="app/">Play now (no wallet)</a>
+      <p class="fine">Every cut is a real transaction on the Onyx testnet. You do not need a wallet or an account.</p>
+    </div>
+    <figure class="stage" aria-label="A replay of a real cut">
+      <svg id="scene" viewBox="0 0 600 520" role="img" aria-label="Two twin lanterns hold each other under an oak barrel. The rope above them is cut and the chain still finds both."></svg>
+      <figcaption id="replaycap">Replay of a real cut on the Onyx testnet.</figcaption>
+    </figure>
+  </div>
+</section>
+<section class="code"><p>The realm has no delete code. <code>Cut</code> runs one line:</p><pre class="line">*slot = nil</pre><p>The chain removes whatever nothing holds any more.</p></section>
+<section class="rules" aria-labelledby="rules-h">
+  <h2 id="rules-h">Four things you can get wrong</h2>
+  <ol class="rulegrid">
+    <li class="card"><h3>Plain fall</h3><p>Cut a rope and everything that hung only from it falls.</p></li>
+    <li class="card"><h3>Shared hold</h3><p>A thing held by two ropes stays until both are cut.</p></li>
+    <li class="card"><h3>Ghost pair</h3><p>Two things tied only to each other are never removed, even with nothing above them. The chain follows holds, not gravity.</p></li>
+    <li class="card"><h3>Hidden hold</h3><p>A thing listed somewhere else (a slice, a tree, a map) is held even with no rope above it.</p></li>
+  </ol>
+  <p class="cta"><a class="btn big" href="app/">Play now (no wallet)</a></p>
+</section>
+</main>
+<footer class="foot"><a href="proof/">Proof and receipts</a><a href="https://github.com/Jennycruzy/cut-loose" rel="noopener">Source on GitHub</a><a id="sourcelink" href="#" rel="noopener">Realm on gnoweb</a></footer>
+<script type="module" src="js/landing.js"></script>
+</body>
+</html>

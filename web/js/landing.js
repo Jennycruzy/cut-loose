@@ -1,0 +1,91 @@
+// The landing page: a looping replay of a real ghost-pair cut that was recorded
+// on the Onyx testnet. It is labelled as a replay, with its block and tx.
+import { NET, txLink, sourceLink } from './config.js';
+import { layout } from './layout.js';
+import * as skin from './skin.js';
+
+const $ = (s) => document.querySelector(s);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const fmt = (n) => Number(n).toLocaleString('en-US');
+
+const SHAPE = {
+  things: [
+    { id: 0, kind: 'hook', name: 'Rafter hook' },
+    { id: 1, kind: 'barrel', name: 'Oak barrel' },
+    { id: 2, kind: 'lantern', name: 'Twin lantern A' },
+    { id: 3, kind: 'lantern', name: 'Twin lantern B' },
+    { id: 4, kind: 'keg', name: 'Spare keg' },
+  ],
+  ropes: [
+    { rope: 0, from: 0, to: 1, slot: 0 },
+    { rope: 1, from: 1, to: 2, slot: 0 },
+    { rope: 2, from: 2, to: 3, slot: 0 },
+    { rope: 3, from: 3, to: 2, slot: 0 },
+    { rope: 4, from: 1, to: 4, slot: 1 },
+  ],
+};
+
+function render(L, st) {
+  const by = Object.fromEntries(SHAPE.things.map((t) => [t.id, t]));
+  const out = [skin.backdrop(L.width)];
+  for (const r of SHAPE.ropes) {
+    const a = L.nodes[r.from], b = L.nodes[r.to];
+    const loop = r.rope === 2 ? -1 : r.rope === 3 ? 1 : 0;
+    const cls = `rope ${st.chosen === r.rope ? 'chosen' : ''} ${st.cut === r.rope ? 'cut' : ''}`;
+    out.push(`<g class="${cls}"><g class="line">${skin.rope(a, b, by[r.from].kind === 'hook', loop)}</g></g>`);
+  }
+  for (const t of SHAPE.things) if (t.kind === 'hook') out.push(skin.hook(L.nodes[t.id]));
+  for (const t of SHAPE.things) {
+    if (t.kind === 'hook') continue;
+    const n = L.nodes[t.id];
+    const cls = ['thing', st.called.has(t.id) ? 'called' : '', st.found.has(t.id) ? 'found' : '', st.ghosty && (t.id === 2 || t.id === 3) ? 'ghosty' : ''].join(' ');
+    out.push(`<g class="${cls}" aria-hidden="true"><g class="body" style="transform-origin:${n.x}px ${n.y}px">${skin.thing(t.kind, n)}</g><g class="tag">${skin.tag(n, '#' + st.oids[t.id], 'replay')}</g></g>`);
+  }
+  return out.join('');
+}
+
+async function main() {
+  $('#sourcelink').href = sourceLink('realm');
+  const data = await (await fetch('data/receipts.json')).json();
+  const rule = data.rules.find((r) => r.id === 'ghost');
+  const cut = rule.steps.find((s) => s.call === 'Cut');
+  const oids = {};
+  for (const t of SHAPE.things) if (rule.things[t.name]) oids[t.id] = rule.things[t.name].split(':')[1];
+  const narrow = matchMedia('(max-width: 560px)').matches;
+  const L = layout(SHAPE, narrow);
+  const svg = $('#scene');
+  svg.setAttribute('viewBox', `0 0 ${L.width} ${L.height}`);
+  const cap = $('#replaycap');
+  const label = (extra) => `Replay of a real cut on the ${NET.label}: block ${fmt(cut.height)} · tx <a href="${txLink(cut.tx)}" target="_blank" rel="noopener">${cut.tx.slice(0, 8)}…</a>${extra ? ' · ' + extra : ''}`;
+  const base = { chosen: null, cut: null, called: new Set(), found: new Set(), ghosty: false, oids };
+  const draw = (st) => { svg.innerHTML = render(L, { ...base, ...st }); };
+  if (reduce()) {
+    draw({ cut: 1, found: new Set([1, 2, 3, 4]), ghosty: true });
+    cap.innerHTML = label('the chain still finds both twins');
+    return;
+  }
+  for (;;) {
+    draw({});
+    cap.innerHTML = label('the call: the twins fall');
+    await sleep(1400);
+    draw({ chosen: 1, called: new Set([2, 3]) });
+    await sleep(1500);
+    draw({ cut: 1, called: new Set([2, 3]) });
+    for (const h of [cut.height - 2, cut.height - 1]) {
+      cap.innerHTML = `Block ${fmt(h)}. Waiting for the block that holds the cut…`;
+      await sleep(700);
+    }
+    cap.innerHTML = `Block ${fmt(cut.height)}. Asking the chain about each object…`;
+    const found = new Set();
+    for (const id of [1, 2, 3, 4]) {
+      found.add(id);
+      draw({ cut: 1, called: new Set([2, 3].filter((x) => !found.has(x))), found: new Set(found) });
+      await sleep(550);
+    }
+    draw({ cut: 1, found, ghosty: true });
+    cap.innerHTML = label('the chain surprised you: both twins are found');
+    await sleep(4200);
+  }
+}
+main();
