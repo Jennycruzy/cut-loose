@@ -21,6 +21,7 @@ You are asked to call the drop before you cut: which things will fall? Four thin
 | `r/cutloose` | The realm: `Hang`, `Cut`, `Reset`, `Rig`, `Levels`, `Render`, the caller rule and the daily budget |
 | `tests/fixture` | A small realm used only by the agreement test |
 | `tools/agree` | The agreement test |
+| `tools/ns` | Copies the packages under a deploy namespace and runs the tests on the copy |
 
 ## The rules of the realm
 
@@ -52,6 +53,17 @@ It writes filetests for 200 random riggings (with ghost pairs and hidden holds),
 ## Storage
 
 A rig is small on purpose, because the account that hangs it pays for the bytes it stores until the rig is reset. A thing carries no name and no kind: only its slots. Names come from the shape of the level. One hang stores about 3 to 5.7 KB depending on the level, and `Reset` gives it back.
+
+## Deploying under a namespace
+
+The paths in the repository use a placeholder namespace. A chain only lets an account publish under its own, so a deploy build is a rewritten copy:
+
+```
+(cd tools/ns && go build -o ../../ns-bin .)
+./ns-bin -to <namespace> -out ../deploy-copy -verify
+```
+
+`-verify` runs the tests on the copy and requires every filetest output to match the source.
 
 ## How a cut is read back
 

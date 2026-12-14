@@ -39,3 +39,8 @@ jobs:
         run: |
           (cd tools/agree && go build -o "$RUNNER_TEMP/agree" .)
           "$RUNNER_TEMP/agree"
+
+      - name: Deploy namespace build (rewrite the paths, run the tests on the copy)
+        run: |
+          (cd tools/ns && go build -o "$RUNNER_TEMP/ns" .)
+          "$RUNNER_TEMP/ns" -to g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc -out "$RUNNER_TEMP/deploy" -verify

@@ -1,0 +1,182 @@
+// Command ns writes a copy of the packages with the namespace of their paths
+// changed, for a deploy build.
+//
+// The repository keeps short placeholder paths (gno.land/p/cutloose/... and
+// gno.land/r/cutloose/...). A chain only lets an address publish under its own
+// namespace, so a deploy build needs gno.land/p/<namespace>/... and
+// gno.land/r/<namespace>/... instead. ns copies p/, r/ and tests/ into a new
+// directory, rewrites every path in gnomod files, imports, filetests and
+// strings, and with -verify runs the whole test suite on the copy.
+//
+// The stored objects of a filetest carry the hash of the package path in their
+// IDs, so the golden "Realm:" sections of the copy can not match the source.
+// With -verify ns refreshes them in the copy only, and then insists that every
+// "Output:" section is unchanged from the source: the rules still behave the
+// same under the new names.
+//
+// Usage, from the repository root:
+//
+//	go build -o ns ./tools/ns   (from inside tools/ns)
+//	ns -to g1... -out /tmp/deploy -verify
+package main
+
+import (
+	"flag"
+	"fmt"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+)
+
+var (
+	from   = flag.String("from", "cutloose", "placeholder namespace used in the repository")
+	to     = flag.String("to", "", "namespace to deploy under (an address such as g1...)")
+	src    = flag.String("src", ".", "repository root")
+	out    = flag.String("out", "", "directory to write the rewritten copy to (must not exist)")
+	verify = flag.Bool("verify", false, "run gno test on the copy and compare filetest outputs with the source")
+	gnoBin = flag.String("gno", "gno", "gno command")
+)
+
+var namespace = regexp.MustCompile(`^[a-z0-9_]+$`)
+
+func main() {
+	flag.Parse()
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, "FAIL:", err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
+	if *to == "" || *out == "" {
+		return fmt.Errorf("both -to and -out are required")
+	}
+	if !namespace.MatchString(*to) || !namespace.MatchString(*from) {
+		return fmt.Errorf("a namespace is lowercase letters, digits and underscores")
+	}
+	if _, err := os.Stat(*out); err == nil {
+		return fmt.Errorf("%s exists already", *out)
+	}
+	pairs := []struct{ old, new string }{
+		{"gno.land/p/" + *from + "/", "gno.land/p/" + *to + "/"},
+		{"gno.land/r/" + *from + "/", "gno.land/r/" + *to + "/"},
+	}
+	files, changed := 0, 0
+	for _, top := range []string{"p", "r", "tests"} {
+		root := filepath.Join(*src, top)
+		err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return err
+			}
+			rel, _ := filepath.Rel(*src, path)
+			data, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			text := string(data)
+			for _, p := range pairs {
+				text = strings.ReplaceAll(text, p.old, p.new)
+			}
+			if text != string(data) {
+				changed++
+			}
+			files++
+			dst := filepath.Join(*out, rel)
+			if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+				return err
+			}
+			return os.WriteFile(dst, []byte(text), 0o644)
+		})
+		if err != nil {
+			return err
+		}
+	}
+	if err := os.WriteFile(filepath.Join(*out, "gnowork.toml"), nil, 0o644); err != nil {
+		return err
+	}
+	fmt.Printf("wrote %d files to %s (%d with paths rewritten)\n", files, *out, changed)
+	// nothing may still name the placeholder
+	var left []string
+	filepath.WalkDir(*out, func(path string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			b, _ := os.ReadFile(path)
+			if strings.Contains(string(b), "/"+*from+"/") && !strings.HasSuffix(path, "_filetest.gno") {
+				for _, p := range pairs {
+					if strings.Contains(string(b), p.old) {
+						left = append(left, path)
+					}
+				}
+			}
+		}
+		return nil
+	})
+	if len(left) > 0 {
+		return fmt.Errorf("placeholder paths remain in: %s", strings.Join(left, ", "))
+	}
+	if !*verify {
+		return nil
+	}
+	cmd := exec.Command(*gnoBin, "test", "-update-golden-tests", "./...")
+	cmd.Dir = *out
+	if b, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("gno test on the copy: %v\n%s", err, tail(string(b), 3000))
+	}
+	cmd = exec.Command(*gnoBin, "test", "./...")
+	cmd.Dir = *out
+	if b, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("gno test on the copy after refreshing: %v\n%s", err, tail(string(b), 3000))
+	}
+	n := 0
+	for _, top := range []string{"p", "r", "tests"} {
+		err := filepath.WalkDir(filepath.Join(*src, top), func(path string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() || !strings.HasSuffix(path, "_filetest.gno") {
+				return err
+			}
+			rel, _ := filepath.Rel(*src, path)
+			a, _ := os.ReadFile(path)
+			b, err := os.ReadFile(filepath.Join(*out, rel))
+			if err != nil {
+				return err
+			}
+			oa, ob := outputOf(string(a)), outputOf(string(b))
+			for _, p := range pairs {
+				oa = strings.ReplaceAll(oa, p.old, p.new)
+			}
+			if oa != ob {
+				return fmt.Errorf("%s: output differs after the rewrite", rel)
+			}
+			n++
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+	}
+	fmt.Printf("tests pass on the copy; %d filetest outputs identical to the source\n", n)
+	return nil
+}
+
+func outputOf(s string) string {
+	i := strings.Index(s, "\n// Output:\n")
+	if i < 0 {
+		return ""
+	}
+	j := strings.Index(s[i:], "\n// Realm:\n")
+	if j < 0 {
+		j = strings.Index(s[i:], "\n// Error:\n")
+	}
+	if j < 0 {
+		return s[i:]
+	}
+	return s[i : i+j]
+}
+
+func tail(s string, n int) string {
+	if len(s) > n {
+		return "..." + s[len(s)-n:]
+	}
+	return s
+}
