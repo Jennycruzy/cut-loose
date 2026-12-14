@@ -13,6 +13,12 @@ You are asked to call the drop before you cut: which things will fall? Four thin
 - **Ghost pair.** Two things tied only to each other are never removed, even with nothing above them. The chain follows holds, not gravity.
 - **Hidden hold.** A thing listed somewhere else (a slice, an avl tree, a map) is held even with no rope above it.
 
+## Play
+
+Play it at https://cutloose.38-49-216-59.sslip.io with no wallet and no account. Pick a level, hang the rigging, call which things will fall, and cut a rope. Every hang and cut is a real transaction on the Onyx testnet. Nothing falls on the page until the chain has answered "found" or "not found" for each thing, and the scorecard then says how many of your calls were right. The proof page lists every rule with its transaction, block and the chain's answers.
+
+The network (chain id, RPC, realm path) is set in one file, `web/js/config.js`. The page tests run with `node --test web/test/unit.test.js`, and `node web/test/e2e.mjs <site url>` drives headless Chrome through the three pages and a live level 1.
+
 ## Layout
 
 | Path | What it holds |
@@ -22,6 +28,7 @@ You are asked to call the drop before you cut: which things will fall? Four thin
 | `tests/fixture` | A small realm used only by the agreement test |
 | `tools/agree` | The agreement test |
 | `relay` | The service that signs for visitors without a wallet: a queue, limits, a daily budget and an idle sweeper |
+| `web` | The site: landing page, the game, the proof page, and the page tests (plain HTML, CSS and JS, no build step) |
 | `tools/ns` | Copies the packages under a deploy namespace and runs the tests on the copy |
 
 ## The rules of the realm
