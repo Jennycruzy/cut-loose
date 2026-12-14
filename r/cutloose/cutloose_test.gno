@@ -1,0 +1,409 @@
+package cutloose
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"gno.land/p/cutloose/rigging/v0"
+	"gno.land/p/nt/avl/v0"
+	"gno.land/p/nt/testutils/v0"
+)
+
+var (
+	houseAddr = testutils.TestAddress("house")
+	aliceAddr = testutils.TestAddress("alice")
+	bobAddr   = testutils.TestAddress("bob")
+)
+
+const dayOne = int64(20800)
+
+// fresh puts the realm back to a known state and makes houseAddr the house.
+func fresh(t *testing.T) {
+	t.Helper()
+	house = houseAddr
+	rigs = avl.NewTree()
+	perToken, perDay, ghostPerDay = 30, 400, 60
+	today, usedTotal, usedGhost = 0, 0, 0
+	usedBy = avl.NewTree()
+	setDay(dayOne)
+}
+
+func setDay(day int64) {
+	ctx := testing.GetContext()
+	ctx.Time = time.Unix(day*86400+3600, 0)
+	testing.SetContext(ctx)
+}
+
+// mustPanic runs f, which must panic or abort, and checks the message. A panic
+// in plain code is caught by recover; the abort of a crossing call is caught
+// by revive, which also undoes what that call changed.
+func mustPanic(t *testing.T, want string, f func()) {
+	t.Helper()
+	var local any
+	r := revive(func() {
+		defer func() { local = recover() }()
+		f()
+	})
+	if r == nil {
+		r = local
+	}
+	if r == nil {
+		t.Fatalf("expected a panic containing %q, got none", want)
+	}
+	msg := ""
+	switch v := r.(type) {
+	case string:
+		msg = v
+	case error:
+		msg = v.Error()
+	}
+	if !strings.Contains(msg, want) {
+		t.Fatalf("panic %q does not contain %q", msg, want)
+	}
+}
+
+func TestCheckToken(t *testing.T) {
+	good := []string{"abcdefgh", "a1b2c3d4", "00000000", strings.Repeat("z", 32), "tavern42night"}
+	for _, tok := range good {
+		checkToken(tok)
+	}
+	bad := []string{"", "abc", "abcdefg", strings.Repeat("a", 33), "ABCDEFGH", "abcd efgh", "abcdefg!", "abcdefg-", "abcdefg_", "abcdéfgh"}
+	for _, tok := range bad {
+		mustPanic(t, "a token has", func() { checkToken(tok) })
+	}
+}
+
+func TestHouseActsOnShortTokens(cur realm, t *testing.T) {
+	fresh(t)
+	testing.SetRealm(testing.NewUserRealm(houseAddr))
+	Hang(cross(cur), "abcdefgh", 1)
+	if rigs.Get("abcdefgh") == nil {
+		t.Fatal("the house key hung no rig")
+	}
+	Cut(cross(cur), "abcdefgh", 0)
+	Reset(cross(cur), "abcdefgh")
+	if rigs.Size() != 0 {
+		t.Fatal("reset should remove the rig")
+	}
+}
+
+func TestHouseRefusesBadTokens(cur realm, t *testing.T) {
+	fresh(t)
+	testing.SetRealm(testing.NewUserRealm(houseAddr))
+	mustPanic(t, "8 to 32 characters", func() { Hang(cross(cur), "short", 1) })
+	mustPanic(t, "only a-z and 0-9", func() { Hang(cross(cur), "UPPERCASE1", 1) })
+	mustPanic(t, "8 to 32 characters", func() { Hang(cross(cur), aliceAddr.String(), 1) })
+}
+
+func TestStrangerActsOnlyOnOwnAddress(cur realm, t *testing.T) {
+	fresh(t)
+	testing.SetRealm(testing.NewUserRealm(aliceAddr))
+	mustPanic(t, "belongs to someone else", func() { Hang(cross(cur), "abcdefgh", 1) })
+	mustPanic(t, "belongs to someone else", func() { Hang(cross(cur), bobAddr.String(), 1) })
+	Hang(cross(cur), aliceAddr.String(), 1)
+	Cut(cross(cur), aliceAddr.String(), 0)
+}
+
+func TestNobodyCutsAnotherRig(cur realm, t *testing.T) {
+	fresh(t)
+	testing.SetRealm(testing.NewUserRealm(houseAddr))
+	Hang(cross(cur), "abcdefgh", 1) // the house hangs a visitor's rig
+	testing.SetRealm(testing.NewUserRealm(aliceAddr))
+	Hang(cross(cur), aliceAddr.String(), 1)
+
+	testing.SetRealm(testing.NewUserRealm(bobAddr))
+	mustPanic(t, "belongs to someone else", func() { Cut(cross(cur), "abcdefgh", 0) })
+	mustPanic(t, "belongs to someone else", func() { Cut(cross(cur), aliceAddr.String(), 0) })
+	mustPanic(t, "belongs to someone else", func() { Reset(cross(cur), aliceAddr.String()) })
+
+	testing.SetRealm(testing.NewUserRealm(aliceAddr))
+	mustPanic(t, "belongs to someone else", func() { Cut(cross(cur), "abcdefgh", 0) })
+
+	testing.SetRealm(testing.NewUserRealm(houseAddr))
+	// the house acts on short tokens only: a player's rig is out of its reach
+	mustPanic(t, "8 to 32 characters", func() { Cut(cross(cur), aliceAddr.String(), 0) })
+}
+
+func TestHangEveryLevel(cur realm, t *testing.T) {
+	fresh(t)
+	testing.SetRealm(testing.NewUserRealm(houseAddr))
+	for l := 1; l <= rigging.MaxLevel; l++ {
+		tok := "level0" + string(rune('0'+l)) + "x"
+		Hang(cross(cur), tok, l)
+		rg := rigFor(tok)
+		if rg.Level != l {
+			t.Fatalf("level %d hung as %d", l, rg.Level)
+		}
+		if !strings.Contains(Rig(tok), `"level":`+string(rune('0'+l))) {
+			t.Fatalf("Rig JSON does not name level %d", l)
+		}
+		reached := rg.Reached(len(rg.Shape().Things))
+		for i, ok := range reached {
+			if !ok {
+				t.Fatalf("level %d: thing %d starts unreached", l, i)
+			}
+		}
+	}
+}
+
+func TestHangRefusesUnknownLevel(cur realm, t *testing.T) {
+	fresh(t)
+	testing.SetRealm(testing.NewUserRealm(houseAddr))
+	for _, l := range []int{0, -3, 8, 99} {
+		mustPanic(t, "level must be from 1 to 7", func() { Hang(cross(cur), "abcdefgh", l) })
+	}
+	if rigs.Size() != 0 || usedTotal != 0 {
+		t.Fatal("a refused hang must leave no trace")
+	}
+}
+
+func TestHangReplacesTheOldRig(cur realm, t *testing.T) {
+	fresh(t)
+	testing.SetRealm(testing.NewUserRealm(houseAddr))
+	Hang(cross(cur), "abcdefgh", 1)
+	first := rigFor("abcdefgh")
+	Hang(cross(cur), "abcdefgh", 2)
+	second := rigFor("abcdefgh")
+	if first == second || second.Level != 2 || rigs.Size() != 1 {
+		t.Fatal("hanging again should replace the rig under the key")
+	}
+}
+
+func TestNightlyUsesTheDay(cur realm, t *testing.T) {
+	fresh(t)
+	testing.SetRealm(testing.NewUserRealm(houseAddr))
+	Hang(cross(cur), "abcdefgh", 7)
+	a := rigFor("abcdefgh")
+	if a.Seed != dayOne || a.Level != 7 {
+		t.Fatalf("nightly rig has seed %d level %d", a.Seed, a.Level)
+	}
+	setDay(dayOne + 1)
+	Hang(cross(cur), "abcdefgh", 7)
+	b := rigFor("abcdefgh")
+	if b.Seed != dayOne+1 {
+		t.Fatalf("next night has seed %d", b.Seed)
+	}
+	if rigging.LevelJSON(a.Shape()) == rigging.LevelJSON(b.Shape()) &&
+		rigging.Describe(a.Shape(), nil) == rigging.Describe(b.Shape(), nil) {
+		t.Fatal("two nights gave the same rigging")
+	}
+}
+
+func TestCutLetsGoOfOneHold(cur realm, t *testing.T) {
+	fresh(t)
+	testing.SetRealm(testing.NewUserRealm(houseAddr))
+	Hang(cross(cur), "abcdefgh", 1)
+	rg := rigFor("abcdefgh")
+	if rg.Find(2) == nil || rg.Find(0).Holds[0] == nil {
+		t.Fatal("the brass lantern should hang from the beam hook")
+	}
+	Cut(cross(cur), "abcdefgh", 0)
+	if rg.Find(0).Holds[0] != nil {
+		t.Fatal("rope 0 should be let go")
+	}
+	if !rg.IsCut(0) || rg.IsCut(1) {
+		t.Fatal("only rope 0 is marked cut")
+	}
+	if rg.Find(2) != nil {
+		t.Fatal("nothing the rig reaches holds the brass lantern now")
+	}
+	if rg.Find(6) == nil {
+		t.Fatal("the inn sign is on another hook and stays")
+	}
+}
+
+func TestCutRefusals(cur realm, t *testing.T) {
+	fresh(t)
+	testing.SetRealm(testing.NewUserRealm(houseAddr))
+	mustPanic(t, "no rig for this key", func() { Cut(cross(cur), "abcdefgh", 0) })
+	Hang(cross(cur), "abcdefgh", 1)
+	mustPanic(t, "no rope -1", func() { Cut(cross(cur), "abcdefgh", -1) })
+	mustPanic(t, "no rope 5", func() { Cut(cross(cur), "abcdefgh", 5) })
+	Cut(cross(cur), "abcdefgh", 2)
+	mustPanic(t, "already cut", func() { Cut(cross(cur), "abcdefgh", 2) })
+	Cut(cross(cur), "abcdefgh", 0)
+	mustPanic(t, "already fallen", func() { Cut(cross(cur), "abcdefgh", 1) })
+	if rigFor("abcdefgh").IsCut(1) {
+		t.Fatal("a refused cut must not be marked")
+	}
+}
+
+func TestCutSharedHoldThenLast(cur realm, t *testing.T) {
+	fresh(t)
+	testing.SetRealm(testing.NewUserRealm(houseAddr))
+	Hang(cross(cur), "abcdefgh", 2)
+	rg := rigFor("abcdefgh")
+	Cut(cross(cur), "abcdefgh", 2)
+	if rg.Find(4) == nil {
+		t.Fatal("the chandelier is still held by the right lantern")
+	}
+	Cut(cross(cur), "abcdefgh", 3)
+	if rg.Find(4) != nil {
+		t.Fatal("with both ropes cut nothing reaches the chandelier")
+	}
+}
+
+func TestResetRefusesWithoutRig(cur realm, t *testing.T) {
+	fresh(t)
+	testing.SetRealm(testing.NewUserRealm(houseAddr))
+	mustPanic(t, "no rig for this key", func() { Reset(cross(cur), "abcdefgh") })
+	Hang(cross(cur), "abcdefgh", 3)
+	Reset(cross(cur), "abcdefgh")
+	mustPanic(t, "no rig for this key", func() { Reset(cross(cur), "abcdefgh") })
+	mustPanic(t, "no rig for this key", func() { Rig("abcdefgh") })
+}
+
+func TestBudgetPerKey(cur realm, t *testing.T) {
+	fresh(t)
+	testing.SetRealm(testing.NewUserRealm(houseAddr))
+	SetLimits(cross(cur), 2, 100, 10)
+	Hang(cross(cur), "abcdefgh", 1)
+	Hang(cross(cur), "abcdefgh", 1)
+	mustPanic(t, "this key has hung all its rigs for today", func() { Hang(cross(cur), "abcdefgh", 1) })
+	Hang(cross(cur), "hgfedcba", 1) // another key is unaffected
+	setDay(dayOne + 1)
+	Hang(cross(cur), "abcdefgh", 1) // a new day resets the count
+	if usedTotal != 1 {
+		t.Fatalf("the new day should count from zero, got %d", usedTotal)
+	}
+}
+
+func TestBudgetPerDay(cur realm, t *testing.T) {
+	fresh(t)
+	testing.SetRealm(testing.NewUserRealm(houseAddr))
+	SetLimits(cross(cur), 10, 3, 10)
+	Hang(cross(cur), "keynumber1", 1)
+	Hang(cross(cur), "keynumber2", 1)
+	Hang(cross(cur), "keynumber3", 1)
+	mustPanic(t, "the tavern has hung all its rigs for today", func() { Hang(cross(cur), "keynumber4", 1) })
+	if rigs.Size() != 3 {
+		t.Fatal("the refused hang must not leave a rig")
+	}
+	setDay(dayOne + 1)
+	Hang(cross(cur), "keynumber4", 1)
+}
+
+func TestGhostCap(cur realm, t *testing.T) {
+	fresh(t)
+	testing.SetRealm(testing.NewUserRealm(houseAddr))
+	SetLimits(cross(cur), 10, 100, 2)
+	Hang(cross(cur), "keynumber1", 3)
+	Hang(cross(cur), "keynumber2", 6)
+	mustPanic(t, "the ghost levels are full for today", func() { Hang(cross(cur), "keynumber3", 3) })
+	Hang(cross(cur), "keynumber3", 1) // levels without a ghost pair are not capped
+	Hang(cross(cur), "keynumber4", 7)
+	setDay(dayOne + 1)
+	Hang(cross(cur), "keynumber3", 3)
+}
+
+func TestRefusedHangKeepsTheOldRig(cur realm, t *testing.T) {
+	fresh(t)
+	testing.SetRealm(testing.NewUserRealm(houseAddr))
+	SetLimits(cross(cur), 1, 100, 10)
+	Hang(cross(cur), "abcdefgh", 2)
+	mustPanic(t, "all its rigs for today", func() { Hang(cross(cur), "abcdefgh", 1) })
+	if rigFor("abcdefgh").Level != 2 {
+		t.Fatal("a refused hang must keep the rig that was there")
+	}
+}
+
+func TestSetLimitsIsHouseOnly(cur realm, t *testing.T) {
+	fresh(t)
+	testing.SetRealm(testing.NewUserRealm(aliceAddr))
+	mustPanic(t, "only the house key", func() { SetLimits(cross(cur), 5, 5, 5) })
+	testing.SetRealm(testing.NewUserRealm(houseAddr))
+	mustPanic(t, "must be positive", func() { SetLimits(cross(cur), 0, 5, 5) })
+	mustPanic(t, "must be positive", func() { SetLimits(cross(cur), 5, 0, 5) })
+	mustPanic(t, "must be positive", func() { SetLimits(cross(cur), 5, 5, -1) })
+	SetLimits(cross(cur), 5, 6, 0)
+	if perToken != 5 || perDay != 6 || ghostPerDay != 0 {
+		t.Fatal("limits not set")
+	}
+	mustPanic(t, "the ghost levels are full", func() { Hang(cross(cur), "abcdefgh", 3) })
+}
+
+func TestSetHouse(cur realm, t *testing.T) {
+	fresh(t)
+	testing.SetRealm(testing.NewUserRealm(aliceAddr))
+	mustPanic(t, "only the house key", func() { SetHouse(cross(cur), aliceAddr) })
+	testing.SetRealm(testing.NewUserRealm(houseAddr))
+	mustPanic(t, "not a valid address", func() { SetHouse(cross(cur), address("")) })
+	SetHouse(cross(cur), bobAddr)
+	if House() != bobAddr.String() {
+		t.Fatal("house not handed over")
+	}
+	mustPanic(t, "belongs to someone else", func() { Hang(cross(cur), "abcdefgh", 1) })
+	testing.SetRealm(testing.NewUserRealm(bobAddr))
+	Hang(cross(cur), "abcdefgh", 1)
+}
+
+func TestLimitsJSON(cur realm, t *testing.T) {
+	fresh(t)
+	testing.SetRealm(testing.NewUserRealm(houseAddr))
+	got := Limits()
+	if got != `{"day":20800,"perKey":30,"perDay":400,"leftToday":400,"ghostLeftToday":60}` {
+		t.Fatalf("fresh limits: %s", got)
+	}
+	Hang(cross(cur), "abcdefgh", 3)
+	got = Limits()
+	if got != `{"day":20800,"perKey":30,"perDay":400,"leftToday":399,"ghostLeftToday":59}` {
+		t.Fatalf("after one ghost hang: %s", got)
+	}
+	setDay(dayOne + 1)
+	if !strings.Contains(Limits(), `"leftToday":400`) {
+		t.Fatal("a new day shows the full budget")
+	}
+}
+
+func TestLevelsJSON(t *testing.T) {
+	fresh(t)
+	testing.SetRealm(testing.NewUserRealm(houseAddr))
+	j := Levels()
+	if !strings.HasPrefix(j, `{"day":20800,"levels":[{"level":1,"title":"Plain fall"`) {
+		t.Fatalf("unexpected start: %s", j[:80])
+	}
+	if strings.Count(j, `{"level":`) != 7 {
+		t.Fatal("seven levels expected")
+	}
+	if !strings.Contains(j, `"title":"Tonight's rigging"`) {
+		t.Fatal("level 7 should be tonight's rigging")
+	}
+}
+
+func TestRenderPages(cur realm, t *testing.T) {
+	fresh(t)
+	testing.SetRealm(testing.NewUserRealm(houseAddr))
+	home := Render("")
+	for _, want := range []string{"# Cut Loose", "no delete code", "level/1", "level/7"} {
+		if !strings.Contains(home, want) {
+			t.Fatalf("home page lacks %q", want)
+		}
+	}
+	lvl := Render("level/3")
+	if !strings.Contains(lvl, "# Level 3: Ghost pair") || !strings.Contains(lvl, "![level 3](data:image/svg+xml;base64,") {
+		t.Fatal("level page lacks its title or drawing")
+	}
+	if !strings.Contains(Render("level/9"), "No such level") || !strings.Contains(Render("level/x"), "No such level") {
+		t.Fatal("bad level pages say so")
+	}
+	if !strings.Contains(Render("nowhere"), "Not found") {
+		t.Fatal("unknown paths say so")
+	}
+	if !strings.Contains(Render("rig/abcdefgh"), "No rig") || !strings.Contains(Render("?t=abcdefgh"), "No rig") {
+		t.Fatal("a missing rig says so")
+	}
+
+	Hang(cross(cur), "abcdefgh", 4)
+	Cut(cross(cur), "abcdefgh", 0)
+	for _, p := range []string{"rig/abcdefgh", "?t=abcdefgh", "rig?t=abcdefgh", "/?x=1&t=abcdefgh"} {
+		page := Render(p)
+		if !strings.Contains(page, "# Hidden hold") || !strings.Contains(page, "Ropes cut: 1 of 3") {
+			t.Fatalf("rig page for %q is wrong:\n%s", p, page)
+		}
+		if !strings.Contains(page, "- Oak barrel (barrel) holds Brass lantern on rope 1, Ale keg on rope 2. Not reached.") ||
+			!strings.Contains(page, "- Ale keg (keg); also kept in the ledger. Reached.") {
+			t.Fatalf("rig page for %q lists the wrong state:\n%s", p, page)
+		}
+	}
+}
