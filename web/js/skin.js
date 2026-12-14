@@ -1,6 +1,8 @@
 // The screen-print look of the scene, as SVG strings. Every object is drawn
 // twice: a gold layer a few pixels off register, then the inked shape on top.
 
+import { tagBox } from './layout.js';
+
 const INK = '#2A0E0A';
 const GOLD = '#F4C14E';
 const COLOUR = { lantern: '#E75A26', barrel: '#6E181A', keg: '#C4561F', sign: '#2A0E0A', chandelier: '#6E181A', bell: '#C4561F' };
@@ -17,9 +19,9 @@ export function hook(n) {
 
 // rope draws a rope between two nodes. `loop` is -1 or 1 for the twin ropes
 // that curve out and back.
-export function rope(a, b, aIsHook, loop) {
+export function rope(a, b, aIsHook, loop, geo) {
   if (loop) {
-    return `<path d="M${a.x} ${a.y} Q${(a.x + b.x) / 2 + loop * 34} ${(a.y + b.y) / 2} ${b.x} ${b.y}" fill="none" stroke="${GOLD}" stroke-width="4" stroke-linecap="round"/>`;
+    return `<path d="M${a.x} ${a.y} Q${geo.cx} ${geo.cy} ${b.x} ${b.y}" fill="none" stroke="${GOLD}" stroke-width="4" stroke-linecap="round"/>`;
   }
   const y1 = a.y + (aIsHook ? 14 : 26);
   const y2 = b.y - 24;
@@ -51,11 +53,19 @@ export function thing(kind, n) {
 // tag is the pill with the chain's own object number under a thing.
 // fs is the font size in scene units; the page raises it on small screens so the
 // tag is never under 12 px on the real display.
-export function tag(n, label, title, fs = 14.5) {
-  const k = fs / 14.5;
-  const w = Math.round((label.length * 9 + 24) * k);
-  const h = Math.round(26 * k);
-  const x = n.x - w / 2;
-  const y = n.y + 38;
-  return `<title>${esc(title)}</title><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}"/><text x="${n.x}" y="${y + h * 0.69}" text-anchor="middle" font-family="Courier Prime,monospace" font-weight="700" font-size="${fs}">${esc(label)}</text>`;
+export function tag(n, label, title, fs = 14.5, ll = label.length) {
+  const t = tagBox(n, ll, fs);
+  return `<title>${esc(title)}</title><rect x="${t.x}" y="${t.y}" width="${t.w}" height="${t.h}" rx="${t.h / 2}"/><text x="${n.x}" y="${t.y + t.h * 0.69}" text-anchor="middle" font-family="Courier Prime,monospace" font-weight="700" font-size="${fs}">${esc(label)}</text>`;
+}
+
+// the mark after an answer: a tick when the player's call was right, a cross
+// when it was wrong. Drawn shapes, sitting on the tag's top right corner.
+export function mark(n, right, ll = 5, fs = 14.5) {
+  const t = tagBox(n, ll, fs);
+  const cx = t.x + t.w - 2, cy = t.y + 1, r = Math.round(10 * Math.max(1, fs / 14.5));
+  const g = r * 0.42;
+  const sym = right
+    ? `<path d="M${cx - g} ${cy + 0.5} l${g * 0.8} ${g * 0.9} l${g * 1.5} -${g * 1.8}" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`
+    : `<path d="M${cx - g} ${cy - g}l${2 * g} ${2 * g}M${cx + g} ${cy - g}l-${2 * g} ${2 * g}" fill="none" stroke="#FBEBD2" stroke-width="3" stroke-linecap="round"/>`;
+  return `<g class="callmark ${right ? 'right' : 'wrong'}"><title>${right ? 'You called this right' : 'You called this wrong'}</title><circle cx="${cx}" cy="${cy}" r="${r}" fill="${right ? '#9FD6B8' : '#6E181A'}" stroke="${INK}" stroke-width="2.5"/>${sym}</g>`;
 }

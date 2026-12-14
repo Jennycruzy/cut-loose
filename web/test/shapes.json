@@ -1,0 +1,1038 @@
+[
+{
+"name": "level 1",
+"things": [
+{
+"id": 0,
+"kind": "hook",
+"name": "Beam hook"
+},
+{
+"id": 1,
+"kind": "hook",
+"name": "Wall hook"
+},
+{
+"id": 2,
+"kind": "lantern",
+"name": "Brass lantern"
+},
+{
+"id": 3,
+"kind": "barrel",
+"name": "Oak barrel"
+},
+{
+"id": 4,
+"kind": "lantern",
+"name": "Tin lantern"
+},
+{
+"id": 5,
+"kind": "keg",
+"name": "Ale keg"
+},
+{
+"id": 6,
+"kind": "sign",
+"name": "Inn sign"
+}
+],
+"ropes": [
+{
+"rope": 0,
+"from": 0,
+"slot": 0,
+"to": 2
+},
+{
+"rope": 1,
+"from": 2,
+"slot": 0,
+"to": 3
+},
+{
+"rope": 2,
+"from": 2,
+"slot": 1,
+"to": 4
+},
+{
+"rope": 3,
+"from": 3,
+"slot": 0,
+"to": 5
+},
+{
+"rope": 4,
+"from": 1,
+"slot": 0,
+"to": 6
+}
+]
+},
+{
+"name": "level 2",
+"things": [
+{
+"id": 0,
+"kind": "hook",
+"name": "Left hook"
+},
+{
+"id": 1,
+"kind": "hook",
+"name": "Right hook"
+},
+{
+"id": 2,
+"kind": "lantern",
+"name": "Left lantern"
+},
+{
+"id": 3,
+"kind": "lantern",
+"name": "Right lantern"
+},
+{
+"id": 4,
+"kind": "chandelier",
+"name": "Chandelier"
+},
+{
+"id": 5,
+"kind": "barrel",
+"name": "Spare barrel"
+}
+],
+"ropes": [
+{
+"rope": 0,
+"from": 0,
+"slot": 0,
+"to": 2
+},
+{
+"rope": 1,
+"from": 1,
+"slot": 0,
+"to": 3
+},
+{
+"rope": 2,
+"from": 2,
+"slot": 0,
+"to": 4
+},
+{
+"rope": 3,
+"from": 3,
+"slot": 0,
+"to": 4
+},
+{
+"rope": 4,
+"from": 2,
+"slot": 1,
+"to": 5
+}
+]
+},
+{
+"name": "level 3",
+"things": [
+{
+"id": 0,
+"kind": "hook",
+"name": "Rafter hook"
+},
+{
+"id": 1,
+"kind": "barrel",
+"name": "Oak barrel"
+},
+{
+"id": 2,
+"kind": "lantern",
+"name": "Twin lantern A"
+},
+{
+"id": 3,
+"kind": "lantern",
+"name": "Twin lantern B"
+},
+{
+"id": 4,
+"kind": "keg",
+"name": "Spare keg"
+}
+],
+"ropes": [
+{
+"rope": 0,
+"from": 0,
+"slot": 0,
+"to": 1
+},
+{
+"rope": 1,
+"from": 1,
+"slot": 0,
+"to": 2
+},
+{
+"rope": 2,
+"from": 2,
+"slot": 0,
+"to": 3
+},
+{
+"rope": 3,
+"from": 3,
+"slot": 0,
+"to": 2
+},
+{
+"rope": 4,
+"from": 1,
+"slot": 1,
+"to": 4
+}
+]
+},
+{
+"name": "level 4",
+"things": [
+{
+"id": 0,
+"kind": "hook",
+"name": "Ceiling hook"
+},
+{
+"id": 1,
+"kind": "barrel",
+"name": "Oak barrel"
+},
+{
+"id": 2,
+"kind": "lantern",
+"name": "Brass lantern"
+},
+{
+"id": 3,
+"kind": "keg",
+"name": "Ale keg"
+}
+],
+"ropes": [
+{
+"rope": 0,
+"from": 0,
+"slot": 0,
+"to": 1
+},
+{
+"rope": 1,
+"from": 1,
+"slot": 0,
+"to": 2
+},
+{
+"rope": 2,
+"from": 1,
+"slot": 1,
+"to": 3
+}
+]
+},
+{
+"name": "level 5",
+"things": [
+{
+"id": 0,
+"kind": "hook",
+"name": "Left hook"
+},
+{
+"id": 1,
+"kind": "hook",
+"name": "Right hook"
+},
+{
+"id": 2,
+"kind": "barrel",
+"name": "Oak barrel"
+},
+{
+"id": 3,
+"kind": "lantern",
+"name": "Brass lantern"
+},
+{
+"id": 4,
+"kind": "chandelier",
+"name": "Chandelier"
+},
+{
+"id": 5,
+"kind": "keg",
+"name": "Ale keg"
+}
+],
+"ropes": [
+{
+"rope": 0,
+"from": 0,
+"slot": 0,
+"to": 2
+},
+{
+"rope": 1,
+"from": 1,
+"slot": 0,
+"to": 3
+},
+{
+"rope": 2,
+"from": 2,
+"slot": 0,
+"to": 4
+},
+{
+"rope": 3,
+"from": 3,
+"slot": 0,
+"to": 4
+},
+{
+"rope": 4,
+"from": 2,
+"slot": 1,
+"to": 5
+}
+]
+},
+{
+"name": "level 6",
+"things": [
+{
+"id": 0,
+"kind": "hook",
+"name": "Beam hook"
+},
+{
+"id": 1,
+"kind": "hook",
+"name": "Lintel hook"
+},
+{
+"id": 2,
+"kind": "barrel",
+"name": "Oak barrel"
+},
+{
+"id": 3,
+"kind": "lantern",
+"name": "Brass lantern"
+},
+{
+"id": 4,
+"kind": "chandelier",
+"name": "Chandelier"
+},
+{
+"id": 5,
+"kind": "bell",
+"name": "Brass bell"
+},
+{
+"id": 6,
+"kind": "lantern",
+"name": "Twin lantern A"
+},
+{
+"id": 7,
+"kind": "lantern",
+"name": "Twin lantern B"
+},
+{
+"id": 8,
+"kind": "keg",
+"name": "Ale keg"
+}
+],
+"ropes": [
+{
+"rope": 0,
+"from": 0,
+"slot": 0,
+"to": 2
+},
+{
+"rope": 1,
+"from": 1,
+"slot": 0,
+"to": 3
+},
+{
+"rope": 2,
+"from": 2,
+"slot": 0,
+"to": 4
+},
+{
+"rope": 3,
+"from": 3,
+"slot": 0,
+"to": 4
+},
+{
+"rope": 4,
+"from": 4,
+"slot": 0,
+"to": 5
+},
+{
+"rope": 5,
+"from": 2,
+"slot": 1,
+"to": 6
+},
+{
+"rope": 6,
+"from": 6,
+"slot": 0,
+"to": 7
+},
+{
+"rope": 7,
+"from": 7,
+"slot": 0,
+"to": 6
+},
+{
+"rope": 8,
+"from": 3,
+"slot": 1,
+"to": 8
+}
+]
+},
+{
+"name": "nightly 20800",
+"things": [
+{
+"id": 0,
+"kind": "hook",
+"name": "Beam hook"
+},
+{
+"id": 1,
+"kind": "hook",
+"name": "Lintel hook"
+},
+{
+"id": 2,
+"kind": "barrel",
+"name": "Crooked barrel"
+},
+{
+"id": 3,
+"kind": "barrel",
+"name": "Velvet barrel"
+},
+{
+"id": 4,
+"kind": "chandelier",
+"name": "Silver chandelier"
+},
+{
+"id": 5,
+"kind": "sign",
+"name": "Copper sign"
+},
+{
+"id": 6,
+"kind": "lantern",
+"name": "Gilded lantern"
+},
+{
+"id": 7,
+"kind": "keg",
+"name": "Round keg"
+}
+],
+"ropes": [
+{
+"rope": 0,
+"from": 0,
+"slot": 0,
+"to": 2
+},
+{
+"rope": 1,
+"from": 1,
+"slot": 0,
+"to": 3
+},
+{
+"rope": 2,
+"from": 2,
+"slot": 0,
+"to": 4
+},
+{
+"rope": 3,
+"from": 4,
+"slot": 0,
+"to": 5
+},
+{
+"rope": 4,
+"from": 4,
+"slot": 1,
+"to": 6
+},
+{
+"rope": 5,
+"from": 3,
+"slot": 0,
+"to": 7
+},
+{
+"rope": 6,
+"from": 3,
+"slot": 1,
+"to": 4
+},
+{
+"rope": 7,
+"from": 5,
+"slot": 0,
+"to": 7
+}
+]
+},
+{
+"name": "nightly 20801",
+"things": [
+{
+"id": 0,
+"kind": "hook",
+"name": "Beam hook"
+},
+{
+"id": 1,
+"kind": "hook",
+"name": "Lintel hook"
+},
+{
+"id": 2,
+"kind": "lantern",
+"name": "Crooked lantern"
+},
+{
+"id": 3,
+"kind": "barrel",
+"name": "Velvet barrel"
+},
+{
+"id": 4,
+"kind": "keg",
+"name": "Rusty keg"
+},
+{
+"id": 5,
+"kind": "keg",
+"name": "Tin keg"
+},
+{
+"id": 6,
+"kind": "chandelier",
+"name": "Plain chandelier"
+},
+{
+"id": 7,
+"kind": "sign",
+"name": "Big sign"
+}
+],
+"ropes": [
+{
+"rope": 0,
+"from": 0,
+"slot": 0,
+"to": 2
+},
+{
+"rope": 1,
+"from": 1,
+"slot": 0,
+"to": 3
+},
+{
+"rope": 2,
+"from": 2,
+"slot": 0,
+"to": 4
+},
+{
+"rope": 3,
+"from": 3,
+"slot": 0,
+"to": 5
+},
+{
+"rope": 4,
+"from": 5,
+"slot": 0,
+"to": 6
+},
+{
+"rope": 5,
+"from": 2,
+"slot": 1,
+"to": 7
+}
+]
+},
+{
+"name": "nightly 20802",
+"things": [
+{
+"id": 0,
+"kind": "hook",
+"name": "Beam hook"
+},
+{
+"id": 1,
+"kind": "hook",
+"name": "Lintel hook"
+},
+{
+"id": 2,
+"kind": "sign",
+"name": "Big sign"
+},
+{
+"id": 3,
+"kind": "sign",
+"name": "Painted sign"
+},
+{
+"id": 4,
+"kind": "chandelier",
+"name": "Rusty chandelier"
+},
+{
+"id": 5,
+"kind": "keg",
+"name": "Oak keg"
+}
+],
+"ropes": [
+{
+"rope": 0,
+"from": 0,
+"slot": 0,
+"to": 2
+},
+{
+"rope": 1,
+"from": 1,
+"slot": 0,
+"to": 3
+},
+{
+"rope": 2,
+"from": 3,
+"slot": 0,
+"to": 4
+},
+{
+"rope": 3,
+"from": 3,
+"slot": 1,
+"to": 5
+}
+]
+},
+{
+"name": "nightly 20803",
+"things": [
+{
+"id": 0,
+"kind": "hook",
+"name": "Beam hook"
+},
+{
+"id": 1,
+"kind": "hook",
+"name": "Lintel hook"
+},
+{
+"id": 2,
+"kind": "bell",
+"name": "Big bell"
+},
+{
+"id": 3,
+"kind": "barrel",
+"name": "Cracked barrel"
+},
+{
+"id": 4,
+"kind": "bell",
+"name": "Silver bell"
+},
+{
+"id": 5,
+"kind": "chandelier",
+"name": "Oak chandelier"
+},
+{
+"id": 6,
+"kind": "bell",
+"name": "Gilded bell"
+},
+{
+"id": 7,
+"kind": "bell",
+"name": "Round bell"
+}
+],
+"ropes": [
+{
+"rope": 0,
+"from": 0,
+"slot": 0,
+"to": 2
+},
+{
+"rope": 1,
+"from": 1,
+"slot": 0,
+"to": 3
+},
+{
+"rope": 2,
+"from": 2,
+"slot": 0,
+"to": 4
+},
+{
+"rope": 3,
+"from": 3,
+"slot": 0,
+"to": 5
+},
+{
+"rope": 4,
+"from": 2,
+"slot": 1,
+"to": 6
+},
+{
+"rope": 5,
+"from": 6,
+"slot": 0,
+"to": 7
+}
+]
+},
+{
+"name": "nightly 20804",
+"things": [
+{
+"id": 0,
+"kind": "hook",
+"name": "Beam hook"
+},
+{
+"id": 1,
+"kind": "hook",
+"name": "Lintel hook"
+},
+{
+"id": 2,
+"kind": "barrel",
+"name": "Big barrel"
+},
+{
+"id": 3,
+"kind": "keg",
+"name": "Painted keg"
+},
+{
+"id": 4,
+"kind": "lantern",
+"name": "Rusty lantern"
+},
+{
+"id": 5,
+"kind": "chandelier",
+"name": "Copper chandelier"
+}
+],
+"ropes": [
+{
+"rope": 0,
+"from": 0,
+"slot": 0,
+"to": 2
+},
+{
+"rope": 1,
+"from": 1,
+"slot": 0,
+"to": 3
+},
+{
+"rope": 2,
+"from": 2,
+"slot": 0,
+"to": 4
+},
+{
+"rope": 3,
+"from": 2,
+"slot": 1,
+"to": 5
+},
+{
+"rope": 4,
+"from": 4,
+"slot": 0,
+"to": 5
+}
+]
+},
+{
+"name": "nightly 20805",
+"things": [
+{
+"id": 0,
+"kind": "hook",
+"name": "Beam hook"
+},
+{
+"id": 1,
+"kind": "hook",
+"name": "Lintel hook"
+},
+{
+"id": 2,
+"kind": "lantern",
+"name": "Crooked lantern"
+},
+{
+"id": 3,
+"kind": "chandelier",
+"name": "Cracked chandelier"
+},
+{
+"id": 4,
+"kind": "keg",
+"name": "Silver keg"
+},
+{
+"id": 5,
+"kind": "chandelier",
+"name": "Copper chandelier"
+},
+{
+"id": 6,
+"kind": "chandelier",
+"name": "Dusty chandelier"
+}
+],
+"ropes": [
+{
+"rope": 0,
+"from": 0,
+"slot": 0,
+"to": 2
+},
+{
+"rope": 1,
+"from": 1,
+"slot": 0,
+"to": 3
+},
+{
+"rope": 2,
+"from": 2,
+"slot": 0,
+"to": 4
+},
+{
+"rope": 3,
+"from": 2,
+"slot": 1,
+"to": 5
+},
+{
+"rope": 4,
+"from": 4,
+"slot": 0,
+"to": 6
+},
+{
+"rope": 5,
+"from": 3,
+"slot": 0,
+"to": 4
+},
+{
+"rope": 6,
+"from": 4,
+"slot": 1,
+"to": 5
+}
+]
+},
+{
+"name": "nightly 20806",
+"things": [
+{
+"id": 0,
+"kind": "hook",
+"name": "Beam hook"
+},
+{
+"id": 1,
+"kind": "hook",
+"name": "Lintel hook"
+},
+{
+"id": 2,
+"kind": "chandelier",
+"name": "Big chandelier"
+},
+{
+"id": 3,
+"kind": "chandelier",
+"name": "Cracked chandelier"
+},
+{
+"id": 4,
+"kind": "bell",
+"name": "Lucky bell"
+},
+{
+"id": 5,
+"kind": "bell",
+"name": "Copper bell"
+}
+],
+"ropes": [
+{
+"rope": 0,
+"from": 0,
+"slot": 0,
+"to": 2
+},
+{
+"rope": 1,
+"from": 1,
+"slot": 0,
+"to": 3
+},
+{
+"rope": 2,
+"from": 3,
+"slot": 0,
+"to": 4
+},
+{
+"rope": 3,
+"from": 4,
+"slot": 0,
+"to": 5
+}
+]
+},
+{
+"name": "nightly 20807",
+"things": [
+{
+"id": 0,
+"kind": "hook",
+"name": "Beam hook"
+},
+{
+"id": 1,
+"kind": "hook",
+"name": "Lintel hook"
+},
+{
+"id": 2,
+"kind": "chandelier",
+"name": "Crooked chandelier"
+},
+{
+"id": 3,
+"kind": "lantern",
+"name": "Painted lantern"
+},
+{
+"id": 4,
+"kind": "bell",
+"name": "Rusty bell"
+},
+{
+"id": 5,
+"kind": "chandelier",
+"name": "Oak chandelier"
+},
+{
+"id": 6,
+"kind": "bell",
+"name": "Dusty bell"
+},
+{
+"id": 7,
+"kind": "barrel",
+"name": "Big barrel"
+}
+],
+"ropes": [
+{
+"rope": 0,
+"from": 0,
+"slot": 0,
+"to": 2
+},
+{
+"rope": 1,
+"from": 1,
+"slot": 0,
+"to": 3
+},
+{
+"rope": 2,
+"from": 2,
+"slot": 0,
+"to": 4
+},
+{
+"rope": 3,
+"from": 4,
+"slot": 0,
+"to": 5
+},
+{
+"rope": 4,
+"from": 5,
+"slot": 0,
+"to": 6
+},
+{
+"rope": 5,
+"from": 3,
+"slot": 0,
+"to": 7
+}
+]
+}
+]
