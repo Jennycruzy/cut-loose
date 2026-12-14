@@ -1,0 +1,54 @@
+# Cut Loose
+
+Cut one rope, and gno.land decides what falls. This program has no delete code: the chain sweeps away whatever nothing holds any more.
+
+## What it is
+
+Lanterns, barrels and a chandelier hang in the rafters of a tavern, each on a rope from a hook or from another thing. `Cut` lets go of one rope. It runs one line, `parent.Holds[slot] = nil`, and nothing else. When the transaction ends, the Gno VM deletes every stored object that nothing holds any more.
+
+You are asked to call the drop before you cut: which things will fall? Four things you can get wrong:
+
+- **Plain fall.** Cut a rope and everything that hung only from it falls.
+- **Shared hold.** A thing held by two ropes stays until both are cut.
+- **Ghost pair.** Two things tied only to each other are never removed, even with nothing above them. The chain follows holds, not gravity.
+- **Hidden hold.** A thing listed somewhere else (a slice, an avl tree, a map) is held even with no rope above it.
+
+## Layout
+
+| Path | What it holds |
+|---|---|
+| `p/rigging` | The pure package: things, the six teaching levels, the nightly generator seeded by day number, the sweep predictor, JSON and SVG drawing |
+| `r/cutloose` | The realm: `Hang`, `Cut`, `Reset`, `Rig`, `Levels`, `Render`, the caller rule and the daily budget |
+| `tests/fixture` | A small realm used only by the agreement test |
+| `tools/agree` | The agreement test |
+
+## The rules of the realm
+
+- A rig is kept under a key. The house key (the account that deployed the realm) acts on short tokens of 8 to 32 characters, `a-z` and `0-9`. Anyone else acts only on the key that is their own address. Nobody else can cut a rig.
+- Levels run from 1 to 7. Levels 1 to 6 teach in order; level 7 is tonight's rigging, drawn from the day number.
+- `Cut` refuses a rope that does not exist, a rope that is already cut, and a rope whose holder has already fallen.
+- Each key hangs at most 30 rigs a day, the tavern at most 400, and ghost levels at most 60. The house key can change these with `SetLimits`.
+- No free text is stored. Things have fixed names.
+
+## Run the tests
+
+You need `gno` built from the gno repository (CI uses commit `a9d308e52cfb7935e4462b68a004b83edfc394f3`) and Go 1.25.
+
+```
+gno test ./...
+```
+
+That runs the unit tests and the filetests: one filetest for each rule and for each refusal, with the store log of the VM written into the expected output.
+
+The agreement test checks the predictor against the VM itself:
+
+```
+(cd tools/agree && go build -o ../../agree-bin .)
+./agree-bin
+```
+
+It writes filetests for 200 random riggings (with ghost pairs and hidden holds), for levels 1 to 6 and for a run of nightly riggings through the real realm. For every rope it hangs a fresh rig, cuts that rope, reads the object IDs the VM deleted from the store log, maps them to things, and requires the set to equal what the predictor said.
+
+## How a cut is read back
+
+Every thing is stored as a box, a struct, and an array for its ropes. After a cut, a lookup of each object number on the chain answers either the object or "not found". The realm also answers `Rig(key)` with its own view as JSON and draws the rigging with `Render` as an SVG.
