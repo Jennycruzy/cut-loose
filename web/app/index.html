@@ -18,15 +18,10 @@
 <main class="poster">
   <div class="hero">
     <section class="copy">
-      <h1 id="h1" class="app-title">Cut one rope. The chain decides what falls.</h1>
-      <p class="lede" id="lede">Call it, cut it, and let gno.land have the last word. Every cut is a real transaction.</p>
+      <h1 id="h1" class="app-title">Level 1</h1>
+      <p class="lede" id="lede"></p>
       <nav class="levels" id="levels" aria-label="Levels"></nav>
-      <div class="card" id="intro">
-        <p class="ltitle">Level 1 first</p>
-        <p class="ask">Hang a rigging in the rafters. Then you call which things will fall, cut one rope, and the chain answers.</p>
-        <button class="btn" id="start" type="button">Hang level 1</button>
-      </div>
-      <div class="card" id="play" hidden>
+      <div class="card" id="play">
         <p class="ltitle" id="ltitle"></p>
         <p class="ask" id="ask"></p>
         <p class="calln" id="calln" aria-live="polite"></p>
@@ -37,7 +32,7 @@
           <p class="surprise" id="surprise" hidden></p>
           <p id="note"></p>
           <p class="rmeta" id="lists"></p>
-          <p class="rmeta">Block <b id="block"></b> · tx <a id="tx" target="_blank" rel="noopener"></a></p>
+          <p class="rmeta">Block <b id="block"></b> · tx <a id="tx" target="_blank" rel="noopener" title="The chain's own record of this transaction"></a> · <a id="txscan" target="_blank" rel="noopener" title="The same transaction on the gnoscan explorer, which can take a few minutes to catch up">gnoscan</a></p>
           <p id="bytes"></p>
           <div class="row">
             <button class="btn small" id="again" type="button">Cut another rope</button>
@@ -51,7 +46,8 @@
     </section>
     <figure class="stage sticky" id="stage">
       <svg id="scene" viewBox="0 0 600 520" role="group" aria-label="The rafters, with things hanging on ropes"></svg>
-      <div class="overlay" id="overlay" hidden><div class="spinner" id="spin" aria-hidden="true"></div><p id="overlayText" role="status"></p></div>
+      <div class="hangwrap" id="hangwrap"><button class="btn big" id="start" type="button">Hang level 1</button></div>
+      <div class="overlay" id="overlay" hidden><div class="spinner" aria-hidden="true"></div><p id="overlayText" role="status"></p></div>
       <figcaption>Live on gno.land. Tags show the chain's own object numbers: tap things you think will fall, tap a rope to pick which one to cut.</figcaption>
     </figure>
   </div>

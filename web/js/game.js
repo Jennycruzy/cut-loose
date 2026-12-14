@@ -1,8 +1,8 @@
 // The game page. Every play is live: Hang and Cut go through the relay, and
 // nothing falls until the chain has answered "not found" for it.
-import { NET, txLink, sourceLink } from './config.js';
+import { NET, txLink, recordLink, sourceLink } from './config.js';
 import { evalJSON, walkRig, objectFound, abci } from './chain.js';
-import { layout } from './layout.js';
+import { layout, tagBox } from './layout.js';
 import * as skin from './skin.js';
 import { getToken, getRecord, addToRecord } from './store.js';
 import { scoreCall, surprise, plainNote, ghostSet, hiddenSet, deposit, plainError } from './score.js';
@@ -26,6 +26,9 @@ const S = {
   phase: 'idle', // idle | hanging | call | sending | answering | done
   titles: {},
   narrow: false,
+  preview: null, // {level, shape} while nothing is hung
+  marks: new Map(), // thing id -> true (call right) | false (call wrong), after an answer
+  day: 0,
 };
 
 async function api(path, body) {
@@ -64,19 +67,23 @@ const standing = () => nonHooks().filter((t) => !S.gone.has(t.id)).map((t) => t.
 const oidNum = (id) => (S.ids[id] ? S.ids[id].split(':').pop() : '?');
 
 // tag text in scene units, raised when the scene is scaled down on a small screen
-function tagSize(L) {
-  const w = $('#scene').getBoundingClientRect().width || L.width;
-  return Math.round(Math.max(14.5, 13 / (w / L.width)) * 10) / 10;
+function tagSize(width) {
+  const w = $('#scene').getBoundingClientRect().width || width;
+  return Math.round(Math.max(14.5, 13 / (w / width)) * 10) / 10;
 }
 
-// the number badge of a rope sits on the clear stretch between the tag of the
-// thing above and the thing below, so it never covers a tag
-function badgeAt(a, b, fromHook, loop) {
-  if (loop) return { x: (a.x + b.x) / 2 + loop * 17, y: (a.y + b.y) / 2 };
-  const y1 = a.y + (fromHook ? 14 : 66);
-  const y2 = b.y - 28;
-  const t = a.y === b.y ? 0.5 : Math.max(0.25, Math.min(0.75, ((y1 + y2) / 2 - a.y) / (b.y - a.y)));
-  return { x: a.x + (b.x - a.x) * t, y: (y1 + y2) / 2 };
+// lay a shape out for the screen it is on: the tag size depends on how far the
+// scene is scaled down, and the scene width depends on the tag size
+function place(shape, ll) {
+  let L = layout(shape, S.narrow, 14.5, ll);
+  let fs = tagSize(L.width);
+  L = layout(shape, S.narrow, fs, ll);
+  const fs2 = tagSize(L.width);
+  if (fs2 !== fs) {
+    fs = fs2;
+    L = layout(shape, S.narrow, fs, ll);
+  }
+  return { L, fs };
 }
 
 function visibleRopes() {
@@ -90,23 +97,24 @@ function cuttable(r) {
 function draw() {
   const rig = S.rig;
   if (!rig) return;
-  const L = layout(rig, S.narrow);
+  const labels = rig.things.filter((t) => t.kind !== 'hook').map((t) => '#' + oidNum(t.id));
+  const ll = Math.max(4, ...labels.map((l) => l.length));
+  const { L, fs } = place(rig, ll);
   S.layout = L;
+  S.fs = fs;
   const svg = $('#scene');
+  svg.classList.remove('preview');
   svg.setAttribute('viewBox', `0 0 ${L.width} ${L.height}`);
   const byId = Object.fromEntries(rig.things.map((t) => [t.id, t]));
   const out = [skin.backdrop(L.width)];
-  // twin ropes (a loop between two things) curve to opposite sides
-  const pair = new Set(rig.ropes.map((r) => r.from + '>' + r.to));
   for (const r of visibleRopes()) {
     const a = L.nodes[r.from], b = L.nodes[r.to];
-    const looped = pair.has(r.to + '>' + r.from);
-    const loop = looped ? (r.from < r.to ? -1 : 1) : 0;
+    const g = L.geo[r.rope];
     const cut = S.cutRopes.has(r.rope);
-    const { x: mx, y: my } = badgeAt(a, b, byId[r.from].kind === 'hook', loop);
+    const { x: mx, y: my } = L.badges[r.rope];
     const label = `Rope ${r.rope}: ${byId[r.from].name} to ${byId[r.to].name}`;
     out.push(`<g class="rope ${S.chosen === r.rope ? 'chosen' : ''} ${cut ? 'cut' : ''}" data-rope="${r.rope}" data-from="${r.from}" data-to="${r.to}" ${cuttable(r) ? `tabindex="0" role="button" aria-pressed="${S.chosen === r.rope}" aria-label="${skin.esc(label)}"` : ''}>
-      <g class="line">${skin.rope(a, b, byId[r.from].kind === 'hook', loop)}</g>
+      <g class="line">${skin.rope(a, b, byId[r.from].kind === 'hook', g.loop, g)}</g>
       ${cuttable(r) ? `<line class="hit" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>` : ''}
       <g class="badge"><circle cx="${mx}" cy="${my}" r="14"/><text x="${mx}" y="${my + 5}" text-anchor="middle">${r.rope}</text></g></g>`);
   }
@@ -114,12 +122,18 @@ function draw() {
     if (t.kind === 'hook') out.push(`<g class="hook">${skin.hook(L.nodes[t.id])}</g>`);
   }
   for (const t of rig.things) {
-    if (t.kind === 'hook' || S.gone.has(t.id)) continue;
+    if (t.kind === 'hook') continue;
     const n = L.nodes[t.id];
+    const mk = S.marks.has(t.id) ? skin.mark(n, S.marks.get(t.id), ll, fs) : '';
+    if (S.gone.has(t.id)) {
+      // what the chain deleted leaves its dark tag behind: "not found"
+      out.push(`<g class="thing gone remains" data-id="${t.id}"><g class="tag">${skin.tag(n, '#' + oidNum(t.id), `${S.ids[t.id] || ''} ${t.name}: not found`, fs, ll)}</g>${mk}</g>`);
+      continue;
+    }
     const cls = ['thing', S.called.has(t.id) ? 'called' : '', S.ghosts.has(t.id) && S.phase === 'done' ? 'ghosty found' : ''].join(' ');
     out.push(`<g class="${cls}" data-id="${t.id}" tabindex="0" role="button" aria-pressed="${S.called.has(t.id)}" aria-label="${skin.esc(t.name)}, object ${oidNum(t.id)}">
       <g class="body" style="transform-origin:${n.x}px ${n.y}px"><rect class="hit" x="${n.x - 46}" y="${n.y - 46}" width="92" height="92"/>${skin.thing(t.kind, n)}</g>
-      <g class="tag">${skin.tag(n, '#' + oidNum(t.id), (S.ids[t.id] || '') + ' ' + t.name, tagSize(L))}</g></g>`);
+      <g class="tag">${skin.tag(n, '#' + oidNum(t.id), (S.ids[t.id] || '') + ' ' + t.name, fs, ll)}</g>${mk}</g>`);
   }
   svg.innerHTML = out.join('');
   bindScene();
@@ -168,22 +182,33 @@ function ropeSentence(r) {
 }
 
 function renderCopy() {
-  const rig = S.rig;
-  $('#h1').textContent = rig.title;
-  $('#lede').textContent = S.lesson || '';
-  const r = rig.ropes.find((x) => x.rope === S.chosen);
-  $('#ltitle').textContent = `Level ${S.level} · ${rig.title}`;
-  if (S.phase === 'call' && r) {
+  const idle = S.phase === 'idle' || S.phase === 'hanging';
+  const rig = idle ? null : S.rig;
+  const n = idle ? S.level || 1 : S.level;
+  const t = S.titles[n];
+  const title = rig ? rig.title : t ? t.title : '';
+  $('#h1').textContent = title ? `Level ${n === 7 ? 'tonight' : n}: ${title}` : `Level ${n}`;
+  $('#lede').textContent = (t && t.lesson) || '';
+  const r = rig && rig.ropes.find((x) => x.rope === S.chosen);
+  const left = idle ? 0 : S.rig.ropes.filter(cuttable).length;
+  $('#ltitle').textContent = idle ? 'Nothing hung yet' : S.phase === 'done' ? `The chain has answered · ${left} ${left === 1 ? 'rope' : 'ropes'} left to cut` : `Rigging hung · ${left} ${left === 1 ? 'rope' : 'ropes'} left to cut`;
+  if (idle) {
+    $('#ask').textContent = 'Hang the rigging in the rafters. Then you call which things will fall, cut one rope, and the chain answers.';
+    $('#calln').textContent = '';
+  } else if (S.phase === 'call' && r) {
     $('#ask').textContent = ropeSentence(r) + ' Which things will the chain remove?';
     $('#calln').textContent = S.called.size ? `${S.called.size} called. Tap a rope to cut a different one.` : 'Tap the things you think will fall. Tap a rope to pick another one to cut.';
   }
   const done = S.phase === 'done';
   $('#ask').hidden = done;
-  $('#calln').hidden = done;
+  $('#calln').hidden = done || idle;
   const btn = $('#cut');
   btn.textContent = r ? `Cut rope ${r.rope}` : 'Cut';
   btn.hidden = !(S.phase === 'call' || S.phase === 'sending' || S.phase === 'answering');
   btn.disabled = S.phase !== 'call' || !r;
+  $('#hangwrap').hidden = S.phase !== 'idle';
+  $('#start').textContent = `Hang level ${n === 7 ? 'tonight' : n}`;
+  document.querySelectorAll('[data-level]').forEach((b) => b.setAttribute('aria-current', String(Number(b.dataset.level) === n)));
   $('#record').textContent = recordText();
 }
 
@@ -194,15 +219,64 @@ function recordText() {
 
 // ---- play
 
+// the level's own shape, asked of the package on the chain (a free query), drawn
+// dimmed with "not hung yet" tags until the player hangs it
+async function showPreview(n) {
+  if (S.phase === 'hanging' || S.phase === 'sending' || S.phase === 'answering') return;
+  showError('');
+  S.level = n;
+  S.rig = null;
+  S.marks = new Map();
+  S.gone = new Set();
+  S.cutRopes = new Set();
+  S.called = new Set();
+  S.ghosts = new Set();
+  $('#result').hidden = true;
+  setPhase('idle');
+  renderCopy();
+  let shape = S.shapes[n];
+  if (!shape) {
+    try {
+      shape = await evalJSON(`Build(LevelShape(${n}, ${S.day}), 0).JSON("preview")`, { realm: NET.packagePath });
+      S.shapes[n] = shape;
+    } catch {
+      shape = null;
+    }
+  }
+  if (S.level !== n || S.phase !== 'idle') return;
+  const svg = $('#scene');
+  svg.classList.add('preview');
+  if (!shape) {
+    svg.setAttribute('viewBox', '0 0 360 300');
+    svg.innerHTML = skin.backdrop(360);
+    return;
+  }
+  const label = S.narrow ? 'not hung' : 'not hung yet';
+  const { L, fs } = place(shape, label.length);
+  svg.setAttribute('viewBox', `0 0 ${L.width} ${L.height}`);
+  const by = Object.fromEntries(shape.things.map((t) => [t.id, t]));
+  const out = [skin.backdrop(L.width)];
+  for (const r of shape.ropes) {
+    const g = L.geo[r.rope];
+    const { x, y } = L.badges[r.rope];
+    out.push(`<g class="rope"><g class="line">${skin.rope(L.nodes[r.from], L.nodes[r.to], by[r.from].kind === 'hook', g.loop, g)}</g><g class="badge"><circle cx="${x}" cy="${y}" r="14"/><text x="${x}" y="${y + 5}" text-anchor="middle">${r.rope}</text></g></g>`);
+  }
+  for (const t of shape.things) {
+    const n2 = L.nodes[t.id];
+    if (t.kind === 'hook') out.push(`<g class="hook">${skin.hook(n2)}</g>`);
+    else out.push(`<g class="thing" aria-hidden="true"><g class="body">${skin.thing(t.kind, n2)}</g><g class="tag">${skin.tag(n2, label, `${t.name}: not hung yet`, fs, label.length)}</g></g>`);
+  }
+  svg.innerHTML = out.join('');
+}
+
 async function startLevel(n) {
   if (S.phase === 'hanging' || S.phase === 'sending' || S.phase === 'answering') return;
   showError('');
   setPhase('hanging');
   S.level = n;
   $('#result').hidden = true;
-  $('#intro').hidden = true;
+  $('#hangwrap').hidden = true;
   $('#overlay').hidden = false;
-  $('#spin').hidden = false;
   $('#overlayText').textContent = `Hanging level ${n} on ${NET.label}. This takes a few seconds, because it is a real transaction.`;
   document.querySelectorAll('[data-level]').forEach((b) => b.setAttribute('aria-current', String(Number(b.dataset.level) === n)));
   try {
@@ -211,30 +285,22 @@ async function startLevel(n) {
     const rig = await evalJSON(`Rig("${S.token}")`);
     S.ids = await walkRig(S.token, rig);
     S.rig = rig;
-    S.lesson = (S.titles[n] && S.titles[n].lesson) || '';
     S.called = new Set();
     S.gone = new Set();
     S.cutRopes = new Set();
     S.ghosts = new Set();
+    S.marks = new Map();
     S.chosen = nextRope(FEATURED[n]);
     $('#overlay').hidden = true;
     setPhase('call');
-    $('#play').hidden = false;
     draw();
     $('#scene').classList.add('entrance');
     setTimeout(() => $('#scene').classList.remove('entrance'), 800);
   } catch (e) {
-    setPhase('idle');
-    $('#intro').hidden = false;
-    if (S.rig) {
-      $('#overlay').hidden = true;
-      $('#play').hidden = false;
-      $('#intro').hidden = true;
-      setPhase('call');
-    } else {
-      idleScene();
-    }
+    $('#overlay').hidden = true;
+    S.rig = null;
     showError(e.message || 'Something went wrong. Try again in a moment.');
+    showPreview(n);
   }
 }
 
@@ -339,6 +405,7 @@ async function animateAnswer(before, goneNow, answers) {
 
 function finish({ before, calledNow, goneNow, tx, fresh, ghosts }) {
   const sc = scoreCall(before, calledNow, goneNow);
+  S.marks = new Map(before.map((id) => [id, calledNow.has(id) === goneNow.has(id)]));
   addToRecord(sc.right, sc.total);
   const sur = surprise(before, calledNow, goneNow, ghosts, hiddenSet(fresh));
   setPhase('done');
@@ -355,7 +422,8 @@ function finish({ before, calledNow, goneNow, tx, fresh, ghosts }) {
   $('#block').textContent = fmt(tx.height);
   const a = $('#tx');
   a.textContent = tx.hash.slice(0, 10) + '…';
-  a.href = txLink(tx.hash);
+  a.href = recordLink(tx.hash);
+  $('#txscan').href = txLink(tx.hash);
   const d = deposit(tx.storageDelta);
   $('#bytes').textContent = d ? (d.back ? `The realm freed ${fmt(d.bytes)} bytes and the deposit of ${d.gnot} GNOT came back.` : `The realm now holds ${fmt(d.bytes)} more bytes.`) : '';
   $('#result').hidden = false;
@@ -370,6 +438,7 @@ function finish({ before, calledNow, goneNow, tx, fresh, ghosts }) {
 
 function anotherRope() {
   S.called = new Set();
+  S.marks = new Map();
   S.chosen = nextRope();
   setPhase('call');
   $('#result').hidden = true;
@@ -381,17 +450,6 @@ function nextLevel() {
 }
 
 // ---- start
-
-// before anything hangs: an empty rafter, so the stage is never a blank box
-function idleScene() {
-  const L = layout({ things: [{ id: 0, kind: 'hook' }, { id: 1, kind: 'hook' }], ropes: [] }, S.narrow);
-  const svg = $('#scene');
-  svg.setAttribute('viewBox', `0 0 ${L.width} ${S.narrow ? 380 : 330}`);
-  svg.innerHTML = skin.backdrop(L.width) + Object.values(L.nodes).map((n) => skin.hook(n)).join('');
-  $('#overlay').hidden = false;
-  $('#spin').hidden = true;
-  $('#overlayText').textContent = 'The rafters are empty. Hang level 1 and a real rigging goes up on the chain.';
-}
 
 function buildLevelNav(levels) {
   const nav = $('#levels');
@@ -405,7 +463,7 @@ function buildLevelNav(levels) {
     b.textContent = n === 7 ? 'Tonight' : String(n);
     b.title = t ? `Level ${n}: ${t.title}` : `Level ${n}`;
     b.setAttribute('aria-label', b.title);
-    b.addEventListener('click', () => startLevel(n));
+    b.addEventListener('click', () => showPreview(n));
     nav.appendChild(b);
   }
 }
@@ -421,20 +479,21 @@ async function init() {
   $('#again').addEventListener('click', anotherRope);
   $('#next').addEventListener('click', nextLevel);
   $('#replay').addEventListener('click', () => startLevel(S.level));
-  $('#start').addEventListener('click', () => startLevel(1));
+  $('#start').addEventListener('click', () => startLevel(S.level || 1));
   $('#sourcelink').href = sourceLink('realm');
   $('#net').textContent = `on gno.land · ${NET.label}`;
   $('#record').textContent = recordText();
+  S.shapes = {};
   try {
     const lv = await evalJSON('Levels()');
     lv.levels.forEach((l) => (S.titles[l.level] = l));
+    S.day = lv.day;
   } catch {
     /* the titles are a nicety; the game does not need them */
   }
   buildLevelNav();
-  idleScene();
   const hash = Number((location.hash.match(/level=(\d)/) || [])[1]);
-  if (hash >= 1 && hash <= 7) $('#start').textContent = `Hang level ${hash}`;
+  showPreview(hash >= 1 && hash <= 7 ? hash : 1);
 }
 
 init();

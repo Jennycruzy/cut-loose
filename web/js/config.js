@@ -22,3 +22,10 @@ export function sourceLink(kind) {
   if (kind === 'package') return NET.source + '/p/' + NET.packagePath.split('/p/')[1];
   return NET.source + '/r/' + NET.realm.split('/r/')[1];
 }
+
+// recordLink is the chain's own record of a transaction, served by the node the
+// moment the block is made (an explorer can take a while to index a new block).
+export function recordLink(hash) {
+  const hex = [...atob(hash)].map((ch) => ch.charCodeAt(0).toString(16).padStart(2, '0')).join('');
+  return NET.rpc + '/tx?hash=0x' + hex;
+}

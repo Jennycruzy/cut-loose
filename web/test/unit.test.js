@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { layout } from '../js/layout.js';
+import { layout, boxes, overlap } from '../js/layout.js';
 import { scoreCall, surprise, plainNote, ghostSet, hiddenSet, deposit, plainError } from '../js/score.js';
 import { unquote, abci, objectFound, evalJSON, walkRig } from '../js/chain.js';
 import { randomToken, getToken, getRecord, addToRecord } from '../js/store.js';
-import { txLink, sourceLink } from '../js/config.js';
+import { txLink, recordLink, sourceLink } from '../js/config.js';
 import * as skin from '../js/skin.js';
 
 const memory = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) }; };
@@ -27,6 +27,9 @@ const ghost = {
   ],
 };
 
+const { readFileSync } = await import('node:fs');
+const SHAPES = JSON.parse(readFileSync(new URL('./shapes.json', import.meta.url), 'utf8'));
+
 test('layout puts hooks on the rafter and each thing a row below its holder', () => {
   const L = layout(plain);
   assert.equal(L.width, 600);
@@ -38,7 +41,8 @@ test('layout puts hooks on the rafter and each thing a row below its holder', ()
   assert.ok(L.nodes[3].y > L.nodes[2].y);
   assert.ok(L.nodes[3].x < L.nodes[4].x, 'a row is ordered by where its holders hang');
   for (const n of Object.values(L.nodes)) assert.ok(n.x >= 40 && n.x <= L.width - 40, 'every thing is inside the scene');
-  assert.ok(L.height > L.nodes[5].y + 60);
+  assert.ok(L.height > L.nodes[5].y + 60, 'the scene is fitted to the rigging, tags included');
+  assert.ok(L.height < L.nodes[5].y + 120, 'and no more than a little room below it');
 });
 
 test('layout on a phone is narrower and keeps things inside', () => {
@@ -53,12 +57,52 @@ test('layout handles a loop: the second twin hangs one row below the first', () 
   assert.equal(L.nodes[3].depth, 3);
 });
 
-test('no two things in a row sit closer than their tags', () => {
-  for (const shape of [plain, ghost]) for (const narrow of [false, true]) {
-    const L = layout(shape, narrow);
-    const rows = {};
-    for (const [id, n] of Object.entries(L.nodes)) if (n.depth) (rows[n.depth] ||= []).push(n.x);
-    for (const xs of Object.values(rows)) { xs.sort((a, b) => a - b); for (let i = 1; i < xs.length; i++) assert.ok(xs[i] - xs[i - 1] >= 90, `row gap ${xs[i] - xs[i - 1]}`); }
+// every size the page is drawn at: desktop, a phone at 390 and at 320 (where the
+// scene is scaled down, so tag text is raised), and the longer "not hung yet" tags
+const CASES = [
+  { name: 'desktop', narrow: false, fs: 14.5, ll: 5 },
+  { name: 'desktop preview', narrow: false, fs: 14.5, ll: 12 },
+  { name: '390 px', narrow: true, fs: 15, ll: 5 },
+  { name: '320 px', narrow: true, fs: 19, ll: 5 },
+  { name: '320 px preview', narrow: true, fs: 19, ll: 8 },
+];
+
+test('on every level and three or more nightly riggings no thing, tag or rope number covers another', () => {
+  assert.ok(SHAPES.filter((s) => s.name.startsWith('level')).length === 6);
+  assert.ok(SHAPES.filter((s) => s.name.startsWith('nightly')).length >= 3);
+  for (const c of CASES) {
+    for (const shape of SHAPES) {
+      const L = layout(shape, c.narrow, c.fs, c.ll);
+      const bx = boxes(shape, L, c.fs, c.ll);
+      for (let i = 0; i < bx.length; i++) {
+        for (let j = i + 1; j < bx.length; j++) {
+          const a = bx[i], b = bx[j];
+          if (a.kind === 'thing' && b.kind === 'tag' && a.id === b.id) continue; // a tag sits under its own thing
+          assert.ok(!overlap(a, b), `${shape.name} at ${c.name}: ${a.kind} ${a.id} covers ${b.kind} ${b.id}`);
+        }
+      }
+      for (const b of bx) assert.ok(b.x >= 0 && b.x + b.w <= L.width, `${shape.name} at ${c.name}: ${b.kind} ${b.id} is inside the scene`);
+    }
+  }
+});
+
+test('the scene is fitted to the rigging: the lowest tag is the bottom edge', () => {
+  for (const shape of SHAPES) {
+    const L = layout(shape, true, 15, 5);
+    const bottom = Math.max(...boxes(shape, L, 15, 5).map((b) => b.y + b.h));
+    assert.ok(L.height - bottom >= 8 && L.height - bottom <= 30, `${shape.name}: ${L.height - bottom} units under the lowest box`);
+  }
+});
+
+test('a rope number sits on its rope, clear of both ends', () => {
+  for (const shape of SHAPES) {
+    const L = layout(shape);
+    for (const r of shape.ropes) {
+      const a = L.nodes[r.from], b = L.nodes[r.to], bd = L.badges[r.rope];
+      const lo = Math.min(a.y, b.y), hi = Math.max(a.y, b.y);
+      if (lo === hi) assert.ok(bd.x > Math.min(a.x, b.x) && bd.x < Math.max(a.x, b.x), `${shape.name} rope ${r.rope}: number between its two ends`);
+      else assert.ok(bd.y > lo && bd.y < hi, `${shape.name} rope ${r.rope}: number between its two ends`);
+    }
   }
 });
 
@@ -186,6 +230,7 @@ test('the record adds up right calls and survives a missing store', () => {
 });
 
 test('links carry the chain id and the realm path', () => {
+  assert.equal(recordLink('nlKrqvbg1k4FgXm+Xgj5TlWRVqCZjzxTE8I2JpOnCW4='), 'https://rpc.onyx.testnets.gno.land/tx?hash=0x9e52abaaf6e0d64e058179be5e08f94e559156a0998f3c5313c2362693a7096e');
   assert.match(txLink('a+b/c='), /gnoscan\.io\/transactions\/details\?txhash=a%2Bb%2Fc%3D&chainId=onyx-1$/);
   assert.match(sourceLink('realm'), /\/r\/g1[a-z0-9]+\/cutloose\/v0$/);
   assert.match(sourceLink('package'), /\/p\/g1[a-z0-9]+\/rigging\/v0$/);
@@ -198,4 +243,26 @@ test('every kind of thing has a drawing and every drawing is misregistered', () 
     assert.match(svg, /#2A0E0A/);
   }
   assert.equal(skin.esc('<a "b">'), '&lt;a &quot;b&quot;&gt;');
+});
+
+test('the code card on the landing page shows lines that are in the realm source', () => {
+  const src = readFileSync(new URL('../../r/cutloose/cutloose.gno', import.meta.url), 'utf8').split('\n');
+  const card = JSON.parse(readFileSync(new URL('../data/cut.json', import.meta.url), 'utf8'));
+  assert.equal(card.lines.length, 4);
+  for (const l of card.lines) assert.equal(src[l.n - 1], l.text, `line ${l.n} is as in the source`);
+  assert.ok(card.lines.some((l) => l.text.includes('*slot = nil')));
+});
+
+test('the predictor: plain fall, shared hold, ghost pair and hidden hold', async () => {
+  const { predictFall, treeGuess } = await import('./predict.mjs');
+  const rig = (things, ropes, hidden = []) => ({ things: things.map(([id, kind]) => ({ id, kind })), ropes: ropes.map(([rope, from, to]) => ({ rope, from, to, cut: false })), hidden });
+  const chain = rig([[0, 'hook'], [1, 'lantern'], [2, 'barrel']], [[0, 0, 1], [1, 1, 2]]);
+  assert.deepEqual([...predictFall(chain, 0)].sort(), [1, 2]);
+  const shared = rig([[0, 'hook'], [1, 'hook'], [2, 'lantern']], [[0, 0, 2], [1, 1, 2]]);
+  assert.deepEqual([...predictFall(shared, 0)], []);
+  const ghost = rig([[0, 'hook'], [1, 'barrel'], [2, 'lantern'], [3, 'lantern'], [4, 'keg']], [[0, 0, 1], [1, 1, 2], [2, 2, 3], [3, 3, 2], [4, 1, 4]]);
+  assert.deepEqual([...predictFall(ghost, 0)].sort(), [1, 4], 'the twins keep each other');
+  assert.deepEqual([...treeGuess(ghost, 0)].sort(), [1, 2, 3, 4], 'a tree-minded player calls them');
+  const hidden = rig([[0, 'hook'], [1, 'keg']], [[0, 0, 1]], [{ thing: 1 }]);
+  assert.deepEqual([...predictFall(hidden, 0)], []);
 });
