@@ -21,6 +21,7 @@ You are asked to call the drop before you cut: which things will fall? Four thin
 | `r/cutloose` | The realm: `Hang`, `Cut`, `Reset`, `Rig`, `Levels`, `Render`, the caller rule and the daily budget |
 | `tests/fixture` | A small realm used only by the agreement test |
 | `tools/agree` | The agreement test |
+| `relay` | The service that signs for visitors without a wallet: a queue, limits, a daily budget and an idle sweeper |
 | `tools/ns` | Copies the packages under a deploy namespace and runs the tests on the copy |
 
 ## The rules of the realm

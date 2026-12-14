@@ -1,0 +1,13 @@
+{
+  "name": "cutloose-relay",
+  "version": "1.0.0",
+  "description": "Signs Hang, Cut and Reset for visitors who have no wallet",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/main.js",
+    "test": "node --test test/unit.test.js",
+    "test:integration": "node --test test/integration.test.js"
+  }
+}
