@@ -270,7 +270,7 @@ func TestNightlyIsSeededByDay(t *testing.T) {
 }
 
 func JSONShape(s Shape) string {
-	return LevelJSON(s) + names(s, nil) + Describe(s, nil)
+	return LevelJSON(s) + names(s, nil) + Describe(s, 0, nil)
 }
 
 func TestNightlyShapesAreValidAndLoopFree(t *testing.T) {
@@ -529,7 +529,7 @@ func TestDraw(t *testing.T) {
 
 func TestDescribe(t *testing.T) {
 	s := LevelShape(4, 0)
-	d := Describe(s, []bool{true, true, false, true})
+	d := Describe(s, 0, []bool{true, true, false, true})
 	if !strings.Contains(d, "- Oak barrel (barrel) holds Brass lantern on rope 1, Ale keg on rope 2. Reached.") {
 		t.Fatalf("barrel line wrong:\n%s", d)
 	}
@@ -538,5 +538,9 @@ func TestDescribe(t *testing.T) {
 	}
 	if !strings.Contains(d, "- Brass lantern (lantern). Not reached.") {
 		t.Fatalf("lantern line wrong:\n%s", d)
+	}
+	d = Describe(s, 1<<1, nil)
+	if !strings.Contains(d, "holds Brass lantern on rope 1 (cut), Ale keg on rope 2\n") {
+		t.Fatalf("a cut rope should say so:\n%s", d)
 	}
 }

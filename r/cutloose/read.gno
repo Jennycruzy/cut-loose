@@ -106,7 +106,7 @@ func renderLevel(n int) string {
 	}
 	return "# Level " + strconv.Itoa(n) + ": " + s.Title + "\n\n" + s.Lesson + "\n\n" +
 		"![level " + strconv.Itoa(n) + "](" + rigging.DataURI(rigging.Draw(s, 0, all)) + ")\n\n" +
-		"## Things and ropes\n\n" + rigging.Describe(s, nil) +
+		"## Things and ropes\n\n" + rigging.Describe(s, 0, nil) +
 		"\n[All levels](" + realmPath + ")\n"
 }
 
@@ -127,6 +127,6 @@ func renderRig(token string) string {
 	return "# " + s.Title + "\n\n" +
 		"Level " + strconv.Itoa(rg.Level) + ". Ropes cut: " + strconv.Itoa(cuts) + " of " + strconv.Itoa(len(s.Ropes)) + ".\n\n" +
 		"![rig](" + rigging.DataURI(rigging.Draw(s, rg.CutMask, reached)) + ")\n\n" +
-		"## What the realm still reaches\n\n" + rigging.Describe(s, reached) +
+		"## What the realm still reaches\n\n" + rigging.Describe(s, rg.CutMask, reached) +
 		"\nA thing marked not reached has nothing above it any more. The chain removes it unless it holds, or is held by, another thing in a loop; only a lookup of its object number tells which.\n"
 }

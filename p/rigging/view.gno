@@ -174,7 +174,7 @@ func Draw(s Shape, cut uint64, reached []bool) string {
 		b.WriteString(`<line x1="` + strconv.Itoa(xs[rp.From]) + `" y1="` + strconv.Itoa(ys[rp.From]) + `" x2="` + strconv.Itoa(xs[rp.To]) + `" y2="` + strconv.Itoa(ys[rp.To]) + `" ` + stroke + `/>`)
 		mx := (xs[rp.From] + xs[rp.To]) / 2
 		my := (ys[rp.From] + ys[rp.To]) / 2
-		b.WriteString(`<text x="` + strconv.Itoa(mx+5) + `" y="` + strconv.Itoa(my) + `" fill="#8a7550">` + strconv.Itoa(i) + `</text>`)
+		b.WriteString(`<text x="` + strconv.Itoa(mx+5) + `" y="` + strconv.Itoa(my) + `" fill="#a89268" stroke="#1b1410" stroke-width="3" paint-order="stroke">` + strconv.Itoa(i) + `</text>`)
 	}
 	for i, d := range s.Things {
 		fill := `fill="#d9a441"`
@@ -185,7 +185,7 @@ func Draw(s Shape, cut uint64, reached []bool) string {
 			fill = `fill="none" stroke="#6b5a45" stroke-dasharray="3 3"`
 		}
 		b.WriteString(`<circle cx="` + strconv.Itoa(xs[i]) + `" cy="` + strconv.Itoa(ys[i]) + `" r="14" ` + fill + `/>`)
-		b.WriteString(`<text x="` + strconv.Itoa(xs[i]) + `" y="` + strconv.Itoa(ys[i]+30) + `" text-anchor="middle" fill="#e8dcc5">` + d.Name + `</text>`)
+		b.WriteString(`<text x="` + strconv.Itoa(xs[i]) + `" y="` + strconv.Itoa(ys[i]+30) + `" text-anchor="middle" fill="#e8dcc5" stroke="#1b1410" stroke-width="4" paint-order="stroke">` + d.Name + `</text>`)
 	}
 	b.WriteString(`</svg>`)
 	return b.String()
@@ -198,14 +198,19 @@ func DataURI(svg string) string {
 
 // Describe lists the things of a shape as markdown, with what each one holds
 // and whether the rig still reaches it.
-func Describe(s Shape, reached []bool) string {
+func Describe(s Shape, cut uint64, reached []bool) string {
 	var b strings.Builder
 	for i, d := range s.Things {
 		b.WriteString("- " + d.Name + " (" + d.Kind + ")")
 		var holds []string
 		for _, rp := range s.Ropes {
 			if rp.From == i {
-				holds = append(holds, s.Things[rp.To].Name+" on rope "+strconv.Itoa(indexOfRope(s, rp)))
+				n := indexOfRope(s, rp)
+				entry := s.Things[rp.To].Name + " on rope " + strconv.Itoa(n)
+				if cut&(uint64(1)<<uint(n)) != 0 {
+					entry += " (cut)"
+				}
+				holds = append(holds, entry)
 			}
 		}
 		if len(holds) > 0 {

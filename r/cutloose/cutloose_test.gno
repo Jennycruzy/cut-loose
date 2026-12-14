@@ -184,7 +184,7 @@ func TestNightlyUsesTheDay(cur realm, t *testing.T) {
 		t.Fatalf("next night has seed %d", b.Seed)
 	}
 	if rigging.LevelJSON(a.Shape()) == rigging.LevelJSON(b.Shape()) &&
-		rigging.Describe(a.Shape(), nil) == rigging.Describe(b.Shape(), nil) {
+		rigging.Describe(a.Shape(), 0, nil) == rigging.Describe(b.Shape(), 0, nil) {
 		t.Fatal("two nights gave the same rigging")
 	}
 }
