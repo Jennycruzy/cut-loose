@@ -13,6 +13,10 @@ You are asked to call the drop before you cut: which things will fall? Four thin
 - **Ghost pair.** Two things tied only to each other are never removed, even with nothing above them. The chain follows holds, not gravity.
 - **Hidden hold.** A thing listed somewhere else (a slice, an avl tree, a map) is held even with no rope above it.
 
+## Demo video
+
+[Watch the demo on YouTube](https://youtu.be/gSuVMN5C_bU) (4 minutes): the problem, a full play on the live site, every rule, and how to check a cut on the chain yourself.
+
 ## Play
 
 Play it at https://cutloose.38-49-216-59.sslip.io with no wallet and no account. Pick a level, hang the rigging, call which things will fall, and cut a rope. Every hang and cut is a real transaction on the Onyx testnet. Nothing falls on the page until the chain has answered "found" or "not found" for each thing, and the scorecard then says how many of your calls were right. You can keep cutting the other ropes of the same rigging; the page adds up your calls for the rigging and for the visit, and keeps your best rigging on your device. The proof page lists every rule with its transaction, block and the chain's answers.
