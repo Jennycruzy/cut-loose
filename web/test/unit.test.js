@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { layout, boxes, overlap } from '../js/layout.js';
-import { scoreCall, surprise, plainNote, ghostSet, hiddenSet, deposit, plainError } from '../js/score.js';
+import { layout, boxes, overlap, floorSlots, places, placeId, tagBox } from '../js/layout.js';
+import { LEVELS, levelName, levelBlurb, heading } from '../js/names.js';
+import { scoreCall, surprise, plainNote, holds, deposit, plainError } from '../js/score.js';
 import { unquote, abci, objectFound, evalJSON, walkRig } from '../js/chain.js';
-import { randomToken, getToken, getRecord, addToRecord } from '../js/store.js';
+import { randomToken, getToken, getRecord, addToRecord, getBest, offerBest } from '../js/store.js';
 import { txLink, recordLink, sourceLink } from '../js/config.js';
 import * as skin from '../js/skin.js';
 
@@ -41,8 +42,9 @@ test('layout puts hooks on the rafter and each thing a row below its holder', ()
   assert.ok(L.nodes[3].y > L.nodes[2].y);
   assert.ok(L.nodes[3].x < L.nodes[4].x, 'a row is ordered by where its holders hang');
   for (const n of Object.values(L.nodes)) assert.ok(n.x >= 40 && n.x <= L.width - 40, 'every thing is inside the scene');
-  assert.ok(L.height > L.nodes[5].y + 60, 'the scene is fitted to the rigging, tags included');
-  assert.ok(L.height < L.nodes[5].y + 120, 'and no more than a little room below it');
+  assert.ok(L.floorTop > L.nodes[5].y + 60, 'the scene is fitted to the rigging, tags included');
+  assert.ok(L.floorTop < L.nodes[5].y + 120, 'and no more than a little room below it');
+  assert.ok(L.height > L.floorTop + 30, 'a floor is kept under the rigging for what falls');
 });
 
 test('layout on a phone is narrower and keeps things inside', () => {
@@ -86,12 +88,74 @@ test('on every level and three or more nightly riggings no thing, tag or rope nu
   }
 });
 
-test('the scene is fitted to the rigging: the lowest tag is the bottom edge', () => {
+test('the scene is fitted to the rigging: the floor starts just under the lowest box', () => {
   for (const shape of SHAPES) {
     const L = layout(shape, true, 15, 5);
     const bottom = Math.max(...boxes(shape, L, 15, 5).map((b) => b.y + b.h));
-    assert.ok(L.height - bottom >= 8 && L.height - bottom <= 30, `${shape.name}: ${L.height - bottom} units under the lowest box`);
+    assert.ok(L.floorTop - bottom >= 8 && L.floorTop - bottom <= 30, `${shape.name}: ${L.floorTop - bottom} units between the lowest box and the floor`);
   }
+});
+
+test('every place that holds things is drawn, with a thread to every thing it holds, from the realm data', () => {
+  for (const shape of SHAPES) {
+    const L = layout(shape, false);
+    assert.deepEqual(L.places, places(shape));
+    assert.equal(L.threads.length, shape.hidden.length, `${shape.name}: one thread per hold`);
+    for (const h of shape.hidden) {
+      const th = L.threads.find((x) => x.thing === h.thing && x.where === h.where);
+      assert.ok(th, `${shape.name}: a thread from the ${h.where} to thing ${h.thing}`);
+      const p = L.nodes[placeId(h.where)], n = L.nodes[h.thing];
+      assert.equal(th.x1, p.x);
+      assert.equal(th.x2, n.x);
+      assert.ok(th.y1 < th.y2, 'the thread runs down from the place to the thing');
+    }
+  }
+  const levels = Object.fromEntries(SHAPES.filter((s) => s.name.startsWith('level')).map((s) => [s.name, layout(s).places]));
+  assert.deepEqual(levels['level 1'], []);
+  assert.deepEqual(levels['level 4'], ['ledger']);
+  assert.deepEqual(levels['level 5'], ['pocket']);
+  assert.deepEqual(levels['level 6'], ['ring']);
+});
+
+test('the floor row for fallen things holds every thing, inside the scene, without overlap', () => {
+  for (const c of CASES) {
+    for (const shape of SHAPES) {
+      const L = layout(shape, c.narrow, c.fs, c.ll);
+      const ids = shape.things.filter((t) => t.kind !== 'hook').map((t) => t.id);
+      const slots = floorSlots(L, ids, c.fs, c.ll);
+      const bx = ids.map((id) => ({ id, ...tagBox(slots[id], c.ll, c.fs) }));
+      for (const b of bx) {
+        assert.ok(b.x >= 0 && b.x + b.w <= L.width, `${shape.name} at ${c.name}: floor tag ${b.id} is inside`);
+        assert.ok(b.y >= L.floorTop && b.y + b.h <= L.height, `${shape.name} at ${c.name}: floor tag ${b.id} is on the floor`);
+      }
+      for (let i = 0; i < bx.length; i++) for (let j = i + 1; j < bx.length; j++) assert.ok(!overlap(bx[i], bx[j]), `${shape.name} at ${c.name}: floor tags ${bx[i].id} and ${bx[j].id}`);
+    }
+  }
+});
+
+test('levels are named for what hangs in them, not for the rule', () => {
+  const rules = /plain|shared|ghost|hidden|hold|twin lanterns hold|never fall/i;
+  for (const n of Object.keys(LEVELS)) {
+    assert.ok(!/ghost|hidden|shared|plain fall|hold/i.test(levelName(Number(n))), `level ${n} name: ${levelName(Number(n))}`);
+    assert.ok(!rules.test(levelBlurb(Number(n))), `level ${n} blurb gives nothing away`);
+  }
+  assert.equal(heading(3), 'Level 3: The twins');
+  assert.equal(heading(7), 'Tonight\u2019s rigging');
+  assert.equal(levelName(4), 'The ledger');
+  assert.equal(levelName(5), 'The pocket');
+  assert.equal(levelName(6), 'The key ring');
+});
+
+test('the best rigging is kept on this device', () => {
+  const s = memory();
+  assert.equal(getBest(s), null);
+  offerBest(3, 4, 6, s);
+  assert.deepEqual(getBest(s), { level: 3, right: 4, total: 6 });
+  offerBest(5, 3, 3, s);
+  assert.equal(getBest(s).right, 4, 'fewer right does not replace it');
+  offerBest(6, 4, 5, s);
+  assert.deepEqual(getBest(s), { level: 6, right: 4, total: 5 }, 'same right out of fewer is better');
+  assert.equal(getBest(null), null);
 });
 
 test('a rope number sits on its rope, clear of both ends', () => {
@@ -114,22 +178,55 @@ test('scoring counts a thing right when the call matches what the chain did', ()
   assert.deepEqual(scoreCall(standing, new Set(), new Set()), { right: 5, total: 5 });
 });
 
-test('the chain surprised you: a ghost the player called, or a hidden hold', () => {
-  const standing = [1, 2, 3, 4];
-  const ghosts = new Set([2, 3]);
-  const s = surprise(standing, new Set([2, 3]), new Set(), ghosts, new Set());
-  assert.equal(s.kind, 'ghost');
-  assert.match(s.text, /surprised you/);
-  assert.equal(surprise(standing, new Set(), new Set(), ghosts, new Set()), null, 'no surprise if the player did not call the ghosts');
-  const h = surprise([1, 4], new Set([4]), new Set(), new Set(), new Set([4]));
-  assert.equal(h.kind, 'hidden');
-  assert.equal(surprise(standing, new Set([2]), new Set([2]), ghosts, new Set()), null, 'a thing that did fall is no surprise');
+const rigOf = (things, ropes, hidden = [], cut = []) => ({
+  things: things.map(([id, kind]) => ({ id, kind })),
+  ropes: ropes.map(([rope, from, to]) => ({ rope, from, to, cut: cut.includes(rope) })),
+  hidden,
 });
 
-test('ghosts are the things the realm does not reach by any rope but the chain still has', () => {
-  const rig = { things: [{ id: 0, kind: 'hook', reached: true }, { id: 1, kind: 'barrel', reached: true }, { id: 2, kind: 'lantern', reached: false }, { id: 3, kind: 'lantern', reached: false }, { id: 4, kind: 'keg', reached: false }], hidden: [{ where: 'ledger', thing: 4 }] };
-  assert.deepEqual([...ghostSet(rig, new Set([4]))].sort(), [2, 3]);
-  assert.deepEqual([...hiddenSet(rig)], [4]);
+test('the chain surprised you: a ghost pair that stayed, or a hold on the wall that kept a thing', () => {
+  // a barrel with twin lanterns and a keg; rope 0 (hook to barrel) is cut and the barrel and keg fell
+  const ghost = rigOf([[0, 'hook'], [1, 'barrel'], [2, 'lantern'], [3, 'lantern'], [4, 'keg']], [[0, 0, 1], [1, 1, 2], [2, 2, 3], [3, 3, 2], [4, 1, 4]], [], [0]);
+  const gone = new Set([1, 4]);
+  assert.equal(surprise([1, 2, 3, 4], new Set([2, 3]), gone, ghost).kind, 'ghost');
+  assert.equal(surprise([1, 2, 3, 4], new Set(), gone, ghost), null, 'no surprise if the player did not call the twins');
+  assert.equal(surprise([1, 2, 3, 4], new Set([1]), gone, ghost), null, 'a thing that did fall is no surprise');
+  // a keg listed on the ledger stays with no rope above it
+  const ledger = rigOf([[0, 'hook'], [1, 'barrel'], [2, 'keg']], [[0, 0, 1], [1, 1, 2]], [{ where: 'ledger', key: '', thing: 2 }], [1]);
+  assert.equal(surprise([2], new Set([2]), new Set(), ledger).kind, 'hidden');
+});
+
+test('no surprise when a rope from a hook still holds the thing, even if a place also lists it (the Tonight case)', () => {
+  // two signs hang from hooks; a ledger lists them too; a different rope is cut
+  const tonight = rigOf([[0, 'hook'], [1, 'hook'], [2, 'sign'], [3, 'sign'], [4, 'keg']], [[0, 0, 2], [1, 1, 3], [2, 2, 4]], [{ where: 'pocket', key: 'p1', thing: 2 }, { where: 'pocket', key: 'p2', thing: 3 }], [2]);
+  const gone = new Set([4]);
+  assert.equal(surprise([2, 3, 4], new Set([2, 3]), gone, tonight), null);
+  const h = holds(tonight, gone);
+  assert.ok(h.byRope.has(2) && h.byRope.has(3));
+});
+
+test('on every level and several nightly riggings the surprise text is true to what holds the thing', async () => {
+  const { predictFall, treeGuess } = await import('./predict.mjs');
+  let said = { ghost: 0, hidden: 0, none: 0 };
+  for (const s of SHAPES) {
+    const base = { things: s.things, ropes: s.ropes.map((r) => ({ ...r, cut: false })), hidden: s.hidden };
+    for (const r of s.ropes) {
+      const gone = predictFall(base, r.rope);
+      const rig = { ...base, ropes: base.ropes.map((x) => ({ ...x, cut: x.rope === r.rope })) };
+      const standing = s.things.filter((t) => t.kind !== 'hook').map((t) => t.id);
+      const called = treeGuess(base, r.rope);
+      const h = holds(rig, gone);
+      const sur = surprise(standing, called, gone, rig);
+      const wrongGhost = [...called].some((id) => !gone.has(id) && h.ghosts.has(id));
+      const wrongPlace = [...called].some((id) => !gone.has(id) && !h.byRope.has(id) && h.byPlace.has(id));
+      const expected = wrongGhost ? 'ghost' : wrongPlace ? 'hidden' : null;
+      assert.equal(sur ? sur.kind : null, expected, `${s.name}, rope ${r.rope}`);
+      // never speaks about a thing an uncut rope chain from a hook still holds
+      for (const id of called) if (!gone.has(id) && h.byRope.has(id)) assert.ok(!(sur && [...called].every((x) => gone.has(x) || h.byRope.has(x))), `${s.name} rope ${r.rope}: spoke about a roped thing`);
+      said[sur ? sur.kind : 'none']++;
+    }
+  }
+  assert.ok(said.ghost > 0 && said.hidden > 0, 'the cases cover both kinds of surprise: ' + JSON.stringify(said));
 });
 
 test('plain notes and deposits', () => {
