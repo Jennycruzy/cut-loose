@@ -97,7 +97,7 @@ pre.line, code.line { font-family: var(--mono); font-weight: 700; background: va
 .rmeta { font-family: var(--mono); font-weight: 700; font-size: 15px; margin: 6px 0; }
 .rmeta a { color: var(--red); }
 .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
-.levels { display: flex; gap: 8px; overflow-x: auto; padding: 4px 4px 10px; margin: 0 -4px; scrollbar-width: thin; max-width: 100%; }
+.levels { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0 10px; max-width: 100%; }
 .levels .pill { flex: 0 0 auto; min-width: 44px; padding: 0 14px; }
 .record { margin: 14px 0 0; font-size: 15px; color: var(--brown); }
 .overlay { position: absolute; inset: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; text-align: center; padding: 20px; background: rgba(60, 116, 100, .92); border-radius: 16px; color: var(--cream); font-weight: 600; z-index: 2; }
@@ -120,6 +120,10 @@ pre.line, code.line { font-family: var(--mono); font-weight: 700; background: va
   .code, .foot { padding-left: 20px; padding-right: 20px; }
 }
 @media (max-width: 560px) {
+  body[data-phase="call"] #play { position: sticky; bottom: 8px; z-index: 5; box-shadow: 0 -4px 0 var(--ink), 6px 6px 0 var(--ink); padding: 10px 12px; }
+  body[data-phase="call"] #ltitle, body[data-phase="call"] #calln { display: none; }
+  body[data-phase="call"] #ask { font-size: 16px; margin: 0 0 8px; }
+  body[data-phase="call"] #cut { width: 100%; }
   .poster { margin: 4px 10px 12px; padding: 16px 12px 20px; border-radius: 22px; box-shadow: 6px 6px 0 var(--ink); }
   .mark { font-size: 26px; }
   .score { font-size: 26px; }
@@ -133,3 +137,15 @@ pre.line, code.line { font-family: var(--mono); font-weight: 700; background: va
   .thing.fell .tag { opacity: 1; }
   .rope.fell { transform: none; opacity: .12; }
 }
+
+/* places that hold things, threads, the floor */
+.thread { stroke: var(--gold); stroke-width: 3.2; stroke-dasharray: 1 8; stroke-linecap: round; }
+.place .ptag rect { fill: var(--gold); stroke: var(--ink); stroke-width: 2; }
+.place .ptag text { fill: var(--ink); }
+.place .mis { transform: translate(4px, 4px); }
+.stage svg.preview .place .body { opacity: .5; }
+.thing.remains { transition: transform 1s var(--fall); }
+.thing.remains .tag rect { stroke: var(--gold); }
+.rule { background: var(--paper); border: 2px dashed var(--ink); border-radius: 12px; padding: 8px 12px; margin: 8px 0; font-weight: 600; }
+.running { font-weight: 600; color: var(--teal); margin: 8px 0; }
+.rule:empty { display: none; }

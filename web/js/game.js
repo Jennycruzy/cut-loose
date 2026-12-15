@@ -2,10 +2,11 @@
 // nothing falls until the chain has answered "not found" for it.
 import { NET, txLink, recordLink, sourceLink } from './config.js';
 import { evalJSON, walkRig, objectFound, abci } from './chain.js';
-import { layout, tagBox } from './layout.js';
+import { layout, floorSlots, placeId } from './layout.js';
+import { heading, levelBlurb, levelName } from './names.js';
 import * as skin from './skin.js';
-import { getToken, getRecord, addToRecord } from './store.js';
-import { scoreCall, surprise, plainNote, ghostSet, hiddenSet, deposit, plainError } from './score.js';
+import { getToken, getRecord, addToRecord, getBest, offerBest } from './store.js';
+import { scoreCall, surprise, plainNote, holds, deposit, plainError } from './score.js';
 
 const $ = (s) => document.querySelector(s);
 const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -29,6 +30,10 @@ const S = {
   preview: null, // {level, shape} while nothing is hung
   marks: new Map(), // thing id -> true (call right) | false (call wrong), after an answer
   day: 0,
+  floor: false,
+  fallStamp: 0, // fallen tags have moved to the floor
+  rigTotal: { right: 0, total: 0, cuts: 0 },
+  visit: { right: 0, total: 0, cuts: 0 },
 };
 
 async function api(path, body) {
@@ -106,7 +111,11 @@ function draw() {
   svg.classList.remove('preview');
   svg.setAttribute('viewBox', `0 0 ${L.width} ${L.height}`);
   const byId = Object.fromEntries(rig.things.map((t) => [t.id, t]));
-  const out = [skin.backdrop(L.width)];
+  const out = [skin.backdrop(L.width), skin.floor(L)];
+  const heldAlive = (t) => !S.gone.has(t.thing);
+  for (const t of L.threads.filter(heldAlive)) out.push(skin.thread(t));
+  for (const where of L.places) out.push(skin.place(where, L.nodes[placeId(where)], fs, ll));
+  const slots = floorSlots(L, [...S.gone].sort((a, b) => L.nodes[a].x - L.nodes[b].x || a - b), fs, ll);
   for (const r of visibleRopes()) {
     const a = L.nodes[r.from], b = L.nodes[r.to];
     const g = L.geo[r.rope];
@@ -127,12 +136,14 @@ function draw() {
     const mk = S.marks.has(t.id) ? skin.mark(n, S.marks.get(t.id), ll, fs) : '';
     if (S.gone.has(t.id)) {
       // what the chain deleted leaves its dark tag behind: "not found"
-      out.push(`<g class="thing gone remains" data-id="${t.id}"><g class="tag">${skin.tag(n, '#' + oidNum(t.id), `${S.ids[t.id] || ''} ${t.name}: not found`, fs, ll)}</g>${mk}</g>`);
+      const to = slots[t.id];
+      const move = S.floor && to ? ` style="transform: translate(${to.x - n.x}px, ${to.y - n.y}px)"` : '';
+      out.push(`<g class="thing gone remains" data-id="${t.id}" data-dx="${to ? to.x - n.x : 0}" data-dy="${to ? to.y - n.y : 0}"${move}><g class="tag">${skin.tag(n, '#' + oidNum(t.id), `${S.ids[t.id] || ''} ${t.name}: not found`, fs, ll)}</g>${mk}</g>`);
       continue;
     }
     const cls = ['thing', S.called.has(t.id) ? 'called' : '', S.ghosts.has(t.id) && S.phase === 'done' ? 'ghosty found' : ''].join(' ');
     out.push(`<g class="${cls}" data-id="${t.id}" tabindex="0" role="button" aria-pressed="${S.called.has(t.id)}" aria-label="${skin.esc(t.name)}, object ${oidNum(t.id)}">
-      <g class="body" style="transform-origin:${n.x}px ${n.y}px"><rect class="hit" x="${n.x - 46}" y="${n.y - 46}" width="92" height="92"/>${skin.thing(t.kind, n)}</g>
+      <g class="body" style="transform-origin:${n.x}px ${n.y}px"><rect class="hit" x="${n.x - 46}" y="${n.y - 46}" width="92" height="92"/>${skin.thing(t.kind, n, t.name)}</g>
       <g class="tag">${skin.tag(n, '#' + oidNum(t.id), (S.ids[t.id] || '') + ' ' + t.name, fs, ll)}</g>${mk}</g>`);
   }
   svg.innerHTML = out.join('');
@@ -178,17 +189,16 @@ function bindScene() {
 function ropeSentence(r) {
   const by = Object.fromEntries(S.rig.things.map((t) => [t.id, t]));
   const from = by[r.from], to = by[r.to];
-  return `Rope ${r.rope} runs from the ${from.name.toLowerCase()} down to the ${to.name.toLowerCase()}.`;
+  const low = (nm) => nm.charAt(0).toLowerCase() + nm.slice(1);
+  return `Rope ${r.rope} runs from the ${low(from.name)} down to the ${low(to.name)}.`;
 }
 
 function renderCopy() {
   const idle = S.phase === 'idle' || S.phase === 'hanging';
   const rig = idle ? null : S.rig;
   const n = idle ? S.level || 1 : S.level;
-  const t = S.titles[n];
-  const title = rig ? rig.title : t ? t.title : '';
-  $('#h1').textContent = title ? `Level ${n === 7 ? 'tonight' : n}: ${title}` : `Level ${n}`;
-  $('#lede').textContent = (t && t.lesson) || '';
+  $('#h1').textContent = heading(n);
+  $('#lede').textContent = levelBlurb(n);
   const r = rig && rig.ropes.find((x) => x.rope === S.chosen);
   const left = idle ? 0 : S.rig.ropes.filter(cuttable).length;
   $('#ltitle').textContent = idle ? 'Nothing hung yet' : S.phase === 'done' ? `The chain has answered · ${left} ${left === 1 ? 'rope' : 'ropes'} left to cut` : `Rigging hung · ${left} ${left === 1 ? 'rope' : 'ropes'} left to cut`;
@@ -207,14 +217,18 @@ function renderCopy() {
   btn.hidden = !(S.phase === 'call' || S.phase === 'sending' || S.phase === 'answering');
   btn.disabled = S.phase !== 'call' || !r;
   $('#hangwrap').hidden = S.phase !== 'idle';
-  $('#start').textContent = `Hang level ${n === 7 ? 'tonight' : n}`;
+  $('#start').textContent = n === 7 ? 'Hang tonight\u2019s rigging' : `Hang level ${n}`;
   document.querySelectorAll('[data-level]').forEach((b) => b.setAttribute('aria-current', String(Number(b.dataset.level) === n)));
   $('#record').textContent = recordText();
 }
 
 function recordText() {
   const r = getRecord();
-  return r.total ? `Your record on this device: ${r.right} of ${r.total} right over ${r.plays} ${r.plays === 1 ? 'cut' : 'cuts'}.` : 'Your record starts with your first cut.';
+  const best = getBest();
+  const parts = [];
+  parts.push(r.total ? `Your record on this device: ${r.right} of ${r.total} right over ${r.plays} ${r.plays === 1 ? 'cut' : 'cuts'}.` : 'Your record starts with your first cut.');
+  if (best) parts.push(`Best rigging: ${best.right} of ${best.total} right (${levelName(best.level)}).`);
+  return parts.join(' ');
 }
 
 // ---- play
@@ -237,7 +251,7 @@ async function showPreview(n) {
   let shape = S.shapes[n];
   if (!shape) {
     try {
-      shape = await evalJSON(`Build(LevelShape(${n}, ${S.day}), 0).JSON("preview")`, { realm: NET.packagePath });
+      shape = await evalJSON(`Build(LevelShape(${n}, ${S.day}), ${n === 7 ? S.day : 0}).JSON("preview")`, { realm: NET.packagePath });
       S.shapes[n] = shape;
     } catch {
       shape = null;
@@ -255,7 +269,9 @@ async function showPreview(n) {
   const { L, fs } = place(shape, label.length);
   svg.setAttribute('viewBox', `0 0 ${L.width} ${L.height}`);
   const by = Object.fromEntries(shape.things.map((t) => [t.id, t]));
-  const out = [skin.backdrop(L.width)];
+  const out = [skin.backdrop(L.width), skin.floor(L)];
+  for (const t of L.threads) out.push(skin.thread(t));
+  for (const where of L.places) out.push(skin.place(where, L.nodes[placeId(where)], fs, label.length));
   for (const r of shape.ropes) {
     const g = L.geo[r.rope];
     const { x, y } = L.badges[r.rope];
@@ -264,7 +280,7 @@ async function showPreview(n) {
   for (const t of shape.things) {
     const n2 = L.nodes[t.id];
     if (t.kind === 'hook') out.push(`<g class="hook">${skin.hook(n2)}</g>`);
-    else out.push(`<g class="thing" aria-hidden="true"><g class="body">${skin.thing(t.kind, n2)}</g><g class="tag">${skin.tag(n2, label, `${t.name}: not hung yet`, fs, label.length)}</g></g>`);
+    else out.push(`<g class="thing" aria-hidden="true"><g class="body">${skin.thing(t.kind, n2, t.name)}</g><g class="tag">${skin.tag(n2, label, `${t.name}: not hung yet`, fs, label.length)}</g></g>`);
   }
   svg.innerHTML = out.join('');
 }
@@ -296,10 +312,14 @@ async function startLevel(n) {
     S.cutRopes = new Set();
     S.ghosts = new Set();
     S.marks = new Map();
+    S.floor = false;
+    S.fallStamp++;
+    S.rigTotal = { right: 0, total: 0, cuts: 0 };
     S.chosen = nextRope(FEATURED[n]);
     $('#overlay').hidden = true;
     setPhase('call');
     draw();
+    if (S.narrow) $('#stage').scrollIntoView({ block: 'start', behavior: reduce() ? 'auto' : 'smooth' });
     $('#scene').classList.add('entrance');
     setTimeout(() => $('#scene').classList.remove('entrance'), 800);
   } catch (e) {
@@ -350,17 +370,23 @@ async function cut() {
   try {
     tx = await api('/cut', { token: S.token, rope });
   } catch (e) {
-    stop = true;
-    $('#wait').textContent = '';
-    setPhase('call');
-    renderCopy();
-    showError(e.message);
-    return;
+    // a slow node can answer late after the cut has landed: ask the realm before giving up
+    const there = await evalJSON(`Rig("${S.token}")`).catch(() => null);
+    const landed = there && there.ropes.some((r) => r.rope === rope && r.cut);
+    if (!landed) {
+      stop = true;
+      $('#wait').textContent = '';
+      setPhase('call');
+      renderCopy();
+      showError(e.message);
+      return;
+    }
+    tx = { height: await chainHeight(), hash: null, storageDelta: null };
   }
   stop = true;
   setPhase('answering');
   renderCopy();
-  $('#wait').textContent = `Block ${fmt(tx.height)}. Asking the chain about each object…`;
+  $('#wait').textContent = `${tx.height ? 'Block ' + fmt(tx.height) + '. ' : ''}Asking the chain about each object…`;
   S.cutRopes.add(rope);
   let answers;
   try {
@@ -379,12 +405,12 @@ async function cut() {
   } catch {
     /* the answers above are the chain's; this only adds the ghost halo */
   }
-  const ghosts = ghostSet(fresh, new Set([...S.gone, ...goneNow]));
+  // the realm's own flags say which ropes are cut; make sure this one is among them even if the read failed
+  fresh = { ...fresh, ropes: fresh.ropes.map((r) => ({ ...r, cut: r.cut || S.cutRopes.has(r.rope) })) };
   await animateAnswer(before, goneNow, answers);
   goneNow.forEach((id) => S.gone.add(id));
-  S.ghosts = ghosts;
-  S.rig.things.forEach((t) => (t.reached = (fresh.things.find((x) => x.id === t.id) || t).reached));
-  finish({ before, calledNow, goneNow, tx, fresh, ghosts, rope });
+  S.ghosts = holds(fresh, S.gone).ghosts;
+  finish({ before, calledNow, goneNow, tx, fresh, rope });
 }
 
 // the signature moment: tags go dark one by one as the chain says "not found",
@@ -410,11 +436,14 @@ async function animateAnswer(before, goneNow, answers) {
   if (!reduce() && goneNow.size) await sleep(1200);
 }
 
-function finish({ before, calledNow, goneNow, tx, fresh, ghosts }) {
+function finish({ before, calledNow, goneNow, tx, fresh }) {
   const sc = scoreCall(before, calledNow, goneNow);
   S.marks = new Map(before.map((id) => [id, calledNow.has(id) === goneNow.has(id)]));
   addToRecord(sc.right, sc.total);
-  const sur = surprise(before, calledNow, goneNow, ghosts, hiddenSet(fresh));
+  S.rigTotal = { right: S.rigTotal.right + sc.right, total: S.rigTotal.total + sc.total, cuts: S.rigTotal.cuts + 1 };
+  S.visit = { right: S.visit.right + sc.right, total: S.visit.total + sc.total, cuts: S.visit.cuts + 1 };
+  offerBest(S.level, S.rigTotal.right, S.rigTotal.total);
+  const sur = surprise(before, calledNow, S.gone, fresh);
   setPhase('done');
   $('#wait').textContent = '';
   $('#score').textContent = `Your call: ${sc.right} of ${sc.total} right`;
@@ -422,30 +451,62 @@ function finish({ before, calledNow, goneNow, tx, fresh, ghosts }) {
   sp.hidden = !sur;
   sp.textContent = sur ? sur.text : '';
   $('#note').textContent = sur ? '' : plainNote(goneNow);
+  // the rule of the level, now that the chain has answered
+  const t = S.titles[S.level];
+  const rule = t && S.level !== 7 ? `${t.title}. ${t.lesson}` : t ? t.lesson : '';
+  $('#rule').textContent = rule ? `The rule: ${rule}` : '';
   const num = (id) => '#' + oidNum(id);
   const nf = before.filter((id) => goneNow.has(id)).map(num);
   const fd = before.filter((id) => !goneNow.has(id)).map(num);
   $('#lists').textContent = `Not found: ${nf.join(' ') || 'none'} · Found: ${fd.join(' ') || 'none'}`;
-  $('#block').textContent = fmt(tx.height);
+  $('#block').textContent = tx.height ? fmt(tx.height) : 'a recent block';
   const a = $('#tx');
-  a.textContent = tx.hash.slice(0, 10) + '…';
-  a.href = recordLink(tx.hash);
-  $('#txscan').href = txLink(tx.hash);
+  a.textContent = tx.hash ? tx.hash.slice(0, 10) + '…' : 'confirmed by the realm';
+  if (tx.hash) {
+    a.href = recordLink(tx.hash);
+    $('#txscan').href = txLink(tx.hash);
+  } else {
+    a.removeAttribute('href');
+    $('#txscan').removeAttribute('href');
+  }
+  $('#txscan').hidden = !tx.hash;
   const d = deposit(tx.storageDelta);
   $('#bytes').textContent = d ? (d.back ? `The realm freed ${fmt(d.bytes)} bytes and the deposit of ${d.gnot} GNOT came back.` : `The realm now holds ${fmt(d.bytes)} more bytes.`) : '';
+  $('#running').textContent = runningText();
   $('#result').hidden = false;
   $('#cut').hidden = true;
   const left = S.rig.ropes.filter(cuttable);
   $('#again').hidden = !left.length;
   $('#record').textContent = recordText();
+  S.floor = false;
   draw();
-  // keep the scene and the answer in view together on a phone
-  $('#stage').scrollIntoView({ block: 'start', behavior: reduce() ? 'auto' : 'smooth' });
+  // after the ticks and crosses have been seen, the fallen tags move to the floor
+  const stamp = ++S.fallStamp;
+  setTimeout(() => {
+    if (stamp === S.fallStamp) moveFallen();
+  }, reduce() ? 0 : 1500);
+  // on a phone keep the scene and the answer in view together; on a desktop the page stays where it is
+  if (S.narrow) $('#stage').scrollIntoView({ block: 'start', behavior: reduce() ? 'auto' : 'smooth' });
+}
+
+// the fallen tags, with their tick or cross, slide down to a row along the floor
+function moveFallen() {
+  S.floor = true;
+  document.querySelectorAll('#scene .thing.remains').forEach((el) => {
+    el.style.transform = `translate(${el.dataset.dx}px, ${el.dataset.dy}px)`;
+  });
+}
+
+function runningText() {
+  const r = S.rigTotal, v = S.visit;
+  const left = S.rig ? S.rig.ropes.filter(cuttable).length : 0;
+  return `This rigging: ${r.right} of ${r.total} calls right over ${r.cuts} ${r.cuts === 1 ? 'cut' : 'cuts'}` + (left ? `, ${left} ${left === 1 ? 'rope' : 'ropes'} still to cut.` : '. Every rope is cut.') + ` This visit: ${v.right} right over ${v.cuts} ${v.cuts === 1 ? 'cut' : 'cuts'}.`;
 }
 
 function anotherRope() {
   S.called = new Set();
   S.marks = new Map();
+  S.fallStamp++;
   S.chosen = nextRope();
   setPhase('call');
   $('#result').hidden = true;

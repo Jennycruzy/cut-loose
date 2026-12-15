@@ -1,6 +1,7 @@
 // The receipts page, drawn from data/receipts.json: real runs on the testnet.
 import { NET, txLink, sourceLink } from './config.js';
 import { esc } from './skin.js';
+import { heading } from './names.js';
 
 const $ = (s) => document.querySelector(s);
 const fmt = (n) => Number(n).toLocaleString('en-US');
@@ -21,7 +22,7 @@ function chips(answer) {
 function ruleCard(r) {
   const answers = r.answers.map((a) => `<p class="mono">After cutting rope ${a.rope}, the chain says:</p><div class="chips">${chips(a)}</div>`).join('');
   const ids = Object.entries(r.things).map(([n, id]) => `${esc(n)} #${esc(id.split(':')[1])}`).join(' · ');
-  return `<article class="card"><h3>${esc(r.title)}</h3><p class="lesson">Level ${r.level}. ${esc(r.lesson)}</p>
+  return `<article class="card"><h3>${esc(heading(r.level))}</h3><p class="lesson">The rule it shows: ${esc(r.title)}. ${esc(r.lesson)}</p>
     <ul class="steps">${r.steps.map(stepLine).join('')}</ul>${answers}<p class="mono">Objects: ${ids}</p><p class="note">${esc(r.note)}</p></article>`;
 }
 
