@@ -4,8 +4,8 @@ export const NET = {
   label: 'Onyx testnet',
   chainId: 'onyx-1',
   rpc: 'https://rpc.onyx.testnets.gno.land',
-  realm: 'gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v0',
-  packagePath: 'gno.land/p/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/rigging/v0',
+  realm: 'gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v1',
+  packagePath: 'gno.land/p/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/rigging/v1',
   explorer: 'https://gnoscan.io',
   source: 'https://onyx.testnets.gno.land',
   api: '/api',
@@ -28,4 +28,9 @@ export function sourceLink(kind) {
 export function recordLink(hash) {
   const hex = [...atob(hash)].map((ch) => ch.charCodeAt(0).toString(16).padStart(2, '0')).join('');
   return NET.rpc + '/tx?hash=0x' + hex;
+}
+
+// pathLink is the gnoweb page of any realm or package path, such as one from an earlier deploy.
+export function pathLink(path) {
+  return NET.source + path.replace(/^gno\.land/, '');
 }

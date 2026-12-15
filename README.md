@@ -41,9 +41,10 @@ The network (chain id, RPC, realm path) is set in one file, `web/js/config.js`. 
 | What | Where |
 |---|---|
 | Chain | `onyx-1`, RPC `https://rpc.onyx.testnets.gno.land` |
-| Realm | [`gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v0`](https://onyx.testnets.gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v0) |
-| Package | [`gno.land/p/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/rigging/v0`](https://onyx.testnets.gno.land/p/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/rigging/v0) |
-| Receipts | every rule run live, with its transaction and the chain's answers, on the site's proof page |
+| Realm | [`gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v1`](https://onyx.testnets.gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v1) |
+| Package | [`gno.land/p/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/rigging/v1`](https://onyx.testnets.gno.land/p/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/rigging/v1) |
+| First deploy | [`cutloose/v0`](https://onyx.testnets.gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v0) and [`rigging/v0`](https://onyx.testnets.gno.land/p/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/rigging/v0), left on the chain as they were |
+| Receipts | every rule run live on `v1` (and on the first deploy), with its transaction and the chain's answers, on the site's proof page |
 
 ## Why this only works on gno.land
 

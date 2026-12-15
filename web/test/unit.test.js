@@ -171,6 +171,16 @@ test('the page takes the names the realm lists', () => {
   Object.assign(LEVELS, JSON.parse(keep));
 });
 
+test('the proof page has a fresh run of every rule on the current realm, named as the game names the levels', () => {
+  const d = JSON.parse(readFileSync(new URL('../data/receipts.json', import.meta.url), 'utf8'));
+  assert.deepEqual(d.v1.rules.map((r) => r.id), ['plain', 'shared', 'ghost', 'hidden', 'pocket', 'ring']);
+  for (const r of d.v1.rules) {
+    assert.equal(r.name, levelName(r.level), `receipt ${r.id}`);
+    assert.ok(r.title && r.lesson && r.steps.length >= 2 && r.answers.length >= 1);
+  }
+  assert.ok(d.v1.deploys.every((x) => x.path.endsWith('/v1')) && d.deploys.every((x) => x.path.endsWith('/v0')));
+});
+
 test('the best rigging is kept on this device', () => {
   const s = memory();
   assert.equal(getBest(s), null);
@@ -356,8 +366,8 @@ test('the record adds up right calls and survives a missing store', () => {
 test('links carry the chain id and the realm path', () => {
   assert.equal(recordLink('nlKrqvbg1k4FgXm+Xgj5TlWRVqCZjzxTE8I2JpOnCW4='), 'https://rpc.onyx.testnets.gno.land/tx?hash=0x9e52abaaf6e0d64e058179be5e08f94e559156a0998f3c5313c2362693a7096e');
   assert.match(txLink('a+b/c='), /gnoscan\.io\/transactions\/details\?txhash=a%2Bb%2Fc%3D&chainId=onyx-1$/);
-  assert.match(sourceLink('realm'), /\/r\/g1[a-z0-9]+\/cutloose\/v0$/);
-  assert.match(sourceLink('package'), /\/p\/g1[a-z0-9]+\/rigging\/v0$/);
+  assert.match(sourceLink('realm'), /\/r\/g1[a-z0-9]+\/cutloose\/v1$/);
+  assert.match(sourceLink('package'), /\/p\/g1[a-z0-9]+\/rigging\/v1$/);
 });
 
 test('every kind of thing has a drawing and every drawing is misregistered', () => {
