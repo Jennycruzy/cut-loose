@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { layout, boxes, overlap, floorSlots, places, placeId, tagBox } from '../js/layout.js';
-import { LEVELS, levelName, levelBlurb, heading } from '../js/names.js';
+import { LEVELS, levelName, levelBlurb, heading, adopt } from '../js/names.js';
 import { scoreCall, surprise, plainNote, holds, deposit, plainError } from '../js/score.js';
 import { unquote, abci, objectFound, evalJSON, walkRig } from '../js/chain.js';
 import { randomToken, getToken, getRecord, addToRecord, getBest, offerBest } from '../js/store.js';
@@ -144,6 +144,31 @@ test('levels are named for what hangs in them, not for the rule', () => {
   assert.equal(levelName(4), 'The ledger');
   assert.equal(levelName(5), 'The pocket');
   assert.equal(levelName(6), 'The key ring');
+});
+
+test('the names on the page are the ones in the rigging package', () => {
+  const src = readFileSync(new URL('../../p/rigging/levels.gno', import.meta.url), 'utf8');
+  const names = [...src.matchAll(/\b(?:Name:\s+|s\.Name = )"([^"]*)"/g)].map((m) => m[1]);
+  const blurbs = [...src.matchAll(/\b(?:Blurb:\s+|s\.Blurb = )"([^"]*)"/g)].map((m) => m[1]);
+  assert.equal(names.length, 7);
+  assert.equal(blurbs.length, 7);
+  // the six fixed levels are written in order, and the nightly one is set in LevelShape ahead of them
+  const order = names;
+  const order2 = blurbs;
+  const wantN = Object.keys(LEVELS).map((n) => LEVELS[n].name);
+  const wantB = Object.keys(LEVELS).map((n) => LEVELS[n].blurb);
+  assert.deepEqual([...wantN.slice(6), ...wantN.slice(0, 6)], order);
+  assert.deepEqual([...wantB.slice(6), ...wantB.slice(0, 6)], order2);
+});
+
+test('the page takes the names the realm lists', () => {
+  const keep = JSON.stringify(LEVELS);
+  adopt([{ level: 2, name: 'A new name', blurb: 'A new line.' }, { level: 3 }]);
+  assert.equal(levelName(2), 'A new name');
+  assert.equal(levelBlurb(2), 'A new line.');
+  assert.equal(levelName(3), 'The twins');
+  adopt(undefined);
+  Object.assign(LEVELS, JSON.parse(keep));
 });
 
 test('the best rigging is kept on this device', () => {

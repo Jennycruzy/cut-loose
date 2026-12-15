@@ -20,17 +20,17 @@ Play it at https://cutloose.38-49-216-59.sslip.io with no wallet and no account.
 ![The twins, with two things called and a rope picked, before the cut](docs/play-called.png)
 ![The same rigging after the chain answered: ticks and crosses on every tag](docs/play-answered.png)
 
-The levels are named for what hangs in them, so the name never gives the answer away. After the chain has answered, the scorecard shows the rule.
+The levels are named for what hangs in them, so the name never gives the answer away. The names and the one-line blurbs are written in the rigging package itself (`p/rigging/levels.gno`), and the realm's `Render` and `Levels()` show only those until a rope has been cut. After the chain has answered, `Rig()` and the rig page also tell the rule (the level's `Title` and `Lesson`), and the scorecard shows it.
 
 | Level | Name | Rule it shows |
 |---|---|---|
 | 1 | The brass lantern | Plain fall |
 | 2 | The chandelier | Shared hold |
 | 3 | The twins | Ghost pair |
-| 4 | The ledger | Hidden hold, kept in a slice |
-| 5 | The pocket | Hidden hold, kept in an avl tree |
-| 6 | The key ring | Hidden hold, kept in a map |
-| 7 | Tonight's rigging | A new rigging every night |
+| 4 | The ledger | Hidden hold |
+| 5 | The pocket | Two hooks, one pocket (a shared hold and a hidden hold kept in an avl tree) |
+| 6 | The key ring | The whole tavern (a shared hold, a ghost pair and a hidden hold kept in a map) |
+| 7 | Tonight’s rigging | Any rule, new each night |
 
 The places that keep things without a rope (the ledger, the pocket and the key ring) hang on the wall with a dotted gold thread to every thing they hold, from the moment the rigging is hung. The threads are drawn from the realm's own data.
 
@@ -116,8 +116,10 @@ The paths in the repository use a placeholder namespace. A chain only lets an ac
 
 ```
 (cd tools/ns && go build -o ../../ns-bin .)
-./ns-bin -to <namespace> -out ../deploy-copy -verify
+./ns-bin -to <namespace> -version v1 -out ../deploy-copy -verify
 ```
+
+`-version` sets the version suffix of the package and realm paths (`rigging/v1`, `cutloose/v1`); the default is `v0`. The realm's own page links (`/r/<namespace>/cutloose/v1`) are rewritten along with the import paths.
 
 `-verify` runs the tests on the copy and requires every filetest output to match the source.
 

@@ -29,8 +29,10 @@ func LevelShape(level int, seed int64) Shape {
 	case NightlyLevel:
 		s := Generate(seed, Options{Hidden: true})
 		s.Level = NightlyLevel
-		s.Title = "Tonight's rigging"
-		s.Lesson = "A new rigging every night. Call the drop, then cut."
+		s.Name = "Tonight’s rigging"
+		s.Blurb = "A new rigging every night. Look at every rope and every thread, then call what falls."
+		s.Title = "Any rule, new each night"
+		s.Lesson = "Any of the rules can turn up. Call the drop, then cut."
 		return s
 	}
 	panic("unknown level: " + strconv.Itoa(level))
@@ -53,6 +55,8 @@ func levelPlainFall() Shape {
 	return Shape{
 		Level:  1,
 		Title:  "Plain fall",
+		Name:   "The brass lantern",
+		Blurb:  "A lantern, a barrel, a keg and an inn sign hang in the rafters. Call what falls.",
 		Lesson: "Cut a rope and everything that hung only from it falls.",
 		Things: []Def{
 			{KindHook, "Beam hook"},        // 0
@@ -77,6 +81,8 @@ func levelSharedHold() Shape {
 	return Shape{
 		Level:  2,
 		Title:  "Shared hold",
+		Name:   "The chandelier",
+		Blurb:  "A chandelier hangs between two lanterns. Call what falls.",
 		Lesson: "A thing held by two ropes stays until both are cut.",
 		Things: []Def{
 			{KindHook, "Left hook"},        // 0
@@ -100,6 +106,8 @@ func levelGhostPair() Shape {
 	return Shape{
 		Level:  3,
 		Title:  "Ghost pair",
+		Name:   "The twins",
+		Blurb:  "Two lanterns hang one under the other, below an oak barrel. Call what falls.",
 		Lesson: "Two things tied only to each other never fall, even with nothing above them.",
 		Things: []Def{
 			{KindHook, "Rafter hook"},       // 0
@@ -122,6 +130,8 @@ func levelHiddenHold() Shape {
 	return Shape{
 		Level:  4,
 		Title:  "Hidden hold",
+		Name:   "The ledger",
+		Blurb:  "A ledger board hangs on the wall beside the rafters. Look at what it is tied to, then call what falls.",
 		Lesson: "A thing listed somewhere else in the tavern is held even with no rope.",
 		Things: []Def{
 			{KindHook, "Ceiling hook"},     // 0
@@ -144,6 +154,8 @@ func levelMixedOne() Shape {
 	return Shape{
 		Level:  5,
 		Title:  "Two hooks, one pocket",
+		Name:   "The pocket",
+		Blurb:  "A gnome’s pocket hangs on the wall. Look at what it is tied to, then call what falls.",
 		Lesson: "Shared holds and hidden holds in one rigging. Work out what holds what.",
 		Things: []Def{
 			{KindHook, "Left hook"},        // 0
@@ -170,6 +182,8 @@ func levelMixedTwo() Shape {
 	return Shape{
 		Level:  6,
 		Title:  "The whole tavern",
+		Name:   "The key ring",
+		Blurb:  "A key ring hangs on the wall, and the rafters are busy. Look at the threads, then call what falls.",
 		Lesson: "A shared hold, a ghost pair and a hidden hold together.",
 		Things: []Def{
 			{KindHook, "Beam hook"},         // 0

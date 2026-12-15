@@ -3,7 +3,7 @@
 import { NET, txLink, recordLink, sourceLink } from './config.js';
 import { evalJSON, walkRig, objectFound, abci } from './chain.js';
 import { layout, floorSlots, placeId } from './layout.js';
-import { heading, levelBlurb, levelName } from './names.js';
+import { adopt, heading, levelBlurb, levelName } from './names.js';
 import * as skin from './skin.js';
 import { getToken, getRecord, addToRecord, getBest, offerBest } from './store.js';
 import { scoreCall, surprise, plainNote, holds, deposit, plainError } from './score.js';
@@ -25,7 +25,6 @@ const S = {
   ghosts: new Set(),
   chosen: null,
   phase: 'idle', // idle | hanging | call | sending | answering | done
-  titles: {},
   narrow: false,
   preview: null, // {level, shape} while nothing is hung
   marks: new Map(), // thing id -> true (call right) | false (call wrong), after an answer
@@ -452,8 +451,7 @@ function finish({ before, calledNow, goneNow, tx, fresh }) {
   sp.textContent = sur ? sur.text : '';
   $('#note').textContent = sur ? '' : plainNote(goneNow);
   // the rule of the level, now that the chain has answered
-  const t = S.titles[S.level];
-  const rule = t && S.level !== 7 ? `${t.title}. ${t.lesson}` : t ? t.lesson : '';
+  const rule = fresh && fresh.title ? (S.level !== 7 ? `${fresh.title}. ${fresh.lesson}` : fresh.lesson) : '';
   $('#rule').textContent = rule ? `The rule: ${rule}` : '';
   const num = (id) => '#' + oidNum(id);
   const nf = before.filter((id) => goneNow.has(id)).map(num);
@@ -527,9 +525,8 @@ function buildLevelNav(levels) {
     b.className = 'pill';
     b.dataset.level = String(n);
     b.setAttribute('aria-current', 'false');
-    const t = S.titles[n];
     b.textContent = n === 7 ? 'Tonight' : String(n);
-    b.title = t ? `Level ${n}: ${t.title}` : `Level ${n}`;
+    b.title = heading(n);
     b.setAttribute('aria-label', b.title);
     b.addEventListener('click', () => showPreview(n));
     nav.appendChild(b);
@@ -554,10 +551,10 @@ async function init() {
   S.shapes = {};
   try {
     const lv = await evalJSON('Levels()');
-    lv.levels.forEach((l) => (S.titles[l.level] = l));
+    adopt(lv.levels);
     S.day = lv.day;
   } catch {
-    /* the titles are a nicety; the game does not need them */
+    /* the names ship with the page too; the realm's own are used when it answers */
   }
   buildLevelNav();
   const hash = Number((location.hash.match(/level=(\d)/) || [])[1]);

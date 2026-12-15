@@ -1,6 +1,9 @@
 // How the levels are named on the page. Before the chain has answered, a level
 // is named for what hangs in it and says nothing about the rule it teaches; the
 // rule (the realm's own title and lesson) is shown in the scorecard afterwards.
+// The names and blurbs live in the rigging package (levels.gno); the page asks
+// the realm for them (Levels()) and adopts them, and this copy is what shows
+// until the realm answers. A unit test keeps the copy equal to the package.
 export const LEVELS = {
   1: { name: 'The brass lantern', blurb: 'A lantern, a barrel, a keg and an inn sign hang in the rafters. Call what falls.' },
   2: { name: 'The chandelier', blurb: 'A chandelier hangs between two lanterns. Call what falls.' },
@@ -10,6 +13,13 @@ export const LEVELS = {
   6: { name: 'The key ring', blurb: 'A key ring hangs on the wall, and the rafters are busy. Look at the threads, then call what falls.' },
   7: { name: 'Tonight’s rigging', blurb: 'A new rigging every night. Look at every rope and every thread, then call what falls.' },
 };
+
+// adopt takes the list the realm's Levels() returns and uses its names.
+export function adopt(levels) {
+  for (const l of levels || []) {
+    if (l && l.name) LEVELS[l.level] = { name: l.name, blurb: l.blurb || '' };
+  }
+}
 
 export const levelName = (n) => (LEVELS[n] || {}).name || `Level ${n}`;
 export const levelBlurb = (n) => (LEVELS[n] || {}).blurb || '';

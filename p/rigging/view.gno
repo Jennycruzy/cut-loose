@@ -61,7 +61,18 @@ func (r *Rig) JSON(token string) string {
 	b.WriteString(`{"token":` + strconv.Quote(token))
 	b.WriteString(`,"level":` + strconv.Itoa(r.Level))
 	b.WriteString(`,"seed":` + strconv.FormatInt(r.Seed, 10))
-	b.WriteString(`,"title":` + strconv.Quote(s.Title))
+	b.WriteString(`,"name":` + strconv.Quote(s.Name))
+	// the rule the level shows is told only once a rope has been cut
+	cuts := 0
+	for i := range s.Ropes {
+		if r.IsCut(i) {
+			cuts++
+		}
+	}
+	if cuts > 0 {
+		b.WriteString(`,"title":` + strconv.Quote(s.Title))
+		b.WriteString(`,"lesson":` + strconv.Quote(s.Lesson))
+	}
 	b.WriteString(`,"things":[`)
 	for i, d := range s.Things {
 		if i > 0 {
@@ -101,8 +112,8 @@ func (r *Rig) JSON(token string) string {
 func LevelJSON(s Shape) string {
 	var b strings.Builder
 	b.WriteString(`{"level":` + strconv.Itoa(s.Level))
-	b.WriteString(`,"title":` + strconv.Quote(s.Title))
-	b.WriteString(`,"lesson":` + strconv.Quote(s.Lesson))
+	b.WriteString(`,"name":` + strconv.Quote(s.Name))
+	b.WriteString(`,"blurb":` + strconv.Quote(s.Blurb))
 	b.WriteString(`,"things":` + strconv.Itoa(len(s.Things)))
 	b.WriteString(`,"ropes":` + strconv.Itoa(len(s.Ropes)))
 	b.WriteString(`,"hidden":` + strconv.Itoa(len(s.Hidden)))

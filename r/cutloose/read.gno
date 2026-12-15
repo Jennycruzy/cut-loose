@@ -92,7 +92,7 @@ func renderHome() string {
 		"## Levels\n\n"
 	for l := 1; l <= rigging.MaxLevel; l++ {
 		s := rigging.LevelShape(l, day)
-		out += "- [" + strconv.Itoa(l) + ". " + s.Title + "](" + realmPath + ":level/" + strconv.Itoa(l) + ") " + s.Lesson + "\n"
+		out += "- [" + strconv.Itoa(l) + ". " + s.Name + "](" + realmPath + ":level/" + strconv.Itoa(l) + ") " + s.Blurb + "\n"
 	}
 	return out
 }
@@ -104,7 +104,7 @@ func renderLevel(n int) string {
 	for i := range all {
 		all[i] = true
 	}
-	return "# Level " + strconv.Itoa(n) + ": " + s.Title + "\n\n" + s.Lesson + "\n\n" +
+	return "# Level " + strconv.Itoa(n) + ": " + s.Name + "\n\n" + s.Blurb + "\n\n" +
 		"![level " + strconv.Itoa(n) + "](" + rigging.DataURI(rigging.Draw(s, 0, all)) + ")\n\n" +
 		"## Things and ropes\n\n" + rigging.Describe(s, 0, nil) +
 		"\n[All levels](" + realmPath + ")\n"
@@ -124,7 +124,11 @@ func renderRig(token string) string {
 			cuts++
 		}
 	}
-	return "# " + s.Title + "\n\n" +
+	head := "# " + s.Name + "\n\n"
+	if cuts > 0 {
+		head += "The rule it shows: " + s.Title + ". " + s.Lesson + "\n\n"
+	}
+	return head +
 		"Level " + strconv.Itoa(rg.Level) + ". Ropes cut: " + strconv.Itoa(cuts) + " of " + strconv.Itoa(len(s.Ropes)) + ".\n\n" +
 		"![rig](" + rigging.DataURI(rigging.Draw(s, rg.CutMask, reached)) + ")\n\n" +
 		"## What the realm still reaches\n\n" + rigging.Describe(s, rg.CutMask, reached) +

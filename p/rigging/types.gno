@@ -67,8 +67,10 @@ type Hidden struct {
 // Shape is the plain description of a rigging. It holds no pointers.
 type Shape struct {
 	Level  int
-	Title  string
-	Lesson string
+	Name   string // what the level is called before the answer; says nothing of the rule
+	Blurb  string // one line about what hangs in it; says nothing of the rule
+	Title  string // the rule the level shows; shown only after a cut
+	Lesson string // the rule in a sentence; shown only after a cut
 	Things []Def
 	Ropes  []Rope
 	Hidden []Hidden

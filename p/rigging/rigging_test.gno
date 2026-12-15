@@ -264,8 +264,8 @@ func TestNightlyIsSeededByDay(t *testing.T) {
 	if differ < 25 {
 		t.Fatalf("only %d of 30 other days differ", differ)
 	}
-	if a.Title != "Tonight's rigging" || a.Level != NightlyLevel {
-		t.Fatalf("title %q level %d", a.Title, a.Level)
+	if a.Name != "Tonight’s rigging" || a.Level != NightlyLevel {
+		t.Fatalf("name %q level %d", a.Name, a.Level)
 	}
 }
 
@@ -486,9 +486,47 @@ func TestJSON(t *testing.T) {
 
 func TestLevelJSON(t *testing.T) {
 	j := LevelJSON(LevelShape(3, 0))
-	want := `{"level":3,"title":"Ghost pair","lesson":"Two things tied only to each other never fall, even with nothing above them.","things":5,"ropes":5,"hidden":0,"ghost":true}`
+	want := `{"level":3,"name":"The twins","blurb":"Two lanterns hang one under the other, below an oak barrel. Call what falls.","things":5,"ropes":5,"hidden":0,"ghost":true}`
 	if j != want {
 		t.Fatalf("got %s", j)
+	}
+}
+
+func TestNeutralNamesSayNothingOfTheRule(t *testing.T) {
+	rules := []string{"ghost", "shared", "hidden", "hold", "plain fall", "pocket hold", "two hooks"}
+	seen := map[string]bool{}
+	for l := 1; l <= MaxLevel; l++ {
+		s := LevelShape(l, 20800)
+		if s.Name == "" || s.Blurb == "" {
+			t.Fatalf("level %d has no neutral name or blurb", l)
+		}
+		if seen[s.Name] {
+			t.Fatalf("name %q is used twice", s.Name)
+		}
+		seen[s.Name] = true
+		low := strings.ToLower(s.Name + " " + s.Blurb)
+		for _, w := range rules {
+			if strings.Contains(low, w) {
+				t.Fatalf("level %d name or blurb gives away %q: %s", l, w, low)
+			}
+		}
+		if strings.Contains(LevelJSON(s), s.Title) || strings.Contains(LevelJSON(s), s.Lesson) {
+			t.Fatalf("level %d list entry carries the rule", l)
+		}
+	}
+}
+
+func TestRigJSONTellsTheRuleOnlyAfterACut(t *testing.T) {
+	s := LevelShape(3, 0)
+	rg := Build(s, 0)
+	before := rg.JSON("tok")
+	if !strings.Contains(before, `"name":"The twins"`) || strings.Contains(before, `"title"`) || strings.Contains(before, `"lesson"`) {
+		t.Fatalf("before a cut: %s", before[:120])
+	}
+	rg.MarkCut(0)
+	after := rg.JSON("tok")
+	if !strings.Contains(after, `"title":"Ghost pair"`) || !strings.Contains(after, `"lesson":"Two things tied only`) {
+		t.Fatalf("after a cut: %s", after[:200])
 	}
 }
 

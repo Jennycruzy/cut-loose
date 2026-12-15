@@ -385,13 +385,13 @@ func TestLevelsJSON(t *testing.T) {
 	fresh(t)
 	testing.SetRealm(testing.NewUserRealm(houseAddr))
 	j := Levels()
-	if !strings.HasPrefix(j, `{"day":20800,"levels":[{"level":1,"title":"Plain fall"`) {
+	if !strings.HasPrefix(j, `{"day":20800,"levels":[{"level":1,"name":"The brass lantern"`) {
 		t.Fatalf("unexpected start: %s", j[:80])
 	}
 	if strings.Count(j, `{"level":`) != 7 {
 		t.Fatal("seven levels expected")
 	}
-	if !strings.Contains(j, `"title":"Tonight's rigging"`) {
+	if !strings.Contains(j, `"name":"Tonight’s rigging"`) {
 		t.Fatal("level 7 should be tonight's rigging")
 	}
 }
@@ -406,8 +406,16 @@ func TestRenderPages(cur realm, t *testing.T) {
 		}
 	}
 	lvl := Render("level/3")
-	if !strings.Contains(lvl, "# Level 3: Ghost pair") || !strings.Contains(lvl, "![level 3](data:image/svg+xml;base64,") {
+	if !strings.Contains(lvl, "# Level 3: The twins") || !strings.Contains(lvl, "![level 3](data:image/svg+xml;base64,") {
 		t.Fatal("level page lacks its title or drawing")
+	}
+	for _, rule := range []string{"Ghost pair", "Plain fall", "Shared hold", "Hidden hold", "Two hooks", "The whole tavern", "never fall"} {
+		if strings.Contains(home, rule) || strings.Contains(lvl, rule) {
+			t.Fatalf("the home or level page names the rule %q before any cut", rule)
+		}
+	}
+	if !strings.Contains(home, "[1. The brass lantern]") {
+		t.Fatal("the home page lists the neutral names")
 	}
 	if !strings.Contains(Render("level/9"), "No such level") || !strings.Contains(Render("level/x"), "No such level") {
 		t.Fatal("bad level pages say so")
@@ -420,10 +428,13 @@ func TestRenderPages(cur realm, t *testing.T) {
 	}
 
 	Hang(cross(cur), "abcdefgh", 4)
+	if pre := Render("rig/abcdefgh"); strings.Contains(pre, "Hidden hold") || strings.Contains(pre, "The rule it shows") || !strings.Contains(pre, "# The ledger") {
+		t.Fatalf("a rig page before any cut names the rule:\n%s", pre)
+	}
 	Cut(cross(cur), "abcdefgh", 0)
 	for _, p := range []string{"rig/abcdefgh", "?t=abcdefgh", "rig?t=abcdefgh", "/?x=1&t=abcdefgh"} {
 		page := Render(p)
-		if !strings.Contains(page, "# Hidden hold") || !strings.Contains(page, "Ropes cut: 1 of 3") {
+		if !strings.Contains(page, "# The ledger") || !strings.Contains(page, "The rule it shows: Hidden hold.") || !strings.Contains(page, "Ropes cut: 1 of 3") {
 			t.Fatalf("rig page for %q is wrong:\n%s", p, page)
 		}
 		if !strings.Contains(page, "- Oak barrel (barrel) holds Brass lantern on rope 1, Ale keg on rope 2. Not reached.") ||
