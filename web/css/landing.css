@@ -10,9 +10,9 @@
 @media (max-width: 860px) { .rules { padding: 20px 20px 8px; } .rulegrid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 560px) { .rulegrid .card { padding: 16px 14px 16px 64px; } .cta .btn { width: 100%; } }
 @media (max-width: 860px) { .landing .stage { order: 0; } }
-.codecard { flex: 1 1 100%; margin: 6px 0 0; max-width: 760px; background: var(--ink); color: var(--cream); border-radius: 18px; border: 2.5px solid var(--ink); box-shadow: 6px 6px 0 var(--gold); padding: 14px 18px 16px; }
+.codecard { flex: 1 1 100%; min-width: 0; width: 100%; margin: 6px 0 0; max-width: 760px; background: var(--ink); color: var(--cream); border-radius: 18px; border: 2.5px solid var(--ink); box-shadow: 6px 6px 0 var(--gold); padding: 14px 18px 16px; }
 .codecard figcaption { font-weight: 700; font-size: 15px; color: var(--gold); margin-bottom: 8px; }
-.codecard pre { margin: 0 0 10px; font-family: var(--mono); font-weight: 700; font-size: 15px; line-height: 1.6; overflow-x: auto; white-space: pre; }
+.codecard pre { margin: 0 0 10px; font-family: var(--mono); font-weight: 700; font-size: 15px; line-height: 1.6; overflow-x: auto; white-space: pre; max-width: 100%; }
 .codecard .ln { display: inline-block; width: 3.2em; color: #CDB7A3; user-select: none; }
 .codecard .gap { display: inline-block; width: 3.2em; color: #CDB7A3; }
 .codecard a { color: var(--gold); font-weight: 600; font-size: 15px; }
