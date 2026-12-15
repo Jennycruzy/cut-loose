@@ -2,6 +2,7 @@
 // right calls. Storage can be missing (private mode), so every call is guarded.
 const TOKEN = 'cutloose.token';
 const RECORD = 'cutloose.record';
+const BEST = 'cutloose.best';
 
 export function randomToken(rand = (n) => crypto.getRandomValues(new Uint8Array(n))) {
   const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -36,6 +37,25 @@ export function addToRecord(right, total, storage = safeStorage()) {
   r.plays += 1;
   if (storage) storage.setItem(RECORD, JSON.stringify(r));
   return r;
+}
+
+// The best rigging on this device: the most calls right across all the cuts of one rigging.
+export function getBest(storage = safeStorage()) {
+  try {
+    const b = JSON.parse(storage.getItem(BEST));
+    if (b && Number.isFinite(b.right) && Number.isFinite(b.total)) return { right: b.right, total: b.total, level: b.level || 0 };
+  } catch {
+    /* none yet */
+  }
+  return null;
+}
+
+// offerBest keeps a rigging's total if it beats the best (more right; on a tie, the better share).
+export function offerBest(level, right, total, storage = safeStorage()) {
+  const b = getBest(storage);
+  const better = !b || right > b.right || (right === b.right && total < b.total);
+  if (better && total > 0 && storage) storage.setItem(BEST, JSON.stringify({ level, right, total }));
+  return better ? { level, right, total } : b;
 }
 
 function safeStorage() {

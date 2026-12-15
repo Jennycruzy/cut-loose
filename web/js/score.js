@@ -8,17 +8,43 @@ export function scoreCall(standing, called, gone) {
   return { right, total: standing.length };
 }
 
+// What holds what, after a cut, from the rig as the realm describes it (things,
+// ropes with their cut flag, hidden holds). `gone` is what the chain deleted.
+//   byRope:   things an uncut rope chain from a hook still holds
+//   byPlace:  things a ledger, pocket or key ring holds, and what those hold by uncut ropes
+//   ghosts:   things standing that neither of those holds: they only hold each other
+export function holds(rig, gone = new Set()) {
+  const kind = Object.fromEntries(rig.things.map((t) => [t.id, t.kind]));
+  const open = rig.ropes.filter((r) => !r.cut);
+  const walk = (starts) => {
+    const seen = new Set(starts);
+    const queue = [...starts];
+    while (queue.length) {
+      const id = queue.shift();
+      for (const r of open) if (r.from === id && !gone.has(r.to) && !seen.has(r.to)) { seen.add(r.to); queue.push(r.to); }
+    }
+    return seen;
+  };
+  const hooks = rig.things.filter((t) => t.kind === 'hook').map((t) => t.id);
+  const byRope = walk(hooks);
+  const kept = (rig.hidden || []).map((h) => h.thing).filter((id) => !gone.has(id));
+  const byPlace = walk(kept);
+  const ghosts = new Set(rig.things.filter((t) => kind[t.id] !== 'hook' && !gone.has(t.id) && !byRope.has(t.id) && !byPlace.has(t.id)).map((t) => t.id));
+  return { byRope, byPlace, ghosts };
+}
+
 // surprise says what the chain did that gravity would not have: a ghost pair
-// that stayed, or a hidden hold that kept a thing the player called. It only
-// speaks when the player's call was wrong about it.
-export function surprise(standing, called, gone, ghosts, hidden) {
-  const ghostCalled = standing.filter((id) => ghosts.has(id) && called.has(id) && !gone.has(id));
-  if (ghostCalled.length) {
-    return { kind: 'ghost', text: 'The chain surprised you. The twin lanterns hold each other, so nothing lets go of them. Gravity says they fall. The chain says something still holds them.' };
+// that stayed, or a hold in a ledger, pocket or key ring that kept a thing the
+// player called. It only speaks about a thing no uncut rope from a hook still
+// holds, and only when the player called it.
+export function surprise(standing, called, gone, rig) {
+  const h = holds(rig, gone);
+  const stayed = standing.filter((id) => called.has(id) && !gone.has(id) && !h.byRope.has(id));
+  if (stayed.some((id) => h.ghosts.has(id))) {
+    return { kind: 'ghost', text: 'The chain surprised you. Two of the things hold each other, so nothing ever lets go of them. Gravity says they fall. The chain says something still holds them.' };
   }
-  const hiddenCalled = standing.filter((id) => hidden.has(id) && called.has(id) && !gone.has(id));
-  if (hiddenCalled.length) {
-    return { kind: 'hidden', text: 'The chain surprised you. Something else in the tavern still lists that thing, so it stays held with no rope above it.' };
+  if (stayed.some((id) => h.byPlace.has(id))) {
+    return { kind: 'hidden', text: 'The chain surprised you. A place on the wall still lists that thing (look for the dotted gold thread), so it stays held with no rope above it.' };
   }
   return null;
 }
@@ -27,18 +53,6 @@ export function surprise(standing, called, gone, ghosts, hidden) {
 export function plainNote(gone) {
   if (gone.size === 0) return 'Nothing was removed. Everything you see still has a hold.';
   return 'The chain removed ' + gone.size + (gone.size === 1 ? ' thing.' : ' things.') + ' Cut never said which.';
-}
-
-// ghostSet picks the things the realm no longer reaches by any rope although
-// the chain still has them.
-export function ghostSet(rigJson, gone) {
-  const out = new Set();
-  for (const t of rigJson.things) if (t.kind !== 'hook' && !t.reached && !gone.has(t.id)) out.add(t.id);
-  return out;
-}
-
-export function hiddenSet(rigJson) {
-  return new Set((rigJson.hidden || []).map((h) => h.thing));
 }
 
 // money turns a storage delta in bytes into the deposit moved, at 100 ugnot a byte.
