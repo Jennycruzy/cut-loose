@@ -15,9 +15,57 @@ You are asked to call the drop before you cut: which things will fall? Four thin
 
 ## Play
 
-Play it at https://cutloose.38-49-216-59.sslip.io with no wallet and no account. Pick a level, hang the rigging, call which things will fall, and cut a rope. Every hang and cut is a real transaction on the Onyx testnet. Nothing falls on the page until the chain has answered "found" or "not found" for each thing, and the scorecard then says how many of your calls were right. The proof page lists every rule with its transaction, block and the chain's answers.
+Play it at https://cutloose.38-49-216-59.sslip.io with no wallet and no account. Pick a level, hang the rigging, call which things will fall, and cut a rope. Every hang and cut is a real transaction on the Onyx testnet. Nothing falls on the page until the chain has answered "found" or "not found" for each thing, and the scorecard then says how many of your calls were right. You can keep cutting the other ropes of the same rigging; the page adds up your calls for the rigging and for the visit, and keeps your best rigging on your device. The proof page lists every rule with its transaction, block and the chain's answers.
 
-The network (chain id, RPC, realm path) is set in one file, `web/js/config.js`. The page tests run with `node --test web/test/unit.test.js`, and `node web/test/e2e.mjs <site url>` drives headless Chrome through the three pages and a live level 1.
+![The twins, with two things called and a rope picked, before the cut](docs/play-called.png)
+![The same rigging after the chain answered: ticks and crosses on every tag](docs/play-answered.png)
+
+The levels are named for what hangs in them, so the name never gives the answer away. After the chain has answered, the scorecard shows the rule.
+
+| Level | Name | Rule it shows |
+|---|---|---|
+| 1 | The brass lantern | Plain fall |
+| 2 | The chandelier | Shared hold |
+| 3 | The twins | Ghost pair |
+| 4 | The ledger | Hidden hold, kept in a slice |
+| 5 | The pocket | Hidden hold, kept in an avl tree |
+| 6 | The key ring | Hidden hold, kept in a map |
+| 7 | Tonight's rigging | A new rigging every night |
+
+The places that keep things without a rope (the ledger, the pocket and the key ring) hang on the wall with a dotted gold thread to every thing they hold, from the moment the rigging is hung. The threads are drawn from the realm's own data.
+
+The network (chain id, RPC, realm path) is set in one file, `web/js/config.js`. The page tests run with `node --test web/test/unit.test.js`, and `node web/test/e2e.mjs <site url>` drives headless Chrome through the three pages and plays every level live.
+
+## On the Onyx testnet
+
+| What | Where |
+|---|---|
+| Chain | `onyx-1`, RPC `https://rpc.onyx.testnets.gno.land` |
+| Realm | [`gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v0`](https://onyx.testnets.gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v0) |
+| Package | [`gno.land/p/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/rigging/v0`](https://onyx.testnets.gno.land/p/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/rigging/v0) |
+| Receipts | every rule run live, with its transaction and the chain's answers, on the site's proof page |
+
+## Why this only works on gno.land
+
+A Gno realm keeps its state as stored objects, and the chain collects them by hold counts when each transaction ends: an object that nothing holds any more is deleted, and so is what only it held. That is why `Cut` can be one line that lets go of a reference and never calls a delete. On a chain like Ethereum, contract storage is only ever cleared by code that writes to it, so letting go of a reference frees nothing and there is no sweep to predict. The same rule also explains the surprises in this game: two things that hold only each other keep each other alive (a cycle is never reached), and a thing kept in a slice, an avl tree or a map stays while that container holds it.
+
+## Check a cut yourself
+
+Every thing in a rigging has an object number, shown on its tag as `#N`. The full object ID is the realm's ID, a colon and that number. Ask the node about it directly, with no help from this site. A thing that is still stored answers with its data; a thing the chain deleted answers `ObjectNotFoundError`.
+
+Still stored (a twin lantern from the ghost-pair run on the proof page, which nothing has ever removed):
+
+```
+curl -s "https://rpc.onyx.testnets.gno.land/abci_query?path=%22vm/qobject_json%22&data=0x$(printf '%s' 077d87f2f6f02e9a6189e966111428e95d6fd27a:109 | xxd -p -c 200)"
+```
+
+Deleted (the brass lantern of the plain-fall run, which fell when its rope was cut):
+
+```
+curl -s "https://rpc.onyx.testnets.gno.land/abci_query?path=%22vm/qobject_json%22&data=0x$(printf '%s' 077d87f2f6f02e9a6189e966111428e95d6fd27a:85 | xxd -p -c 200)"
+```
+
+The first prints `"Error": null` and a `Data` field (the object, with `RefCount` 1 inside once decoded from base64). The second prints `"Error": { "@type": "/vm.ObjectNotFoundError" }`. To check one of your own cuts, hover a tag on the page to see its full object ID and put that in the same command.
 
 ## Layout
 
