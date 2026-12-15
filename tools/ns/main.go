@@ -38,9 +38,14 @@ var (
 	out    = flag.String("out", "", "directory to write the rewritten copy to (must not exist)")
 	verify = flag.Bool("verify", false, "run gno test on the copy and compare filetest outputs with the source")
 	gnoBin = flag.String("gno", "gno", "gno command")
+	ver    = flag.String("version", "v0", "version suffix of the deployed paths (rigging/v1, cutloose/v1, ...)")
 )
 
 var namespace = regexp.MustCompile(`^[a-z0-9_]+$`)
+var version = regexp.MustCompile(`^v[0-9]+$`)
+
+// pkgVersion matches the version suffix of the program's own package paths.
+var pkgVersion = regexp.MustCompile(`/(rigging|cutloose|fixture)/v0\b`)
 
 func main() {
 	flag.Parse()
@@ -57,12 +62,26 @@ func run() error {
 	if !namespace.MatchString(*to) || !namespace.MatchString(*from) {
 		return fmt.Errorf("a namespace is lowercase letters, digits and underscores")
 	}
+	if !version.MatchString(*ver) {
+		return fmt.Errorf("a version looks like v0, v1, v2")
+	}
 	if _, err := os.Stat(*out); err == nil {
 		return fmt.Errorf("%s exists already", *out)
 	}
+	// the short forms cover both the import paths (gno.land/p/...) and the
+	// realm's own links as gnoweb writes them (/r/...)
 	pairs := []struct{ old, new string }{
-		{"gno.land/p/" + *from + "/", "gno.land/p/" + *to + "/"},
-		{"gno.land/r/" + *from + "/", "gno.land/r/" + *to + "/"},
+		{"/p/" + *from + "/", "/p/" + *to + "/"},
+		{"/r/" + *from + "/", "/r/" + *to + "/"},
+	}
+	rewrite := func(text string) string {
+		for _, p := range pairs {
+			text = strings.ReplaceAll(text, p.old, p.new)
+		}
+		if *ver != "v0" {
+			text = pkgVersion.ReplaceAllString(text, "/$1/"+*ver)
+		}
+		return text
 	}
 	files, changed := 0, 0
 	for _, top := range []string{"p", "r", "tests"} {
@@ -76,10 +95,7 @@ func run() error {
 			if err != nil {
 				return err
 			}
-			text := string(data)
-			for _, p := range pairs {
-				text = strings.ReplaceAll(text, p.old, p.new)
-			}
+			text := rewrite(string(data))
 			if text != string(data) {
 				changed++
 			}
@@ -142,9 +158,7 @@ func run() error {
 				return err
 			}
 			oa, ob := outputOf(string(a)), outputOf(string(b))
-			for _, p := range pairs {
-				oa = strings.ReplaceAll(oa, p.old, p.new)
-			}
+			oa = rewrite(oa)
 			if oa != ob {
 				return fmt.Errorf("%s: output differs after the rewrite", rel)
 			}
