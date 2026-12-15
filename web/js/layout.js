@@ -4,8 +4,13 @@
 // row below the first. Everything that is drawn has a box here, so a test can
 // check that no thing, tag or rope number covers another.
 
-export const ROW = 160;
+export const ROW = 180;
 export const FIRST = 180;
+export const HIDDEN_DROP = 70; // the rafter row sinks this much when a rigging has places that hold things
+export const CONTAINER_Y = 100; // centre of a place that holds things (a ledger, a pocket, a key ring)
+export const CONTAINER_HW = 32;
+export const CONTAINER_UP = 28;
+export const CONTAINER_DOWN = 26;
 export const HOOK_Y = 46;
 export const TAG_DROP = 44; // a tag's top edge sits this far below a thing's centre
 export const BADGE_R = 14;
@@ -33,7 +38,7 @@ export function tagBox(n, labelLength = 4, fs = 14.5) {
 
 // Where a rope runs and where its number sits. The number goes on the clear
 // stretch between the tag of the thing above and the top of the thing below.
-export function ropeGeometry(a, b, aKind, bKind, loop, fs = 14.5, ll = 5) {
+export function ropeGeometry(a, b, aKind, bKind, loop, fs = 14.5, ll = 5, hasPlaces = false) {
   const fromHook = aKind === 'hook';
   const sy = a.y + (fromHook ? 14 : 26);
   const ey = b.y - 24;
@@ -44,7 +49,9 @@ export function ropeGeometry(a, b, aKind, bKind, loop, fs = 14.5, ll = 5) {
   const tb = tagBox(up, ll, fs);
   const clearTop = upKind === 'hook' ? up.y + 14 + BADGE_R + 4 : tb.y + tb.h + BADGE_R + 4;
   const clearBot = low.y - sizeOf(lowKind).up - SELECT_PAD - BADGE_R - 2;
-  const y = clearBot >= clearTop ? (clearTop + clearBot) / 2 : (up.y + low.y) / 2;
+  // under a row of places the number sits low on the rope, below their labels
+  const lowest = hasPlaces && upKind === 'hook';
+  const y = clearBot >= clearTop ? (lowest ? clearBot - 4 : (clearTop + clearBot) / 2) : (up.y + low.y) / 2;
   if (loop) {
     // a curve out and back: the y of a point at t is a.y + (b.y - a.y) * t
     const bend = 40;
@@ -54,15 +61,48 @@ export function ropeGeometry(a, b, aKind, bKind, loop, fs = 14.5, ll = 5) {
     return { loop, cx, cy: (a.y + b.y) / 2, sy: a.y, ey: b.y, badge: { x: Math.round(x), y: Math.round(a.y + (b.y - a.y) * t) } };
   }
   const t = ey === sy ? 0.5 : Math.max(0, Math.min(1, (y - sy) / (ey - sy)));
-  return { loop: 0, sy, ey, badge: { x: Math.round(a.x + (b.x - a.x) * t), y: Math.round(y) } };
+  return { loop: 0, sy, ey, range: [Math.min(up.y + 8, sy), Math.max(low.y - 8, ey)], badge: { x: Math.round(a.x + (b.x - a.x) * t), y: Math.round(y) } };
 }
 
-// layout returns {width, height, nodes: {id: {x, y, depth}}, badges: {rope: {x, y}}}.
-// `narrow` is the phone layout: a narrower scene, so the same scale shows bigger.
-// `fs` is the tag text size, which the page raises on small screens.
+// The places in a rigging that keep things without a rope, in the order the
+// realm lists them. Several holds in one place share one drawing.
+export function places(shape) {
+  const out = [];
+  for (const h of shape.hidden || []) if (!out.includes(h.where)) out.push(h.where);
+  return out;
+}
+export const placeId = (where) => 'c:' + where;
+
+// Where fallen things go: a row along the floor, wrapping when it is full.
+// `count` is how many; ids are placed left to right in the order given.
+export function floorSlots(L, ids, fs = 14.5, ll = 5) {
+  const t = tagBox({ x: 0, y: 0 }, ll, fs);
+  const cap = Math.max(1, Math.floor((L.width - 16) / (t.w + 10)));
+  const out = {};
+  ids.forEach((id, i) => {
+    const row = Math.floor(i / cap);
+    const inRow = Math.min(cap, ids.length - row * cap);
+    const col = i - row * cap;
+    const x = L.width / 2 + (col - (inRow - 1) / 2) * (t.w + 10);
+    out[id] = { x: Math.round(x), y: L.floorTop + 22 + row * (t.h + 10) - TAG_DROP };
+  });
+  return out;
+}
+export const floorHeight = (width, count, fs = 14.5, ll = 5) => {
+  const t = tagBox({ x: 0, y: 0 }, ll, fs);
+  const cap = Math.max(1, Math.floor((width - 16) / (t.w + 10)));
+  return Math.ceil(count / cap) * (t.h + 10) + 30;
+};
+
+// layout returns {width, height, floorTop, nodes: {id: {x, y, depth}}, badges: {rope: {x, y}},
+// geo, threads}. `narrow` is the phone layout: a narrower scene, so the same scale shows bigger.
+// `fs` is the tag text size, which the page raises on small screens. `ll` is the longest tag label.
+// Places that hold things hang on the rafter row beside the hooks; a dotted thread runs from
+// each to every thing it holds. A floor band at the bottom is kept for the things that fall.
 export function layout(shape, narrow = false, fs = 14.5, ll = 5) {
   const k = fs / 14.5;
   const hooks = shape.things.filter((t) => t.kind === 'hook');
+  const wheres = places(shape);
   const depth = new Map();
   hooks.forEach((h) => depth.set(h.id, 0));
   const parents = new Map();
@@ -84,19 +124,43 @@ export function layout(shape, narrow = false, fs = 14.5, ll = 5) {
     }
     frontier = next;
   }
+  // a rope that would run sideways or upward (to a thing reached sooner by another way) pushes its
+  // thing down a row, so every rope runs downward; only the loop of a ghost pair goes back up
+  const reaches = (from, to, seen = new Set()) => {
+    if (from === to) return true;
+    if (seen.has(from)) return false;
+    seen.add(from);
+    return shape.ropes.some((r) => r.from === from && reaches(r.to, to, seen));
+  };
+  for (let pass = 0; pass < 12; pass++) {
+    let moved = false;
+    for (const r of shape.ropes) {
+      if (depth.has(r.from) && depth.has(r.to) && depth.get(r.to) <= depth.get(r.from) && !reaches(r.to, r.from)) {
+        depth.set(r.to, depth.get(r.from) + 1);
+        moved = true;
+      }
+    }
+    if (!moved) break;
+  }
   const maxDepth = Math.max(0, ...depth.values());
   const rowSizes = [];
   for (let d = 1; d <= maxDepth; d++) rowSizes.push(shape.things.filter((t) => depth.get(t.id) === d).length);
   const tagW = tagBox({ x: 0, y: 0 }, ll, fs).w;
   const margin = Math.max(narrow ? 62 : 92, Math.ceil(tagW / 2) + 8);
   // wide enough that the widest row keeps its tags apart (a thing is 70 wide, a tag a little more)
-  const gap = Math.max(96, tagBox({ x: 0, y: 0 }, ll, fs).w + 12);
+  const gap = Math.max(96, tagW + 12);
   const base = narrow ? 360 : 600;
-  const width = Math.max(base, Math.max(1, ...rowSizes, hooks.length) > 1 ? (Math.max(...rowSizes, hooks.length) - 1) * gap + 2 * margin : 0);
+  const top = hooks.length + wheres.length;
+  const widest = Math.max(1, ...rowSizes);
+  const width = Math.max(base, widest > 1 ? (widest - 1) * gap + 2 * margin : 0, top > 1 ? (top + 1) * Math.max(80, CONTAINER_HW * 2 + 20) : 0);
   const nodes = {};
-  hooks.forEach((h, i) => {
-    nodes[h.id] = { x: Math.round((width * (i + 1)) / (hooks.length + 1)), y: HOOK_Y, depth: 0 };
+  // the rafter row: the first place on the left, the hooks, then any other places on the right
+  const rafter = [...wheres.slice(0, 1).map(placeId), ...hooks.map((h) => h.id), ...wheres.slice(1).map(placeId)];
+  rafter.forEach((id, i) => {
+    const hook = typeof id === 'number';
+    nodes[id] = { x: Math.round((width * (i + 1)) / (rafter.length + 1)), y: hook ? HOOK_Y : CONTAINER_Y, depth: 0, place: !hook };
   });
+  const first = FIRST + (wheres.length ? HIDDEN_DROP : 0);
   for (let d = 1; d <= maxDepth; d++) {
     const ids = shape.things.filter((t) => depth.get(t.id) === d).map((t) => t.id);
     // order a row by where its holders hang, so ropes cross as little as possible
@@ -108,26 +172,79 @@ export function layout(shape, narrow = false, fs = 14.5, ll = 5) {
     const span = width - 2 * margin;
     ids.forEach((id, i) => {
       const x = ids.length === 1 ? Math.max(margin, Math.min(width - margin, bary(id))) : margin + (span * i) / (ids.length - 1);
-      nodes[id] = { x: Math.round(x), y: FIRST + (d - 1) * ROW, depth: d };
+      nodes[id] = { x: Math.round(x), y: first + (d - 1) * ROW, depth: d };
     });
   }
-  // rope numbers
+  // rope numbers: each goes on its rope, in the first spot along it that no thing, tag, place or
+  // other number covers
   const kind = Object.fromEntries(shape.things.map((t) => [t.id, t.kind]));
+  const solid = [];
+  for (const t of shape.things) {
+    if (t.kind === 'hook') continue;
+    const n = nodes[t.id], sz = sizeOf(t.kind);
+    solid.push({ x: n.x - sz.hw - SELECT_PAD, y: n.y - sz.up, w: 2 * sz.hw + 2 * SELECT_PAD, h: sz.up + sz.down + SELECT_PAD });
+    const tb = tagBox(n, ll, fs);
+    solid.push({ x: tb.x, y: tb.y, w: tb.w, h: tb.h });
+  }
+  for (const where of wheres) {
+    const n = nodes[placeId(where)];
+    solid.push({ x: n.x - CONTAINER_HW, y: n.y - CONTAINER_UP, w: 2 * CONTAINER_HW, h: CONTAINER_UP + CONTAINER_DOWN });
+    const lb = tagBox({ x: n.x, y: n.y - TAG_DROP + CONTAINER_DOWN + 8 }, (PLACE_LABEL[where] || where).length, fs);
+    solid.push({ x: lb.x, y: lb.y, w: lb.w, h: lb.h });
+  }
   const pair = new Set(shape.ropes.map((r) => r.from + '>' + r.to));
   const badges = {};
   const geo = {};
+  const free = (p) => {
+    const box = { x: p.x - BADGE_R, y: p.y - BADGE_R, w: 2 * BADGE_R, h: 2 * BADGE_R };
+    return !solid.some((o) => overlap(o, box));
+  };
   for (const r of shape.ropes) {
     const looped = pair.has(r.to + '>' + r.from);
     const loop = looped ? (r.from < r.to ? -1 : 1) : 0;
-    geo[r.rope] = ropeGeometry(nodes[r.from], nodes[r.to], kind[r.from], kind[r.to], loop, fs, ll);
-    badges[r.rope] = geo[r.rope].badge;
+    const a = nodes[r.from], b = nodes[r.to];
+    const g = ropeGeometry(a, b, kind[r.from], kind[r.to], loop, fs, ll, wheres.length > 0);
+    geo[r.rope] = g;
+    if (!free(g.badge)) {
+      const spots = [];
+      if (loop) {
+        for (let t = 0.1; t <= 0.9; t += 0.05) {
+          const cx = g.cx, x = (1 - t) * (1 - t) * a.x + 2 * (1 - t) * t * cx + t * t * b.x;
+          spots.push({ x: Math.round(x), y: Math.round(a.y + (b.y - a.y) * t) });
+        }
+      } else if (a.y === b.y) {
+        for (let t = 0.05; t <= 0.95; t += 0.05) spots.push({ x: Math.round(a.x + (b.x - a.x) * t), y: Math.round(g.sy + (g.ey - g.sy) * t) });
+      } else {
+        for (let y = g.range[0]; y <= g.range[1]; y += 4) {
+          const t = (y - g.sy) / (g.ey - g.sy || 1);
+          spots.push({ x: Math.round(a.x + (b.x - a.x) * t), y: Math.round(y) });
+        }
+      }
+      spots.sort((p, q) => Math.abs(p.y - g.badge.y) + Math.abs(p.x - g.badge.x) - (Math.abs(q.y - g.badge.y) + Math.abs(q.x - g.badge.x)));
+      const hit = spots.find(free);
+      if (hit) g.badge = hit;
+    }
+    badges[r.rope] = g.badge;
+    solid.push({ x: g.badge.x - BADGE_R, y: g.badge.y - BADGE_R, w: 2 * BADGE_R, h: 2 * BADGE_R });
   }
-  const bottom = Math.max(HOOK_Y + 70, ...Object.values(nodes).filter((n) => n.depth).map((n) => tagBox(n, ll, fs).y + tagBox(n, ll, fs).h));
-  return { width, height: Math.round(bottom + 16), nodes, badges, geo };
+  // threads from a place to each thing it holds
+  const threads = (shape.hidden || []).map((h, i) => {
+    const a = nodes[placeId(h.where)], b = nodes[h.thing];
+    return { i, where: h.where, thing: h.thing, x1: a.x, y1: a.y + CONTAINER_DOWN - 4, x2: b.x, y2: b.y - sizeOf(kind[h.thing]).up - SELECT_PAD };
+  });
+  const rigBottom = Math.max(HOOK_Y + 70, wheres.length ? CONTAINER_Y + 80 : 0, ...Object.values(nodes).filter((n) => n.depth).map((n) => tagBox(n, ll, fs).y + tagBox(n, ll, fs).h));
+  const floorTop = Math.round(rigBottom + 12);
+  const bodies = shape.things.filter((t) => t.kind !== 'hook').length;
+  const height = floorTop + floorHeight(width, bodies, fs, ll);
+  return { width, height, floorTop, rigBottom: Math.round(rigBottom), nodes, badges, geo, threads, places: wheres };
 }
 
+// The labels of the places, as they read on the scene.
+export const PLACE_LABEL = { ledger: 'ledger', pocket: 'pocket', ring: 'key ring' };
+
 // Every box that is drawn, for the overlap test: things (with the gold layer
-// moved out), their tags, and the rope numbers.
+// moved out), their tags, the places that hold things and their labels, and the
+// rope numbers. The fallen row on the floor is checked on its own.
 export function boxes(shape, L, fs = 14.5, ll = 5) {
   const out = [];
   for (const t of shape.things) {
@@ -137,6 +254,12 @@ export function boxes(shape, L, fs = 14.5, ll = 5) {
     out.push({ kind: 'thing', id: t.id, x: n.x - s.hw - SELECT_PAD, y: n.y - s.up, w: 2 * s.hw + 2 * SELECT_PAD, h: s.up + s.down + SELECT_PAD });
     const tb = tagBox(n, ll, fs);
     out.push({ kind: 'tag', id: t.id, x: tb.x, y: tb.y, w: tb.w, h: tb.h });
+  }
+  for (const where of L.places) {
+    const n = L.nodes[placeId(where)];
+    out.push({ kind: 'place', id: where, x: n.x - CONTAINER_HW, y: n.y - CONTAINER_UP, w: 2 * CONTAINER_HW, h: CONTAINER_UP + CONTAINER_DOWN });
+    const lb = tagBox({ x: n.x, y: n.y - TAG_DROP + CONTAINER_DOWN + 8 }, (PLACE_LABEL[where] || where).length, fs);
+    out.push({ kind: 'placetag', id: where, x: lb.x, y: lb.y, w: lb.w, h: lb.h });
   }
   for (const r of shape.ropes) {
     const b = L.badges[r.rope];

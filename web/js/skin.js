@@ -1,7 +1,7 @@
 // The screen-print look of the scene, as SVG strings. Every object is drawn
 // twice: a gold layer a few pixels off register, then the inked shape on top.
 
-import { tagBox } from './layout.js';
+import { tagBox, PLACE_LABEL, CONTAINER_HW, CONTAINER_UP, CONTAINER_DOWN, TAG_DROP } from './layout.js';
 
 const INK = '#2A0E0A';
 const GOLD = '#F4C14E';
@@ -28,7 +28,7 @@ export function rope(a, b, aIsHook, loop, geo) {
   return `<line x1="${a.x}" y1="${y1}" x2="${b.x}" y2="${y2}" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`;
 }
 
-function shapeOf(kind, x, y, fill, ink) {
+function shapeOf(kind, x, y, fill, ink, name) {
   const st = ink ? `stroke="${INK}" stroke-width="3"` : '';
   switch (kind) {
     case 'lantern':
@@ -42,12 +42,16 @@ function shapeOf(kind, x, y, fill, ink) {
     case 'bell':
       return `<path d="M${x - 26} ${y + 24}c4-8 6-16 6-30a20 20 0 0 1 40 0c0 14 2 22 6 30z" fill="${fill}" ${st} transform="translate(-0 0)"/>` + (ink ? `<circle cx="${x}" cy="${y + 28}" r="6" fill="${GOLD}" ${st}/>` : '');
     default:
-      return `<rect x="${x - 54}" y="${y - 25}" width="108" height="50" rx="10" fill="${fill}" ${st}/>` + (ink ? `<text x="${x}" y="${y + 9}" text-anchor="middle" font-family="Shrikhand,cursive" font-size="20" fill="#FBEBD2">Inn</text>` : '');
+      return `<rect x="${x - 54}" y="${y - 25}" width="108" height="50" rx="10" fill="${fill}" ${st}/>` + (ink ? `<text x="${x}" y="${y + 9}" text-anchor="middle" font-family="Shrikhand,cursive" font-size="${signSize(name)}" fill="#FBEBD2">${esc(signWord(name))}</text>` : '');
   }
 }
 
-export function thing(kind, n) {
-  return `<g class="mis">${shapeOf(kind, n.x, n.y, GOLD, false)}</g>` + shapeOf(kind, n.x, n.y, COLOUR[kind] || COLOUR.sign, true);
+// a sign shows the first word of its name: Inn, Big, Painted
+const signWord = (name) => String(name || 'Inn').split(' ')[0];
+const signSize = (name) => (signWord(name).length > 6 ? 15 : 20);
+
+export function thing(kind, n, name) {
+  return `<g class="mis">${shapeOf(kind, n.x, n.y, GOLD, false, name)}</g>` + shapeOf(kind, n.x, n.y, COLOUR[kind] || COLOUR.sign, true, name);
 }
 
 // tag is the pill with the chain's own object number under a thing.
@@ -68,4 +72,39 @@ export function mark(n, right, ll = 5, fs = 14.5) {
     ? `<path d="M${cx - g} ${cy + 0.5} l${g * 0.8} ${g * 0.9} l${g * 1.5} -${g * 1.8}" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`
     : `<path d="M${cx - g} ${cy - g}l${2 * g} ${2 * g}M${cx + g} ${cy - g}l-${2 * g} ${2 * g}" fill="none" stroke="#FBEBD2" stroke-width="3" stroke-linecap="round"/>`;
   return `<g class="callmark ${right ? 'right' : 'wrong'}"><title>${right ? 'You called this right' : 'You called this wrong'}</title><circle cx="${cx}" cy="${cy}" r="${r}" fill="${right ? '#9FD6B8' : '#6E181A'}" stroke="${INK}" stroke-width="2.5"/>${sym}</g>`;
+}
+
+// ---- the places that keep things without a rope, drawn on the wall
+
+function placeShape(where, x, y, fill, ink) {
+  const st = ink ? `stroke="${INK}" stroke-width="3"` : '';
+  switch (where) {
+    case 'ledger': // a slice: a board with a list
+      return `<rect x="${x - 30}" y="${y - 26}" width="60" height="50" rx="7" fill="${fill}" ${st}/>` + (ink ? `<path d="M${x - 18} ${y - 12}h36M${x - 18} ${y}h36M${x - 18} ${y + 12}h24" stroke="${INK}" stroke-width="3" stroke-linecap="round"/><rect x="${x - 30}" y="${y - 26}" width="9" height="50" rx="4" fill="#6E181A" ${st}/>` : '');
+    case 'pocket': // an avl tree: a satchel
+      return `<path d="M${x - 26} ${y - 6}h52v30a10 10 0 0 1-10 10h-32a10 10 0 0 1-10-10z" fill="${fill}" ${st}/>` + (ink ? `<path d="M${x - 26} ${y - 6}h52l-5 16q-21 9-42 0z" fill="#6E181A" ${st}/><path d="M${x - 14} ${y - 6}q14 -26 28 0" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/><circle cx="${x}" cy="${y + 14}" r="4" fill="${GOLD}" ${st}/>` : '');
+    default: { // a map: a key ring with keys
+      const key = (dx, len) => `<rect x="${x + dx - 4.5}" y="${y + 6}" width="9" height="${len}" rx="3" fill="${ink ? '#C4561F' : fill}" ${st}/>` + (ink ? `<path d="M${x + dx + 4.5} ${y + 6 + len - 8}h7M${x + dx + 4.5} ${y + 6 + len - 3}h5" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>` : '');
+      return `<circle cx="${x}" cy="${y - 8}" r="17" fill="none" stroke="${ink ? INK : fill}" stroke-width="${ink ? 7 : 9}"/>` + (ink ? `<circle cx="${x}" cy="${y - 8}" r="17" fill="none" stroke="${GOLD}" stroke-width="2.5"/>` : '') + key(-15, 19) + key(0, 22) + key(15, 19);
+    }
+  }
+}
+
+// place draws a ledger, a pocket or a key ring hung on the rafter, with its label
+export function place(where, n, fs, ll) {
+  const label = PLACE_LABEL[where] || where;
+  const ln = { x: n.x, y: n.y - TAG_DROP + CONTAINER_DOWN + 8 };
+  return `<g class="place place-${where}" data-where="${where}"><path d="M${n.x} 42V${n.y - CONTAINER_UP + 2}" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`
+    + `<g class="body"><g class="mis">${placeShape(where, n.x, n.y, GOLD, false)}</g>${placeShape(where, n.x, n.y, where === 'pocket' ? '#C4561F' : where === 'ledger' ? '#FBEBD2' : GOLD, true)}</g>`
+    + `<g class="ptag">${tag(ln, label, `The ${label}: it holds things without a rope`, fs, label.length)}</g></g>`;
+}
+
+// threads are the dotted gold lines from a place to each thing it holds
+export function thread(t) {
+  return `<line class="thread" data-thing="${t.thing}" x1="${t.x1}" y1="${t.y1}" x2="${t.x2}" y2="${t.y2}"/>`;
+}
+
+// the floor along the bottom of the scene, where fallen things end up
+export function floor(L) {
+  return `<rect class="floor" x="0" y="${L.floorTop}" width="${L.width}" height="12" fill="#6E181A"/><path d="M0 ${L.floorTop + 12}h${L.width}" stroke="${INK}" stroke-width="4"/>`;
 }
