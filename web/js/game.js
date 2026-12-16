@@ -68,8 +68,8 @@ async function ensureToken() {
 // two things of one kind (four bells) are told apart by name; a kind that is alone says kind and number
 const sameKind = (t) => !!S.rig && S.rig.things.filter((x) => x.kind === t.kind).length > 1;
 const tagLabel = (t) => `${sameKind(t) ? t.name : t.kind} #${oidNum(t.id)}`;
-// a short name, unless another thing has the same short name: then the full one
-const shortOf = (t) => (S.rig && S.rig.things.filter((x) => shortName(x.name) === shortName(t.name)).length > 1 ? t.name : shortName(t.name));
+// a short name, unless another named tag has the same short name: then the full one
+const shortOf = (t) => (S.rig && S.rig.things.filter((x) => sameKind(x) && shortName(x.name) === shortName(t.name)).length > 1 ? t.name : shortName(t.name));
 const sceneLabel = (t) => (S.short ? (sameKind(t) ? shortOf(t) : `#${oidNum(t.id)}`) : sameKind(t) ? t.name : tagLabel(t));
 
 function setPhase(p) {
