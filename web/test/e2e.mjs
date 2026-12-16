@@ -351,10 +351,13 @@ try {
     check(tap >= 44, `level ${n}: the smallest thing is ${tap}px across to tap`);
     log(`- level ${n} (${levelName(n)}) hung in ${hungIn} s`);
     const tags = await page.eval(`[...document.querySelectorAll('#scene .thing[role=button] .tag text')].map((t) => t.textContent)`);
-    check(tags.every((t) => /^[A-Z][A-Za-z]*( [A-Za-z]+)* #\d+$/.test(t)), `level ${n}: every tag is the thing's name and its object number (only the first word of the name on a small screen): ${tags.slice(0, 4).join(', ')}`);
+    check(tags.every((t) => (w < 600 ? /^[A-Z][A-Za-z]*( #\d+)?$/ : /^[A-Z][A-Za-z]*( [A-Za-z]+)* #\d+$/).test(t)), `level ${n}: every tag is the thing's name and its object number (the first word of the name on a small screen, and the number too unless the rigging is too wide for it): ${tags.slice(0, 4).join(', ')}`);
     const askName = await page.eval(`(document.querySelector('#ask').textContent.match(/down to the ([a-z ]+)\\./) || [])[1] || ''`);
     const fullNames = await page.eval(`[...document.querySelectorAll('#scene .thing[role=button]')].map((g) => g.getAttribute('aria-label').replace(/, object \\d+$/, '').toLowerCase())`);
     check(!askName || fullNames.includes(askName), `level ${n}: the prompt names the thing as the page does ("${askName}" among ${fullNames.join(', ')})`);
+    const capText = await page.eval(`document.querySelector('#stagecap').textContent`);
+    const hasIds = tags.every((t) => / #\d+$/.test(t));
+    check(hasIds === /object number on the chain/.test(capText), `level ${n}: the caption says "object number" exactly when the tags show it (${hasIds}; "${capText.slice(0, 60)}")`);
     if (n === 7) check(new Set(tags).size === tags.length, `level ${n}: no two tags read the same: ${tags.join(', ')}`);
     if (w < 600) {
       const cn = await page.eval(`(() => { const e = document.querySelector('#calln'); return { shown: e.getBoundingClientRect().height > 0, text: e.textContent }; })()`);

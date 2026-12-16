@@ -202,7 +202,7 @@ export function layout(shape, narrow = false, fs = 14.5, ll = 5, fallen = null) 
   const rowSizes = [];
   for (let d = 1; d <= maxDepth; d++) rowSizes.push(shape.things.filter((t) => depth.get(t.id) === d).length);
   const tagW = tagBox({ x: 0, y: 0 }, ll, fs).w;
-  const margin = Math.max(narrow ? 62 : 92, Math.ceil(tagW / 2) + 22); // room for the mark that sits on a tag corner
+  const margin = Math.max(narrow ? 62 : 92, Math.ceil(tagW / 2) + 8);
   // wide enough that the widest row keeps its tags apart (a thing is 70 wide, a tag a little more)
   const gap = Math.max(96, tagW + 12);
   const base = narrow ? 360 : 600;

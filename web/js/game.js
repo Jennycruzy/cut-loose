@@ -71,7 +71,10 @@ async function ensureToken() {
 // same name cut to its first word (the realm gives that word too, and keeps it different for every
 // thing), with the number in the lists and under the tag's title
 const tagLabel = (t) => `${t.name} #${oidNum(t.id)}`;
-const sceneLabel = (t) => `${S.short ? shortName(t.name) : t.name} #${oidNum(t.id)}`;
+// what a tag says: the name and the chain's object number. On a phone the name is cut to its first word
+// (the package keeps that word different for every thing) and, when the rigging is so wide that even that
+// would shrink the tags below a readable size, the number is left to the lists and the tag's title.
+const sceneLabel = (t) => `${S.short ? shortName(t.name) : t.name}${S.bare ? '' : ' #' + oidNum(t.id)}`;
 
 function setPhase(p) {
   S.phase = p;
@@ -134,6 +137,7 @@ function draw() {
   const named = rig.things.filter((t) => t.kind !== 'hook');
   const longest = (f) => Math.max(4, ...named.map((t) => f(t).length));
   S.short = false;
+  S.bare = false;
   let ll = longest(sceneLabel);
   // the floor grows with the things that have fallen, so no empty floor waits under the rigging
   const nFallen = S.gone.size;
@@ -142,6 +146,11 @@ function draw() {
     S.short = true;
     ll = longest(sceneLabel);
     placed = place(rig, ll, nFallen);
+    if (placed.fs > 17) {
+      S.bare = true;
+      ll = longest(sceneLabel);
+      placed = place(rig, ll, nFallen);
+    }
   }
   const { L, fs } = placed;
   S.layout = L;
@@ -258,7 +267,7 @@ function renderCopy() {
     : S.phase === 'call'
       ? S.coach && S.coach.step === 1
         ? untieHints(r && r.rope).stagecap
-        : 'Each tag has the thing\u2019s name and its object number on the chain. Tap things you think will fall; tap a rope to pick which one to cut.'
+        : `Each tag has the thing\u2019s name${S.bare ? '' : ' and its object number on the chain'}. Tap things you think will fall; tap a rope to pick which one to cut.${S.bare ? ' The object numbers are in the lists under the answer.' : ''}`
       : 'The chain is answering. Each tag will show what it says about its object.';
   const done = S.phase === 'done';
   $('#ask').hidden = done;

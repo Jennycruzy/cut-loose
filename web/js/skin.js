@@ -68,7 +68,8 @@ export function tag(n, label, title, fs = 14.5, ll = label.length) {
 export function mark(n, kind, ll = 5, fs = 14.5) {
   const k = kind === true ? 'right' : kind === false ? 'wrong' : kind;
   const t = tagBox(n, ll, fs);
-  const cx = t.x + t.w - 2, cy = t.y + 1, r = Math.round(10 * Math.max(1, fs / 14.5));
+  const r = Math.round(10 * Math.max(1, fs / 14.5));
+  const cx = t.x + t.w - 8, cy = t.y + 1; // inside the tag's right edge, so the scene's margin holds it
   const g = r * 0.42;
   const sym = k === 'right'
     ? `<path d="M${cx - g} ${cy + 0.5} l${g * 0.8} ${g * 0.9} l${g * 1.5} -${g * 1.8}" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`
