@@ -609,10 +609,11 @@ test('the surprise leads with "The chain surprised you." once, before the first 
   assert.ok(!surprise([1, 2, 3], new Set(), new Set(), rig).text.includes('surprised'), 'not called: no lead');
 });
 
-test('the practice cuts of the guided untie are not scored and "call" is singular for one', () => {
+test('the practice cuts of the guided untie are not scored and the running total does not say "calls"', () => {
   const src = readSource(new URL('../js/game.js', import.meta.url), 'utf8');
   assert.ok(src.includes('if (!coached) {'), 'only a real cut is added to the record');
-  assert.ok(src.includes("${r.total === 1 ? 'call' : 'calls'} right"), 'grammar of the running total');
+  assert.ok(src.includes('This rigging: ${r.right} of ${r.total} right over'), 'the running total counts things, not calls');
+  assert.ok(!/calls? right/.test(src), 'no line says "calls right": the total includes things that fell without a call');
   assert.ok(src.includes('does not count toward your rigging or your record'));
 });
 

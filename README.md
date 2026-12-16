@@ -49,9 +49,9 @@ The networks (chain id, RPC, explorer, label) are one table in `web/js/config.js
 | Network | Chain | Realm | Package |
 |---|---|---|---|
 | gno.land mainnet | `gnoland-1` | {{mainnet realm path}} | {{mainnet package path}} |
-| Onyx testnet (the site plays here) | `onyx-1` | [`cutloose/v8`](https://onyx.testnets.gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v8) | [`rigging/v8`](https://onyx.testnets.gno.land/p/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/rigging/v8) |
+| Onyx testnet (the site plays here) | `onyx-1` | [`cutloose/v9`](https://onyx.testnets.gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v9) | [`rigging/v9`](https://onyx.testnets.gno.land/p/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/rigging/v9) |
 
-Earlier Onyx deploys (`v0`, `v1`, `v3`, `v4`, `v5`, `v6`, `v7`) stay on the chain as they were, under the same namespace (`g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc`). The proof page has a fresh run of every rule on `v8` and the earlier runs, each with its transactions and the chain's answers.
+Earlier Onyx deploys (`v0`, `v1`, `v3`, `v4`, `v5`, `v6`, `v7`, `v8`) stay on the chain as they were, under the same namespace (`g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc`). The proof page has a fresh run of every rule on `v9` and the earlier runs, each with its transactions and the chain's answers.
 
 ## Why this only works on gno.land
 
@@ -61,28 +61,28 @@ A Gno realm keeps its state as stored objects, and the chain collects them by ho
 
 Every thing in a rigging has an object number, shown on its tag as `#N`. The full object ID is the realm's ID, a colon and that number. Ask the node about it directly, with no help from this site. A thing that is still stored answers with its data; a thing the chain deleted answers `ObjectNotFoundError`.
 
-Still stored (the tin lantern from the ghost-pair run on `v8`, shown on the proof page; nothing has ever removed it):
+Still stored (the tin lantern from the ghost-pair run on `v9`, shown on the proof page; nothing has ever removed it):
 
 ```
-curl -s "https://rpc.onyx.testnets.gno.land/abci_query?path=%22vm/qobject_json%22&data=0x$(printf '%s' 059f465f3d6ac375e632d2233e31c52962cada79:64 | xxd -p -c 200)"
+curl -s "https://rpc.onyx.testnets.gno.land/abci_query?path=%22vm/qobject_json%22&data=0x$(printf '%s' 015262fcc948f50dc57a05faa8dd02ee5522202d:64 | xxd -p -c 200)"
 ```
 
-Deleted (the brass lantern of the plain-fall run on `v8`, which fell when its rope was cut):
+Deleted (the brass lantern of the plain-fall run on `v9`, which fell when its rope was cut):
 
 ```
-curl -s "https://rpc.onyx.testnets.gno.land/abci_query?path=%22vm/qobject_json%22&data=0x$(printf '%s' 059f465f3d6ac375e632d2233e31c52962cada79:46 | xxd -p -c 200)"
+curl -s "https://rpc.onyx.testnets.gno.land/abci_query?path=%22vm/qobject_json%22&data=0x$(printf '%s' 015262fcc948f50dc57a05faa8dd02ee5522202d:46 | xxd -p -c 200)"
 ```
 
 The first prints `"Error": null` and a `Data` field (the object, with `RefCount` 1 inside once decoded from base64). The second prints `"Error": { "@type": "/vm.ObjectNotFoundError" }`. To check one of your own cuts, hover a tag on the page to see its full object ID and put that in the same command. These two are on Onyx; the same pair for mainnet goes in the table above once it is live.
 
 ## Play with your own wallet
 
-The site hangs and cuts through a house key, so a visitor needs no wallet. You can also play the realm directly with your own key, with no help from the site. The realm's rule: the `token` you pass to `Hang`, `Cut` and `Reset` is the rig's key, and for anyone but the house it must be your own address. Your rig lives under that address, you pay for its bytes yourself, and a stranger who passes someone else's token (or acts on a rig that is not theirs) gets `this rig belongs to someone else: use your own address as the key`. A stranger's hang stores about 7.3 KB (7,254 bytes on level 1; 0.73 GNOT of deposit that `Reset` gives back), so the call needs a deposit allowance.
+The site hangs and cuts through a house key, so a visitor needs no wallet. You can also play the realm directly with your own key, with no help from the site. The realm's rule: the `token` you pass to `Hang`, `Cut` and `Reset` is the rig's key, and for anyone but the house it must be your own address. Your rig lives under that address, you pay for its bytes yourself, and a stranger who passes someone else's token (or acts on a rig that is not theirs) gets `this rig belongs to someone else: use your own address as the key`. A stranger's first hang stores about 7.3 KB (7,278 bytes measured on level 1, about 0.73 GNOT of deposit), so the call needs a deposit allowance. `Reset` gives back almost all of it, but not every byte: on the first play by an address `Cut` freed 1,716 bytes and `Reset` freed 3,638, so 1,924 bytes (about 0.19 GNOT) stay with the address. That is the address's entry in the daily-count table, which by design outlives `Reset` so that taking a rig down does not reset the day's limit. Later plays by the same address balance to within about 20 bytes.
 
 Three calls on the Onyx testnet (replace `<addr>` with your address, which is also the token, and `<key>` with the name of your key in `gnokey`):
 
 ```
-REALM=gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v8
+REALM=gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v9
 CALL="-remote https://rpc.onyx.testnets.gno.land:443 -chainid onyx-1 -gas-fee 30000ugnot -gas-wanted 15000000 -max-deposit 2000000ugnot -broadcast"
 
 # hang level 1 under your address
@@ -91,7 +91,7 @@ gnokey maketx call -pkgpath $REALM -func Hang -args <addr> -args 1 $CALL <key>
 # cut rope 0 (then ask the chain about each thing as in "Check a cut yourself")
 gnokey maketx call -pkgpath $REALM -func Cut -args <addr> -args 0 $CALL <key>
 
-# take the rig down and get the deposit back
+# take the rig down and get the deposit back (all but the address's day-count entry, about 0.19 GNOT, kept after the first play)
 gnokey maketx call -pkgpath $REALM -func Reset -args <addr> $CALL <key>
 ```
 
@@ -143,7 +143,7 @@ It writes filetests for 200 random riggings (with ghost pairs and hidden holds),
 
 ## Storage
 
-A rig is small on purpose, because the account that hangs it pays for the bytes it stores until the rig is reset. A thing carries no name and no kind: only its slots. Names come from the shape of the level. One hang stores about 4.0 to 7.3 KB depending on the level (4,026 to 7,254 bytes measured over the live runs, the top one on level 1 hung by a stranger; at 100 ugnot a byte that is 0.40 to 0.73 GNOT), and `Reset` gives it back, except for a ghost pair a cut has already orphaned (about 0.075 to 0.08 GNOT, kept for good). The deposit comes from the house account that signs for the visitors, not from the visitor.
+A rig is small on purpose, because the account that hangs it pays for the bytes it stores until the rig is reset. A thing carries no name and no kind: only its slots. Names come from the shape of the level. One hang stores about 4.0 to 7.3 KB depending on the level (4,026 to 7,278 bytes measured over the live runs, the top one on level 1 hung by a stranger's first play; at 100 ugnot a byte that is 0.40 to 0.73 GNOT), and `Reset` gives it back, except for a ghost pair a cut has already orphaned (about 0.075 to 0.08 GNOT, kept for good). The deposit comes from the house account that signs for the visitors, not from the visitor. An address that plays with its own key also keeps about 1.9 KB (about 0.19 GNOT) after `Reset`: its entry in the daily-count table, which outlives `Reset` on purpose (the first play by one address stored 7,278 bytes, `Cut` freed 1,716 and `Reset` freed 3,638; later plays balance to within about 20 bytes).
 
 ## Deploying under a namespace
 
@@ -151,15 +151,15 @@ The paths in the repository use a placeholder namespace. A chain only lets an ac
 
 ```
 (cd tools/ns && go build -o ../../ns-bin .)
-./ns-bin -to <namespace> -version v8 -out ../deploy-copy -verify
+./ns-bin -to <namespace> -version v9 -out ../deploy-copy -verify
 ```
 
-`-version` is required (there is no default): it sets the version suffix of the package and realm paths (`rigging/v8`, `cutloose/v8`), and the realm's own page links are rewritten along with the import paths. `-verify` runs the tests on the copy and requires every filetest output to match the source. The test-only realm is used for that and is removed from the output, and the tool prints the two paths to publish.
+`-version` is required (there is no default): it sets the version suffix of the package and realm paths (`rigging/v9`, `cutloose/v9`), and the realm's own page links are rewritten along with the import paths. `-verify` runs the tests on the copy and requires every filetest output to match the source. The test-only realm is used for that and is removed from the output, and the tool prints the two paths to publish.
 
 `tools/deploy.sh` does the whole deploy for one network from a table of chain ids and nodes:
 
 ```
-GNOKEY_HOME=... GNOKEY_NAME=... GNOKEY_PASS_FILE=... tools/deploy.sh -n onyx -v v8 -t <namespace address> --dry-run
+GNOKEY_HOME=... GNOKEY_NAME=... GNOKEY_PASS_FILE=... tools/deploy.sh -n onyx -v v9 -t <namespace address> --dry-run
 ```
 
 It builds and verifies the copy, publishes only the package and the realm, waits until the package is live (a network may park a package until an approver lets it go live, and the storage deposit is taken then), only then publishes the realm and waits again, and finally compares every deployed file with the build and checks that `House()` is the deploy key. `-n mainnet` uses `gnoland-1`; `--dry-run` prints every command and sends nothing.

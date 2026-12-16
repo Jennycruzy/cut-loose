@@ -42,7 +42,7 @@ export function addToRecord(right, total, storage = safeStorage()) {
   return r;
 }
 
-// The best rigging on this device: the most calls right across all the cuts of one rigging.
+// The best rigging on this device: the most things right across all the cuts of one rigging.
 export function getBest(storage = safeStorage()) {
   try {
     const b = JSON.parse(storage.getItem(BEST));

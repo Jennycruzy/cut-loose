@@ -34,7 +34,7 @@ const S = {
   phase: 'idle', // idle | hanging | call | sending | answering | done
   narrow: false,
   preview: null, // {level, shape} while nothing is hung
-  marks: new Map(), // thing id -> true (call right) | false (call wrong), after an answer
+  marks: new Map(), // thing id -> true (called and it fell) | false (called and it stayed), after an answer
   day: 0,
   floor: false,
   fallStamp: 0, // fallen tags have moved to the floor
@@ -711,7 +711,7 @@ function moveFallen() {
 function runningText() {
   const r = S.rigTotal, v = S.visit;
   const left = S.rig ? S.rig.ropes.filter(cuttable).length : 0;
-  return `This rigging: ${r.right} of ${r.total} ${r.total === 1 ? 'call' : 'calls'} right over ${r.cuts} ${r.cuts === 1 ? 'cut' : 'cuts'}` + (left ? `, ${left} ${left === 1 ? 'rope' : 'ropes'} still to cut.` : '. Every rope is cut.') + ` This visit: ${v.right} of ${v.total} right over ${v.cuts} ${v.cuts === 1 ? 'cut' : 'cuts'}.`;
+  return `This rigging: ${r.right} of ${r.total} right over ${r.cuts} ${r.cuts === 1 ? 'cut' : 'cuts'}` + (left ? `, ${left} ${left === 1 ? 'rope' : 'ropes'} still to cut.` : '. Every rope is cut.') + ` This visit: ${v.right} of ${v.total} right over ${v.cuts} ${v.cuts === 1 ? 'cut' : 'cuts'}.`;
 }
 
 function anotherRope() {

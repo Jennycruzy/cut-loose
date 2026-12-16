@@ -248,7 +248,7 @@ try {
     check(/^Cut Loose (#\d+|level \d) (\d+\/\d+ [\u{1F7E9}\u{1F7E5}\u2B1C]+|nothing at stake) .+\nhttps:\/\/gnoscan\.io\/transactions\/details\?txhash=/u.test(shared) || !res.href.includes('gnoscan'), `${label}: the share line is short, with a square for each call and the tx link: ${shared.slice(0, 100).replace(/\n/g, ' / ')}`);
     const shareRule = (shared.split('\n')[0].replace(/^Cut Loose (#\d+|level \d) (\d+\/\d+ [\u{1F7E9}\u{1F7E5}\u2B1C]+|nothing at stake) /u, '') || '').split(' + ');
     check(shareRule.every((t) => res.rule.includes(t + '. ')), `${label}: the share line (${shareRule.join(' + ')}) says what the box says fired`);
-    check(/This rigging: \d+ of \d+ calls? right over \d+ cuts?/.test(res.running), `${label}: running total "${res.running.slice(0, 80)}"`);
+    check(/This rigging: \d+ of \d+ right over \d+ cuts?/.test(res.running), `${label}: running total "${res.running.slice(0, 80)}"`);
     check(res.remains >= predictedGone.size, `${label}: ${res.remains} fallen tags kept`);
     if (predictedGone.size) check(res.lowestRemain >= res.floorTop - 2, `${label}: the fallen tags have moved to the floor (top ${res.lowestRemain}, floor ${res.floorTop})`);
     check(res.sceneBottom > 0 && res.scoreBottom <= res.vh * (w < 600 ? 1.6 : 1.6), `${label}: scene and scorecard are close together (scene bottom ${res.sceneBottom}, score bottom ${res.scoreBottom}, screen ${res.vh})`);
