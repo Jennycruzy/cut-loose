@@ -166,7 +166,6 @@ func TestPredictTeachingLevels(t *testing.T) {
 		{6, 6, "Copper lantern"},
 		{6, 7, ""},
 		{6, 8, ""},
-		
 	}
 	for _, c := range cases {
 		s := LevelShape(c.level, 0)
@@ -820,14 +819,15 @@ func TestDescribeIsTrueAfterAnyCuts(t *testing.T) {
 				t.Fatalf("%s: a line still says (cut):\n%s", s.Name, d)
 			}
 			lines := strings.Split(strings.TrimSpace(d), "\n")
+			stored := Stored(s, mask)
 			for i, th := range s.Things {
 				line := lines[i]
-				live, gone := line, ""
-				if k := strings.Index(line, " held "); k >= 0 {
-					live, gone = line[:k], line[k:]
+				if !stored[i] && strings.Contains(line, " holds ") {
+					t.Fatalf("%s: %q is deleted by the chain but the line says it holds:\n%s", s.Name, th.Name, line)
 				}
-				if k := strings.Index(live, "; "); k >= 0 {
-					live = live[:k]
+				now, past := line, ""
+				if k := strings.Index(line, " held "); k >= 0 {
+					now, past = line[:k], line[k:]
 				}
 				for r, rp := range s.Ropes {
 					if rp.From != i {
@@ -835,21 +835,53 @@ func TestDescribeIsTrueAfterAnyCuts(t *testing.T) {
 					}
 					entry := s.Things[rp.To].Name + " on rope " + strconv.Itoa(r)
 					isCut := mask&(uint64(1)<<uint(r)) != 0
-					if isCut && strings.Contains(live, entry) {
-						t.Fatalf("%s: %q still holds a rope that is cut:\n%s", s.Name, th.Name, line)
-					}
-					if isCut && !strings.Contains(gone, entry) {
-						t.Fatalf("%s: %q does not say it held the cut rope %d:\n%s", s.Name, th.Name, r, line)
-					}
-					if !isCut && !strings.Contains(live, " holds ") {
-						t.Fatalf("%s: %q does not say it holds rope %d:\n%s", s.Name, th.Name, r, line)
-					}
-					if !isCut && !strings.Contains(live, entry) {
-						t.Fatalf("%s: %q does not name rope %d:\n%s", s.Name, th.Name, r, line)
+					switch {
+					case isCut:
+						if strings.Contains(now, entry) || !strings.Contains(past, entry) || !strings.Contains(past[strings.Index(past, entry):], "until ") {
+							t.Fatalf("%s: %q does not say it held the cut rope %d until it was cut:\n%s", s.Name, th.Name, r, line)
+						}
+					case stored[i]:
+						if !strings.Contains(now, " holds ") || !strings.Contains(now, entry) {
+							t.Fatalf("%s: %q does not say it holds rope %d:\n%s", s.Name, th.Name, r, line)
+						}
+					default:
+						if !strings.Contains(past, entry) {
+							t.Fatalf("%s: %q does not say it held rope %d:\n%s", s.Name, th.Name, r, line)
+						}
 					}
 				}
 			}
 		}
+	}
+}
+
+// the example from the live rig page: a thing the chain deleted is described in the past
+func TestDescribeDeletedThingsInThePast(t *testing.T) {
+	s := LevelShape(1, 0)
+	cut := uint64(1) // the rope from the beam hook to the brass lantern
+	reached := []bool{true, true, false, false, false, false, true}
+	d := Describe(s, cut, reached)
+	if !strings.Contains(d, "- Brass lantern (lantern) held Oak barrel on rope 1, Tin lantern on rope 2. Not reached.") {
+		t.Fatalf("a deleted thing should be written in the past:\n%s", d)
+	}
+	for _, line := range strings.Split(d, "\n") {
+		if strings.Contains(line, "Not reached") && strings.Contains(line, " holds ") && !strings.Contains(line, "held") {
+			// only a thing the chain keeps may hold while not reached (a twin of an orphaned pair)
+			t.Fatalf("%q", line)
+		}
+	}
+	// a stranded twin is stored: it still holds its partner
+	g := LevelShape(3, 0)
+	tp := TwinPairs(g)[0]
+	above := -1
+	for n, rp := range g.Ropes {
+		if rp.To == tp[0] && rp.From != tp[1] {
+			above = n
+		}
+	}
+	d = Describe(g, uint64(1)<<uint(above), make([]bool, len(g.Things)))
+	if !strings.Contains(d, g.Things[tp[0]].Name+" ("+g.Things[tp[0]].Kind+") holds "+g.Things[tp[1]].Name) {
+		t.Fatalf("a stranded twin still holds its partner:\n%s", d)
 	}
 }
 
@@ -868,5 +900,18 @@ func TestTonightNamesItsRules(t *testing.T) {
 	}
 	if strings.Contains(LevelShape(NightlyLevel, 0).Title, "Any rule") {
 		t.Fatal("tonight's title reads badly in the rule line")
+	}
+}
+
+// every night, for ten years, has a shared hold, a ghost pair and a hidden hold
+func TestEveryNightHasEveryRule(t *testing.T) {
+	for d := int64(20800); d < 20800+3650; d++ {
+		s := LevelShape(NightlyLevel, d)
+		got := strings.Join(RuleNames(s), ",")
+		for _, want := range []string{"shared hold", "ghost pair", "hidden hold"} {
+			if !strings.Contains(got, want) {
+				t.Fatalf("day %d: no %s (rules: %s)", d, want, got)
+			}
+		}
 	}
 }

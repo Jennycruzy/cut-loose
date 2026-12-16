@@ -319,7 +319,7 @@ func TestGhostCap(cur realm, t *testing.T) {
 	Hang(cross(cur), "keynumber1", 3)
 	Hang(cross(cur), "keynumber2", 6)
 	mustPanic(t, "the ghost levels are full for today", func() { Hang(cross(cur), "keynumber3", 3) })
-	Hang(cross(cur), "keynumber3", 1) // levels without a ghost pair are not capped
+	Hang(cross(cur), "keynumber3", 1)                                                                 // levels without a ghost pair are not capped
 	mustPanic(t, "the ghost levels are full for today", func() { Hang(cross(cur), "keynumber4", 7) }) // tonight holds a pair too
 	setDay(dayOne + 1)
 	Hang(cross(cur), "keynumber3", 3)
@@ -483,7 +483,7 @@ func TestRenderPages(cur realm, t *testing.T) {
 	fresh(t)
 	testing.SetRealm(testing.NewUserRealm(houseAddr))
 	home := Render("")
-	for _, want := range []string{"# Cut Loose", "no delete code", "level/1", "level/7"} {
+	for _, want := range []string{"# Cut Loose", "never deletes an object", "level/1", "level/7"} {
 		if !strings.Contains(home, want) {
 			t.Fatalf("home page lacks %q", want)
 		}
@@ -520,7 +520,7 @@ func TestRenderPages(cur realm, t *testing.T) {
 		if !strings.Contains(page, "# The ledger") || !strings.Contains(page, "The rule it shows: Hidden hold.") || !strings.Contains(page, "Ropes cut: 1 of 3") {
 			t.Fatalf("rig page for %q is wrong:\n%s", p, page)
 		}
-		if !strings.Contains(page, "- Oak barrel (barrel) holds Brass lantern on rope 1, Ale keg on rope 2. Not reached.") ||
+		if !strings.Contains(page, "- Oak barrel (barrel) held Brass lantern on rope 1, Ale keg on rope 2. Not reached.") ||
 			!strings.Contains(page, "- Ale keg (keg); the ledger also lists it. Reached.") {
 			t.Fatalf("rig page for %q lists the wrong state:\n%s", p, page)
 		}

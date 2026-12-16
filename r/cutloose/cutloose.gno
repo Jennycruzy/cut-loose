@@ -1,8 +1,9 @@
 // Package cutloose is a tavern rafters game that runs on the chain's own
 // storage rules. Things hang from hooks and from each other on ropes. Cut
 // lets go of one rope, and the only line in it that lets go of a hold is
-// `*slot = nil`. This realm has no delete code. When the transaction ends, the chain removes every object
-// that nothing holds any more, and keeps any that still hold each other.
+// `*slot = nil`. This realm never deletes an object itself: when the transaction
+// ends, the chain removes every object that nothing holds any more, and keeps
+// any that still hold each other.
 package cutloose
 
 import (
@@ -54,8 +55,8 @@ var stranded int
 const defaultGhostPerDay = 60
 
 var (
-	perToken    = 30  // rigs one key may hang per day
-	perDay      = 400 // rigs the house may hang per day, over all its tokens
+	perToken    = 30                 // rigs one key may hang per day
+	perDay      = 400                // rigs the house may hang per day, over all its tokens
 	ghostPerDay = defaultGhostPerDay // ghost levels the house may hang per day
 
 	today     int64

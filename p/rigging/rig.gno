@@ -15,10 +15,10 @@ import (
 type Rig struct {
 	Level   int
 	Seed    int64
-	Hung    int               // rigs hung under this key on the day in Seed
-	CutMask uint64            // bit n set: rope n has been cut
-	H0, H1  Thing             // what hangs from the first and the second hook
-	Hidden  any               // where hidden holds are kept: a []Thing, an *avl.Tree or a map[string]Thing
+	Hung    int    // rigs hung under this key on the day in Seed
+	CutMask uint64 // bit n set: rope n has been cut
+	H0, H1  Thing  // what hangs from the first and the second hook
+	Hidden  any    // where hidden holds are kept: a []Thing, an *avl.Tree or a map[string]Thing
 }
 
 // Ledger returns the hidden holds kept in a slice, or nil.

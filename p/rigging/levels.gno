@@ -80,7 +80,7 @@ func levelPlainFall() Shape {
 		Level:  1,
 		Title:  "Plain fall",
 		Name:   "The brass lantern",
-				Lesson: "Cut a rope and everything that hung only from it falls.",
+		Lesson: "Cut a rope and everything that hung only from it falls.",
 		Things: []Def{
 			{KindHook, "Beam hook"},        // 0
 			{KindHook, "Rafter hook"},      // 1
@@ -105,7 +105,7 @@ func levelSharedHold() Shape {
 		Level:  2,
 		Title:  "Shared hold",
 		Name:   "The chandelier",
-				Lesson: "A thing held by two ropes stays until both are cut.",
+		Lesson: "A thing held by two ropes stays until both are cut.",
 		Things: []Def{
 			{KindHook, "Left hook"},        // 0
 			{KindHook, "Right hook"},       // 1
@@ -129,7 +129,7 @@ func levelGhostPair() Shape {
 		Level:  3,
 		Title:  "Ghost pair",
 		Name:   "The oak barrel",
-				Lesson: "Two things tied only to each other stay, even with nothing above them, until a rope between them is cut.",
+		Lesson: "Two things tied only to each other stay, even with nothing above them. To let them fall, cut a rope between them while the rafters still reach them.",
 		Things: []Def{
 			{KindHook, "Rafter hook"},       // 0
 			{KindBarrel, "Oak barrel"},      // 1
@@ -152,7 +152,7 @@ func levelHiddenHold() Shape {
 		Level:  4,
 		Title:  "Hidden hold",
 		Name:   "The ledger",
-				Lesson: "A thing listed somewhere else in the tavern is held even with no rope.",
+		Lesson: "A thing listed somewhere else in the tavern is held even with no rope.",
 		Things: []Def{
 			{KindHook, "Ceiling hook"},     // 0
 			{KindBarrel, "Oak barrel"},     // 1
@@ -175,7 +175,7 @@ func levelMixedOne() Shape {
 		Level:  5,
 		Title:  "Two hooks, one pocket",
 		Name:   "The pocket",
-				Lesson: "Shared holds and hidden holds in one rigging. Work out what holds what.",
+		Lesson: "Shared holds and hidden holds in one rigging. Work out what holds what.",
 		Things: []Def{
 			{KindHook, "Left hook"},        // 0
 			{KindHook, "Right hook"},       // 1
@@ -202,7 +202,7 @@ func levelMixedTwo() Shape {
 		Level:  6,
 		Title:  "The whole tavern",
 		Name:   "The key ring",
-				Lesson: "A shared hold, a ghost pair and a hidden hold together.",
+		Lesson: "A shared hold, a ghost pair and a hidden hold together.",
 		Things: []Def{
 			{KindHook, "Beam hook"},         // 0
 			{KindHook, "Lintel hook"},       // 1

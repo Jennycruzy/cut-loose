@@ -100,7 +100,7 @@ func Render(path string) string {
 func renderHome() string {
 	day := time.Now().Unix() / 86400
 	out := "# Cut Loose\n\n" +
-		"Cut one rope, and gno.land decides what falls. This program has no delete code: the chain sweeps away whatever nothing holds any more.\n\n" +
+		"Cut one rope, and gno.land decides what falls. This program never deletes an object: a cut only lets go of a rope, and the chain sweeps away whatever nothing holds any more.\n\n" +
 		"Things hang from hooks and from each other. `Cut` lets go of one rope with a single assignment. At the end of the transaction the chain removes every object that nothing holds, and keeps every object that something still holds.\n\n" +
 		"## Levels\n\n"
 	for l := 1; l <= rigging.MaxLevel; l++ {

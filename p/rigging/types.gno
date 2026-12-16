@@ -2,9 +2,9 @@
 // hang from hooks and from each other, the six teaching levels, the nightly
 // rigging, and a predictor for what a hold-count sweep removes.
 //
-// The package has no delete code. Letting go of a rope is a plain assignment;
-// whatever nothing holds any more is removed by the chain when the
-// transaction ends.
+// The package never deletes an object. Letting go of a rope is a plain
+// assignment; whatever nothing holds any more is removed by the chain when
+// the transaction ends.
 package rigging
 
 // Kinds of things. A hook is an anchor: the rig itself holds it.

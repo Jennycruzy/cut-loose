@@ -360,37 +360,86 @@ func DataURI(svg string) string {
 	return "data:image/svg+xml;base64," + base64.StdEncoding.EncodeToString([]byte(svg))
 }
 
+// Stored reports, for each thing, whether the chain still keeps it after the
+// ropes in cut have been let go: hooks and anything a place lists are kept, a
+// thing is kept while a rope from a kept thing holds it, and things that hold
+// only each other keep each other (the chain counts holds and does not follow
+// loops). It is the same sweep the chain does, worked out from the shape.
+func Stored(s Shape, cut uint64) []bool {
+	kept := make([]bool, len(s.Things))
+	listed := make([]bool, len(s.Things))
+	for _, h := range s.Hidden {
+		listed[h.Thing] = true
+	}
+	held := make([]int, len(s.Things))
+	for n, rp := range s.Ropes {
+		if cut&(uint64(1)<<uint(n)) == 0 {
+			held[rp.To]++
+		}
+	}
+	for i := range kept {
+		kept[i] = true
+	}
+	for changed := true; changed; {
+		changed = false
+		for i, d := range s.Things {
+			if !kept[i] || d.Kind == KindHook || listed[i] || held[i] > 0 {
+				continue
+			}
+			kept[i] = false
+			changed = true
+			for n, rp := range s.Ropes {
+				if rp.From == i && cut&(uint64(1)<<uint(n)) == 0 {
+					held[rp.To]--
+				}
+			}
+		}
+	}
+	return kept
+}
+
 // Describe lists the things of a shape as markdown, with what each one holds
 // and whether the rig still reaches it. A rope that is cut holds nothing, so it is
-// written in the past: "held X on rope 0 until it was cut".
+// written in the past ("held X on rope 0 until it was cut"), and so are the ropes
+// of a thing the chain has already deleted.
 func Describe(s Shape, cut uint64, reached []bool) string {
 	var b strings.Builder
+	stored := Stored(s, cut)
 	for i, d := range s.Things {
 		b.WriteString("- " + d.Name + " (" + d.Kind + ")")
-		var holds, held []string
+		var holds, held, gone []string
 		for _, rp := range s.Ropes {
 			if rp.From == i {
 				n := indexOfRope(s, rp)
 				entry := s.Things[rp.To].Name + " on rope " + strconv.Itoa(n)
-				if cut&(uint64(1)<<uint(n)) != 0 {
+				switch {
+				case cut&(uint64(1)<<uint(n)) != 0:
 					held = append(held, entry)
-				} else {
+				case stored[i]:
 					holds = append(holds, entry)
+				default:
+					gone = append(gone, entry)
 				}
 			}
 		}
 		if len(holds) > 0 {
 			b.WriteString(" holds " + strings.Join(holds, ", "))
 		}
+		lead := " held "
+		if len(holds) > 0 {
+			lead = "; it held "
+		}
+		if len(gone) > 0 {
+			// a thing the chain has deleted holds nothing any more
+			b.WriteString(" held " + strings.Join(gone, ", "))
+			lead = "; it also held "
+		}
 		if len(held) > 0 {
-			if len(holds) > 0 {
-				b.WriteString("; it")
-			}
 			until := " until it was cut"
 			if len(held) > 1 {
 				until = " until they were cut"
 			}
-			b.WriteString(" held " + strings.Join(held, ", ") + until)
+			b.WriteString(lead + strings.Join(held, ", ") + until)
 		}
 		if cut != 0 {
 			for _, h := range s.Hidden {

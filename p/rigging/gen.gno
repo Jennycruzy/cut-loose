@@ -6,7 +6,7 @@ import "strconv"
 type Options struct {
 	Ghost  bool // add one ghost pair
 	Hidden bool // add one or two hidden holds
-	Shared bool // make sure at least one thing hangs from two ropes
+	Shared bool // always gives at least one thing hanging from two ropes
 	Plain  bool // keep at least two things in a place
 }
 
@@ -128,6 +128,25 @@ func Generate(seed int64, opts Options) Shape {
 		}
 		rope(c[r.n(len(c))], child)
 	}
+	// The random draws above can leave every extra rope unplaced. When a shared
+	// hold is asked for, take the first place that fits, without drawing again, so
+	// every other part of the rigging stays as it was and the result is the same everywhere.
+	if opts.Shared && !s.hasSharedHold() {
+		for child := hooks + 1; child < len(s.Things); child++ {
+			placed := false
+			for _, p := range freeHolders(child) {
+				if s.holds(p, child) {
+					continue
+				}
+				rope(p, child)
+				placed = true
+				break
+			}
+			if placed {
+				break
+			}
+		}
+	}
 
 	if opts.Ghost {
 		c := freeHolders(len(s.Things))
@@ -189,6 +208,18 @@ func firstWord(name string) string {
 		}
 	}
 	return name
+}
+
+// hasSharedHold reports whether some thing hangs from two ropes.
+func (s Shape) hasSharedHold() bool {
+	into := map[int]int{}
+	for _, r := range s.Ropes {
+		into[r.To]++
+		if into[r.To] > 1 {
+			return true
+		}
+	}
+	return false
 }
 
 // holds reports whether a rope from p to child already exists.
