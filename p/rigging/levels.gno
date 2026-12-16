@@ -83,7 +83,7 @@ func levelPlainFall() Shape {
 				Lesson: "Cut a rope and everything that hung only from it falls.",
 		Things: []Def{
 			{KindHook, "Beam hook"},        // 0
-			{KindHook, "Wall hook"},        // 1
+			{KindHook, "Rafter hook"},      // 1
 			{KindLantern, "Brass lantern"}, // 2
 			{KindBarrel, "Oak barrel"},     // 3
 			{KindLantern, "Tin lantern"},   // 4
@@ -95,7 +95,7 @@ func levelPlainFall() Shape {
 			{2, 0, 3}, // 1: brass lantern -> oak barrel
 			{2, 1, 4}, // 2: brass lantern -> tin lantern
 			{3, 0, 5}, // 3: oak barrel -> ale keg
-			{1, 0, 6}, // 4: wall hook -> inn sign
+			{1, 0, 6}, // 4: rafter hook -> inn sign
 		},
 	}
 }
