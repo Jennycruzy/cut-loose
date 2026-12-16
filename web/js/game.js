@@ -68,7 +68,9 @@ async function ensureToken() {
 // two things of one kind (four bells) are told apart by name; a kind that is alone says kind and number
 const sameKind = (t) => !!S.rig && S.rig.things.filter((x) => x.kind === t.kind).length > 1;
 const tagLabel = (t) => `${sameKind(t) ? t.name : t.kind} #${oidNum(t.id)}`;
-const sceneLabel = (t) => (S.short ? (sameKind(t) ? shortName(t.name) : `#${oidNum(t.id)}`) : sameKind(t) ? t.name : tagLabel(t));
+// a short name, unless another thing has the same short name: then the full one
+const shortOf = (t) => (S.rig && S.rig.things.filter((x) => shortName(x.name) === shortName(t.name)).length > 1 ? t.name : shortName(t.name));
+const sceneLabel = (t) => (S.short ? (sameKind(t) ? shortOf(t) : `#${oidNum(t.id)}`) : sameKind(t) ? t.name : tagLabel(t));
 
 function setPhase(p) {
   S.phase = p;
@@ -578,7 +580,7 @@ function showTonightCard(untying, sc, fired, rope, tx, before) {
   if (!tonight) return;
   const streak = playedTonight(S.day);
   const by = Object.fromEntries(S.rig.things.map((t) => [t.id, t]));
-  const calls = before.map((id) => ({ name: S.short || sameKind(by[id]) ? shortName(by[id].name) : by[id].name, ok: S.marks.get(id) }));
+  const calls = before.map((id) => ({ name: S.short || sameKind(by[id]) ? shortOf(by[id]) : by[id].name, ok: S.marks.get(id) }));
   S.card = cardModel({
     day: S.day, right: sc.right, total: sc.total, calls, rule: `${fired.title}. ${fired.text}`, rope, height: tx.height,
     hash: tx.hash || '', netLabel: NET.label, streak,

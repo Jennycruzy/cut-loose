@@ -80,7 +80,7 @@ async function main() {
   let L = layout(SHAPE, narrow);
   svg.setAttribute('viewBox', `0 0 ${L.width} ${L.height}`);
   const cap = $('#replaycap');
-  const label = (extra) => `Replay, not live: a real cut recorded on the ${recNet.label}, block ${fmt(cut.height)} · tx <a href="${txLink(cut.tx, recNet)}" target="_blank" rel="noopener">${cut.tx.slice(0, 8)}…</a>${extra ? ' · ' + extra : ''}`;
+  const label = (extra) => `This is a recording of a real cut on the ${recNet.label} (block ${fmt(cut.height)}, tx <a href="${txLink(cut.tx, recNet)}" target="_blank" rel="noopener">${cut.tx.slice(0, 8)}…</a>)${extra ? '. ' + extra : ''}`;
   const base = { chosen: null, cut: null, called: new Set(), found: new Set(), ghosty: false, oids };
   const fs = Math.round(Math.max(14.5, 13 / ((svg.getBoundingClientRect().width || L.width) / L.width)) * 10) / 10;
   L = layout(SHAPE, narrow, fs, 12);
