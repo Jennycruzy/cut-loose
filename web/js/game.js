@@ -5,11 +5,12 @@ import { evalJSON, walkRig, objectFound, abci } from './chain.js';
 import { layout, floorSlots, placeId } from './layout.js';
 import { adopt, heading, levelBlurb, levelName, spoken, shortName } from './names.js';
 import { saveRun, loadRun } from './store.js';
-import { untieGuide, twinFacts } from './coach.js';
+import { untieGuide, twinFacts, untieHints } from './coach.js';
+import { levelFromHash, startMode } from './route.js';
 import { cardModel, drawCard, saveCard } from './card.js';
 import * as skin from './skin.js';
 import { getSecret, getRecord, addToRecord, getBest, offerBest, playedTonight, getStreak } from './store.js';
-import { scoreCall, atStake, SCORING, surprise, plainNote, holds, deposit, plainError, firedRules, shareText } from './score.js';
+import { scoreCall, atStake, SCORING, surprise, plainNote, holds, deposit, plainError, firedRules, ruleLines, shareText } from './score.js';
 
 const $ = (s) => document.querySelector(s);
 const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -245,7 +246,7 @@ function renderCopy() {
   } else if (S.phase === 'call' && r) {
     $('#ask').textContent = coachText() || ropeSentence(r) + ' Which things will the chain remove?';
     $('#calln').textContent = S.coach && S.coach.step === 1
-      ? `Nothing falls on this cut, so there is nothing to call. Press Cut for rope ${r.rope}.`
+      ? untieHints(r.rope).calln
       : S.narrow
         ? (S.called.size ? `${S.called.size} called` : 'None called yet')
         : S.called.size ? `${S.called.size} called. Tap a rope to cut a different one.` : 'Tap the things you think will fall. Tap a rope to pick another one to cut.';
@@ -255,7 +256,7 @@ function renderCopy() {
     ? `Live on ${NET.label}. Hang a level to begin.`
     : S.phase === 'call'
       ? S.coach && S.coach.step === 1
-        ? 'Rope picked for you. Nothing falls on this cut, so there is nothing to tap.'
+        ? untieHints(r && r.rope).stagecap
         : 'Each tag has the thing\u2019s name and its object number on the chain. Tap things you think will fall; tap a rope to pick which one to cut.'
       : 'The chain is answering. Each tag will show what it says about its object.';
   const done = S.phase === 'done';
@@ -282,20 +283,45 @@ function recordText() {
 
 // ---- play
 
+// everything the page knows about one hung rig, forgotten: a new hang or another level starts clean
+function clearRigState() {
+  S.rig = null;
+  S.ids = {};
+  S.live = null;
+  S.called = new Set();
+  S.gone = new Set();
+  S.cutRopes = new Set();
+  S.ghosts = new Set();
+  S.marks = new Map();
+  S.chosen = null;
+  S.last = null;
+  S.floor = false;
+  S.fallStamp++;
+  S.rigTotal = { right: 0, total: 0, cuts: 0 };
+  $('#wait').textContent = '';
+  $('#result').hidden = true;
+  $('#surprise').hidden = true;
+  $('#surprise').textContent = '';
+  $('#tonight').hidden = true;
+  $('#sharetext').hidden = true;
+}
+
+// the address keeps the level the page shows, so a reload or a pasted link comes back to it
+function keepHash(n) {
+  if (n >= 1 && n <= 7 && levelFromHash(location.hash) !== n) {
+    try { history.replaceState(null, '', `#level=${n}`); } catch { /* a page that cannot change its address stays as it is */ }
+  }
+}
+
 // the level's own shape, asked of the package on the chain (a free query), drawn
 // dimmed with "not hung yet" tags until the player hangs it
 async function showPreview(n) {
   if (S.phase === 'hanging' || S.phase === 'sending' || S.phase === 'answering') return;
   showError('');
   S.level = n;
-  S.rig = null;
-  S.marks = new Map();
-  S.gone = new Set();
-  S.cutRopes = new Set();
-  S.called = new Set();
-  S.ghosts = new Set();
+  clearRigState();
   S.coach = null;
-  $('#result').hidden = true;
+  keepHash(n);
   setPhase('idle');
   renderCopy();
   let shape = S.shapes[n];
@@ -346,7 +372,8 @@ async function startLevel(n) {
   showError('');
   setPhase('hanging');
   S.level = n;
-  $('#result').hidden = true;
+  clearRigState();
+  keepHash(n);
   $('#hangwrap').hidden = true;
   $('#overlay').hidden = false;
   keepTitleInView();
@@ -354,27 +381,27 @@ async function startLevel(n) {
   document.querySelectorAll('[data-level]').forEach((b) => b.setAttribute('aria-current', String(Number(b.dataset.level) === n)));
   try {
     await ensureToken();
+    let hung = null;
     try {
-      await api('/hang', { level: n });
+      hung = await api('/hang', { level: n });
     } catch (e) {
       // a slow node can answer late after the hang has landed: look before giving up
       const there = await evalJSON(`Rig("${S.token}")`).catch(() => null);
       if (!(there && there.level === n && !there.ropes.some((r) => r.cut))) throw e;
     }
     $('#overlayText').textContent = 'Reading the chain for the number of every object…';
-    const rig = await evalJSON(`Rig("${S.token}")`);
+    // the node the page asks can be a block behind the one that took the hang, and would still
+    // answer with the rig that was hung before: wait for the hang's block and for a fresh rig
+    if (hung && hung.height) await waitForBlock(hung.height);
+    let rig = await evalJSON(`Rig("${S.token}")`);
+    for (let i = 0; i < 12 && !(rig.level === n && !rig.ropes.some((r) => r.cut)); i++) {
+      await sleep(700);
+      rig = await evalJSON(`Rig("${S.token}")`);
+    }
     S.ids = await walkRig(S.token, rig);
     S.rig = rig;
     S.live = liveOf(rig);
     saveRun({ token: S.token, level: n, seed: rig.seed, ids: S.ids });
-    S.called = new Set();
-    S.gone = new Set();
-    S.cutRopes = new Set();
-    S.ghosts = new Set();
-    S.marks = new Map();
-    S.floor = false;
-    S.fallStamp++;
-    S.rigTotal = { right: 0, total: 0, cuts: 0 };
     S.chosen = nextRope(FEATURED[n]);
     if (S.coach) {
       // the guided untie: find the rope that ties one twin back to the other and the rope above the pair
@@ -393,7 +420,7 @@ async function startLevel(n) {
     setTimeout(() => $('#scene').classList.remove('entrance'), 800);
   } catch (e) {
     $('#overlay').hidden = true;
-    S.rig = null;
+    clearRigState();
     S.coach = null;
     setPhase('idle');
     await showPreview(n);
@@ -546,7 +573,7 @@ function finish({ before, calledNow, goneNow, tx, fresh, rope, wasHeld }) {
     S.marks = new Map();
   }
   const sur = surprise(before, calledNow, S.gone, fresh, wasHeld);
-  const fired = firedRules(before, S.gone, fresh, rope);
+  const fired = firedRules(before, S.gone, fresh, rope, wasHeld);
   setPhase('done');
   renderCopy(); // the call line and the question of the cut go away with the answer
   $('#wait').textContent = '';
@@ -559,8 +586,9 @@ function finish({ before, calledNow, goneNow, tx, fresh, rope, wasHeld }) {
   const g = guide();
   $('#note').textContent = sur ? '' : twinsGone && g ? g.swept.text : untying && g ? g.afterStep1.text : plainNote(goneNow);
   // the rule of the level, now that the chain has answered; tonight's rigging says which rule fired
-  const rule = S.level === 7 ? fired.map((f) => `${f.title}. ${f.text}`).join(' ') : fresh && fresh.title ? `${fresh.title}. ${fresh.lesson}` : '';
-  $('#rule').textContent = rule ? (S.level === 7 ? `${fired.length > 1 ? 'The rules that fired' : 'The rule that fired'}: ${rule}` : `The rule: ${rule}`) : '';
+  const lines = ruleLines({ level: S.level, fired, title: fresh && fresh.title, lesson: fresh && fresh.lesson, hideLesson: untying || twinsGone });
+  $('#rule').textContent = untying ? '' : lines.fired;
+  $('#lesson').textContent = lines.lesson;
   const num = (id) => tagLabel(fresh.things.find((t) => t.id === id) || { kind: 'thing', id });
   const nf = before.filter((id) => goneNow.has(id)).map(num);
   const fd = before.filter((id) => !goneNow.has(id)).map(num);
@@ -704,11 +732,12 @@ function buildLevelNav(levels) {
 
 // pick the game up again after a reload: the realm still holds the rig under this browser's
 // key, and the object numbers saved at the hang say which of its things are still stored
-async function resume() {
+async function resume(wantLevel = 0) {
   try {
     await ensureToken();
     const rig = await evalJSON(`Rig("${S.token}")`);
     if (!rig || !rig.things || !rig.level) return false;
+    if (startMode(wantLevel, rig.level) !== 'resume') return false; // a link names another level: show that one, the held rig waits
     const run = loadRun();
     let ids = run && run.token === S.token && run.level === rig.level && run.seed === rig.seed ? { ...run.ids } : {};
     const named = rig.things.filter((t) => t.kind !== 'hook');
@@ -718,7 +747,9 @@ async function resume() {
     const found = await Promise.all(named.map(async (t) => [t.id, await objectFound(ids[t.id])]));
     // every thing the realm still reaches must be stored; if not, the saved numbers belong to another rig
     if (found.some(([id, f]) => !f && rig.things.find((t) => t.id === id).reached)) return false;
+    clearRigState();
     S.level = rig.level;
+    keepHash(rig.level);
     S.rig = rig;
     S.ids = ids;
     S.live = liveOf(rig);
@@ -774,8 +805,13 @@ async function init() {
     /* the names ship with the page too; the realm's own are used when it answers */
   }
   buildLevelNav();
-  const hash = Number((location.hash.match(/level=(\d)/) || [])[1]);
-  if (!(await resume())) showPreview(hash >= 1 && hash <= 7 ? hash : 1);
+  const hash = levelFromHash(location.hash);
+  if (!(await resume(hash))) showPreview(hash || 1);
+  // a link followed while the page is open: show the level it names (the held rig stays until a Hang)
+  addEventListener('hashchange', () => {
+    const h = levelFromHash(location.hash);
+    if (h && h !== S.level) showPreview(h);
+  });
 }
 
 init();

@@ -1,14 +1,16 @@
 import test from 'node:test';
+import { readFileSync as readSource } from 'node:fs';
 import assert from 'node:assert/strict';
 import { layout, boxes, overlap, floorSlots, places, placeId, tagBox } from '../js/layout.js';
 import { LEVELS, levelName, levelBlurb, heading, adopt, spoken } from '../js/names.js';
-import { firedRules, scoreCall, atStake, SCORING, surprise, plainNote, holds, deposit, plainError, firedRule, shareText } from '../js/score.js';
+import { ruleLines, firedRules, scoreCall, atStake, SCORING, surprise, plainNote, holds, deposit, plainError, firedRule, shareText } from '../js/score.js';
 import { unquote, abci, objectFound, evalJSON, walkRig } from '../js/chain.js';
 import { randomSecret, getSecret, getRecord, addToRecord, getBest, offerBest } from '../js/store.js';
 import { NET, NETWORKS, DEPLOY, netOf, txLink, recordLink, sourceLink, pathLink } from '../js/config.js';
 import { ruleCard, deployCard, runSection, runTitle } from '../js/receipts.js';
 import * as skin from '../js/skin.js';
-import { twinFacts, untieGuide, ropeHolds } from '../js/coach.js';
+import { twinFacts, untieGuide, ropeHolds, untieHints } from '../js/coach.js';
+import { levelFromHash, startMode } from '../js/route.js';
 import { cardModel, wrapLines } from '../js/card.js';
 import { saveRun, loadRun } from '../js/store.js';
 import { playedTonight, getStreak } from '../js/store.js';
@@ -660,4 +662,81 @@ test('a dotted thread from a place never runs through a tag on the fixed levels,
 test('the share line says when nothing was at stake, and a node hiccup reads plainly', () => {
   assert.equal(shareText({ level: 2, right: 0, total: 0, calls: [], rule: 'Shared hold' }), 'Cut Loose level 2 nothing at stake Shared hold');
   assert.match(plainError({ ok: false, code: 'chain_refused', error: '/abci.StringError' }, 400), /hiccuped/);
+});
+
+// a rigging with a pair of twins and a keg: the barrel holds the pair by rope 1, the hook holds the keg by rope 4
+const twinRig = (cut = []) => ({
+  things: [
+    { id: 0, kind: 'hook', name: 'Beam hook' }, { id: 1, kind: 'barrel', name: 'Oak barrel' },
+    { id: 2, kind: 'lantern', name: 'Tin lantern' }, { id: 3, kind: 'lantern', name: 'Copper lantern' }, { id: 4, kind: 'keg', name: 'Ale keg' },
+  ],
+  ropes: [
+    { rope: 0, from: 0, to: 1 }, { rope: 1, from: 1, to: 2 }, { rope: 2, from: 2, to: 3 }, { rope: 3, from: 3, to: 2 }, { rope: 4, from: 0, to: 4 },
+  ].map((r) => ({ ...r, cut: cut.includes(r.rope) })),
+  hidden: [],
+});
+
+test('a rule that fired on an earlier cut is not announced again on the next one', () => {
+  // first cut: rope 1 lets go of the pair; they stay
+  const first = twinRig([1]);
+  const heldBefore1 = holds(twinRig(), new Set()).byRope;
+  const f1 = firedRules([1, 2, 3, 4], new Set(), first, 1, heldBefore1);
+  assert.deepEqual(f1.map((f) => f.title), ['Ghost pair']);
+  // second cut: rope 4 drops the keg. The pair was already ropeless, so only a plain fall is said
+  const second = twinRig([1, 4]);
+  const heldBefore2 = holds(first, new Set()).byRope;
+  const f2 = firedRules([1, 2, 3, 4], new Set([4]), second, 4, heldBefore2);
+  assert.deepEqual(f2.map((f) => f.title), ['Plain fall']);
+  // without the set of what a rope still held, the old behaviour repeats the pair
+  assert.deepEqual(firedRules([1, 2, 3, 4], new Set([4]), second, 4).map((f) => f.title), ['Ghost pair']);
+});
+
+test('the lines under a result name what fired on this cut and the lesson of the level apart', () => {
+  const fired = [{ title: 'Plain fall', text: 'Everything that hung only from rope 2 fell: the keg.' }];
+  const a = ruleLines({ level: 2, fired, title: 'Shared hold', lesson: 'A thing with two ropes stays.' });
+  assert.equal(a.fired, 'What fired on this cut: Plain fall. Everything that hung only from rope 2 fell: the keg.');
+  assert.equal(a.lesson, 'This level teaches: Shared hold. A thing with two ropes stays.');
+  // the share line names the same rule as the box
+  assert.match(shareText({ level: 2, right: 1, total: 1, calls: [true], rule: fired.map((f) => f.title).join(' + '), link: 'x' }), /Plain fall/);
+  assert.ok(a.fired.includes('Plain fall'));
+  // tonight has no lesson of its own and names every rule that fired
+  const t = ruleLines({ level: 7, fired: [...fired, { title: 'Ghost pair', text: 'x' }], title: 'T', lesson: 'L' });
+  assert.match(t.fired, /^The rules that fired: /);
+  assert.equal(t.lesson, '');
+  // after the twins of an untied pair are swept, the never-fall lesson is not printed
+  const swept = ruleLines({ level: 3, fired, title: 'Ghost pair', lesson: 'Two things tied only to each other never fall.', hideLesson: true });
+  assert.equal(swept.lesson, '');
+  assert.ok(!/never fall/.test(swept.fired));
+});
+
+test('the untie says there is nothing to call once, not in the prompt and again in the hint', () => {
+  const g = untieGuide(twinRig());
+  assert.ok(g);
+  const h = untieHints(g.facts.loop);
+  const all = [g.step1.text, h.calln, h.stagecap].join(' ');
+  assert.equal((all.match(/nothing to (call|tap)/gi) || []).length, 1, all);
+  assert.match(h.calln, /Press Cut for rope/);
+});
+
+test('a link to a level wins over the rig the chain holds, which waits until the visitor hangs', () => {
+  assert.equal(levelFromHash('#level=7'), 7);
+  assert.equal(levelFromHash('#level=0'), 0);
+  assert.equal(levelFromHash('#level=9'), 0);
+  assert.equal(levelFromHash('#x'), 0);
+  assert.equal(levelFromHash(''), 0);
+  assert.equal(startMode(7, 3), 'preview', 'the link names another level');
+  assert.equal(startMode(3, 3), 'resume');
+  assert.equal(startMode(0, 3), 'resume', 'no link: pick the rig up');
+  assert.equal(startMode(5, 0), 'preview', 'nothing held');
+  assert.equal(startMode(0, 0), 'preview');
+});
+
+test('hanging a rig and switching level both forget everything about the old rig', () => {
+  const src = readSource(new URL('../js/game.js', import.meta.url), 'utf8');
+  const body = (name) => src.slice(src.indexOf(`function ${name}(`), src.indexOf('\n}\n', src.indexOf(`function ${name}(`)));
+  const clear = body('clearRigState');
+  for (const what of ['S.rig = null', 'S.ids = {}', 'S.cutRopes = new Set()', 'S.gone = new Set()', 'S.marks = new Map()', 'S.ghosts = new Set()', "$('#wait').textContent = ''"]) assert.ok(clear.includes(what), `clearRigState does not reset: ${what}`);
+  assert.ok(src.slice(src.indexOf('async function showPreview'), src.indexOf('async function showPreview') + 400).includes('clearRigState()'));
+  assert.ok(src.slice(src.indexOf('async function startLevel'), src.indexOf('async function startLevel') + 400).includes('clearRigState()'));
+  assert.ok(src.includes("addEventListener('hashchange'"), 'a link followed on the open page is handled');
 });

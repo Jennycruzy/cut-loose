@@ -174,6 +174,9 @@ try {
       lists: document.querySelector('#lists').textContent,
       surprise: document.querySelector('#surprise').hidden ? '' : document.querySelector('#surprise').textContent,
       rule: document.querySelector('#rule').textContent,
+      lesson: document.querySelector('#lesson').textContent,
+      note: document.querySelector('#note').textContent,
+      wait: document.querySelector('#wait').textContent,
       running: document.querySelector('#running').textContent,
       record: document.querySelector('#record').textContent,
       block: document.querySelector('#block').textContent,
@@ -220,8 +223,10 @@ try {
     const expected = surpriseOf(standingIds, guess, cumGone, after, wasHeld);
     check((res.surprise ? 1 : 0) === (expected ? 1 : 0), `${label}: "the chain surprised you" ${expected ? 'shown' : 'not shown'}${res.surprise ? ': ' + res.surprise.slice(0, 90) : ''}`);
     if (expected) check(expected.kinds.every((k) => res.surprise.includes(k === 'ghost' ? 'hold each other' : 'dotted gold line')), `${label}: the surprise names every cause (${expected.kinds.join(' + ')})`);
-    check(/^The rule/.test(res.rule), `${label}: the rule is revealed after the answer: ${res.rule.slice(0, 70)}`);
-    if (n === 7) check(/^The rules? that fired: (Ghost pair|Hidden hold|Shared hold|Plain fall|Nothing fell)\./.test(res.rule), `${label}: tonight's result names the rule that fired: ${res.rule.slice(0, 90)}`);
+    check(/^(What fired on this cut|The rules? that fired): (Ghost pair|Hidden hold|Shared hold|Plain fall|Nothing fell)\./.test(res.rule), `${label}: the box names what fired on this cut: ${res.rule.slice(0, 90)}`);
+    if (n === 7) check(res.lesson === '', `${label}: tonight has no single lesson line`);
+    else check(/Both twins/.test(res.note || '') ? res.lesson === '' : /^This level teaches: /.test(res.lesson), `${label}: the level's lesson is a line of its own: ${res.lesson.slice(0, 70)}`);
+    check(!(/Both twins are gone/.test(res.note || '') && /never fall/.test(res.lesson + res.rule)), `${label}: a swept pair is not followed by "never fall"`);
     const standingHidden = rigFull.hidden.filter((h) => !wantAll.has(h.thing)).length;
     check(res.threads === standingHidden, `${label}: after the answer the dotted threads show what the places list (${res.threads} of ${rigFull.hidden.length}, ${standingHidden} still held)`);
     if (n === 7) {
@@ -237,6 +242,8 @@ try {
     await sleep(400);
     const shared = await page.eval('document.querySelector("#sharetext").textContent');
     check(/^Cut Loose (#\d+|level \d) (\d+\/\d+ [\u{1F7E9}\u{1F7E5}]+|nothing at stake) .+\nhttps:\/\/gnoscan\.io\/transactions\/details\?txhash=/u.test(shared) || !res.href.includes('gnoscan'), `${label}: the share line is short, with a square for each call and the tx link: ${shared.slice(0, 100).replace(/\n/g, ' / ')}`);
+    const shareRule = (shared.split('\n')[0].replace(/^Cut Loose (#\d+|level \d) (\d+\/\d+ [\u{1F7E9}\u{1F7E5}]+|nothing at stake) /u, '') || '').split(' + ');
+    check(shareRule.every((t) => res.rule.includes(t + '. ')), `${label}: the share line (${shareRule.join(' + ')}) says what the box says fired`);
     check(/This rigging: \d+ of \d+ calls right over \d+ cuts?/.test(res.running), `${label}: running total "${res.running.slice(0, 80)}"`);
     check(res.remains >= predictedGone.size, `${label}: ${res.remains} fallen tags kept`);
     if (predictedGone.size) check(res.lowestRemain >= res.floorTop - 2, `${label}: the fallen tags have moved to the floor (top ${res.lowestRemain}, floor ${res.floorTop})`);
@@ -263,6 +270,8 @@ try {
     await page.until('document.body.dataset.phase === "call" && document.querySelectorAll("#scene .thing[role=button]").length > 0', 150000);
     const ask1 = await page.eval('document.querySelector("#ask").textContent');
     check(/Untie the twins\. Cut rope \d/.test(ask1), `level 3: the guide says what to cut first: ${ask1.slice(0, 80)}`);
+    const hint = await page.eval('[...document.querySelectorAll("#ask, #calln, #stagecap")].filter((e) => !e.hidden).map((e) => e.textContent).join(" ")');
+    check((hint.match(/nothing to (call|tap)/gi) || []).length <= 1, `level 3: the first untie cut says there is nothing to call once: ${hint.slice(0, 160)}`);
     await sleep(2000);
     await click('#cut');
     await waitDone();
@@ -279,6 +288,8 @@ try {
     await waitDone();
     const r2 = await page.eval('({ score: document.querySelector("#score").textContent, lists: document.querySelector("#lists").textContent, note: document.querySelector("#note").textContent, surprise: document.querySelector("#surprise").hidden })');
     check(/Not found: [^·]*Tin lantern #\d+, Copper lantern #\d+/.test(r2.lists), `level 3: both lanterns of the pair are not found after the untie: ${r2.lists.slice(0, 120)}`);
+    const box2 = await page.eval('document.querySelector("#rule").textContent + " " + document.querySelector("#lesson").textContent');
+    check(!/never fall/.test(box2), `level 3: after the twins are swept the box does not say they never fall: ${box2.slice(0, 100)}`);
     check(r2.surprise && /swept them both/.test(r2.note), `level 3: the page says why: ${r2.note.slice(0, 60)}`);
     check(/Your call: \d of \d right/.test(r2.score), `level 3: the second cut is scored as a call: ${r2.score}`);
     await page.shot(`untied-${w}`);
@@ -393,12 +404,54 @@ try {
     await page.eval(`fetch('/api/reset', {method: 'POST', body: JSON.stringify({secret: localStorage.getItem('cutloose.secret')})}).then(r => r.status)`);
   }
 
+  // a returning visitor: the rig the chain holds is picked up, a link to another level shows that level
+  // first, and hanging a new rig over the held one leaves nothing of the old one on the page
+  async function playReturning(w, h, mobile) {
+    await sleep(14000);
+    await page.open(base + '/app/#level=2', w, h, mobile);
+    await page.until('document.body.dataset.phase === "idle" && document.querySelectorAll("#scene .thing").length > 0', 30000);
+    await click('#start');
+    await page.until('document.querySelectorAll("#scene .thing[role=button]").length > 0', 150000);
+    await sleep(1200);
+    await click('#cut');
+    await waitDone();
+    await sleep(6000);
+    // 1. a deep link to another level wins over the held rig
+    await page.open(base + '/app/#level=7', w, h, mobile);
+    await page.until('document.querySelectorAll("#scene .thing").length > 0', 60000);
+    await sleep(1500);
+    let st = await page.eval(`({ phase: document.body.dataset.phase, h1: document.querySelector('h1').textContent, preview: document.querySelector('#scene').classList.contains('preview'), wait: document.querySelector('#wait').textContent, hash: location.hash })`);
+    check(st.phase === 'idle' && st.preview && st.h1 === heading(7) && !/Picked up/.test(st.wait), `returning visitor: the link #level=7 shows tonight's preview, not the held rig ("${st.h1}", ${st.phase})`);
+    // 2. hang a new rig over the held one: nothing of the old rig is left
+    await click('#start');
+    await page.until('document.querySelectorAll("#scene .thing[role=button]").length > 0', 150000);
+    await sleep(800);
+    st = await page.eval(`({ wait: document.querySelector('#wait').textContent, threads: document.querySelectorAll('#scene .thread').length, fallen: document.querySelectorAll('#scene .thing.remains, #scene .thing.gone').length, h1: document.querySelector('h1').textContent, rope: document.querySelectorAll('#scene .rope[role=button]').length, result: !document.querySelector('#result').hidden })`);
+    check(st.wait === '' && st.threads === 0 && st.fallen === 0 && !st.result && st.h1 === heading(7), `returning visitor: a fresh hang over the held rig clears the old state (wait "${st.wait}", ${st.threads} threads, ${st.fallen} fallen)`);
+    await page.shot(`rehang-${w}`);
+    await click('#cut');
+    await waitDone();
+    await sleep(6000);
+    // 3. the same link as the held level picks the rig up; a link followed on the open page shows that level
+    await page.open(base + '/app/#level=7', w, h, mobile);
+    await page.until('document.body.dataset.phase === "call" && document.querySelectorAll("#scene .thing").length > 0', 90000).catch(() => {});
+    st = await page.eval(`({ phase: document.body.dataset.phase, wait: document.querySelector('#wait').textContent })`);
+    if (st.phase === 'call') check(/Picked up your rigging/.test(st.wait), `returning visitor: the link to the held level picks the rig up ("${st.wait}")`);
+    else log('- returning visitor: tonight had no rope left to cut, so the page started from the picker');
+    await page.eval(`location.hash = '#level=3'`);
+    await page.until(`document.body.dataset.phase === "idle" && document.querySelector('h1').textContent === ${JSON.stringify(heading(3))}`, 20000);
+    check(true, 'returning visitor: a link followed on the open page shows that level');
+    await page.shot(`hashchange-${w}`);
+    await page.eval(`fetch('/api/reset', {method: 'POST', body: JSON.stringify({secret: localStorage.getItem('cutloose.secret')})}).then(r => r.status)`);
+  }
+
   await page.open(base + '/app/', 390, 844, true);
   await page.eval('localStorage.clear()');
   for (const n of (process.env.LEVELS || '1,2,3,4,5,6,7').split(',').map(Number)) {
     await playLevel(n, 390, 844, true, [1, 4, 7].includes(n));
   }
-  if (!process.env.LEVELS) await playQuiet(390, 844, true);
+  if (!process.env.LEVELS || process.env.RETURNING) await playQuiet(390, 844, true);
+  if (!process.env.LEVELS || process.env.RETURNING) await playReturning(390, 844, true);
 
   log('\n## Every level played live on a desktop, 1440 x 900\n');
   if (process.env.DESKTOP !== '0') {

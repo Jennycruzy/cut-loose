@@ -51,6 +51,15 @@ export function untieGuide(rig) {
   };
 }
 
+// untieHints are the short lines around the call while the first cut of the untie is picked:
+// the guide's own sentence says there is nothing to call, so these only say what to press.
+export function untieHints(rope) {
+  return {
+    calln: `Press Cut for rope ${rope}.`,
+    stagecap: 'Rope picked for you.',
+  };
+}
+
 // claimsHold checks a claim against the ropes: is `from` holding `to` by a rope that is not cut?
 export function ropeHolds(rig, cutRopes, from, to) {
   return rig.ropes.some((r) => r.from === from && r.to === to && !cutRopes.includes(r.rope) && !r.cut);

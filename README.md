@@ -75,6 +75,28 @@ curl -s "https://rpc.onyx.testnets.gno.land/abci_query?path=%22vm/qobject_json%2
 
 The first prints `"Error": null` and a `Data` field (the object, with `RefCount` 1 inside once decoded from base64). The second prints `"Error": { "@type": "/vm.ObjectNotFoundError" }`. To check one of your own cuts, hover a tag on the page to see its full object ID and put that in the same command. These two are on Onyx; the same pair for mainnet goes in the table above once it is live.
 
+## Play with your own wallet
+
+The site hangs and cuts through a house key, so a visitor needs no wallet. You can also play the realm directly with your own key, with no help from the site. The realm's rule: the `token` you pass to `Hang`, `Cut` and `Reset` is the rig's key, and for anyone but the house it must be your own address. Your rig lives under that address, you pay for its bytes yourself, and a stranger who passes someone else's token (or acts on a rig that is not theirs) gets `this rig belongs to someone else: use your own address as the key`. A stranger's hang stores about 7.3 KB (7,254 bytes on level 1; 0.73 GNOT of deposit that `Reset` gives back), so the call needs a deposit allowance.
+
+Three calls on the Onyx testnet (replace `<addr>` with your address, which is also the token, and `<key>` with the name of your key in `gnokey`):
+
+```
+REALM=gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v7
+CALL="-remote https://rpc.onyx.testnets.gno.land:443 -chainid onyx-1 -gas-fee 30000ugnot -gas-wanted 15000000 -max-deposit 2000000ugnot -broadcast"
+
+# hang level 1 under your address
+gnokey maketx call -pkgpath $REALM -func Hang -args <addr> -args 1 $CALL <key>
+
+# cut rope 0 (then ask the chain about each thing as in "Check a cut yourself")
+gnokey maketx call -pkgpath $REALM -func Cut -args <addr> -args 0 $CALL <key>
+
+# take the rig down and get the deposit back
+gnokey maketx call -pkgpath $REALM -func Reset -args <addr> $CALL <key>
+```
+
+The realm's page on gnoweb has an Actions tab that builds the same three calls in a form, with the same arguments. To read your rig, evaluate `Rig("<addr>")` there or with `gnokey query vm/qeval`.
+
 ## Layout
 
 | Path | What it holds |
@@ -121,7 +143,7 @@ It writes filetests for 200 random riggings (with ghost pairs and hidden holds),
 
 ## Storage
 
-A rig is small on purpose, because the account that hangs it pays for the bytes it stores until the rig is reset. A thing carries no name and no kind: only its slots. Names come from the shape of the level. One hang stores about 4.0 to 7.2 KB depending on the level (4,026 to 7,204 bytes measured over the live runs; at 100 ugnot a byte that is 0.40 to 0.72 GNOT), and `Reset` gives it back, except for a ghost pair a cut has already orphaned (about 0.075 to 0.08 GNOT, kept for good). The deposit comes from the house account that signs for the visitors, not from the visitor.
+A rig is small on purpose, because the account that hangs it pays for the bytes it stores until the rig is reset. A thing carries no name and no kind: only its slots. Names come from the shape of the level. One hang stores about 4.0 to 7.3 KB depending on the level (4,026 to 7,254 bytes measured over the live runs, the top one on level 1 hung by a stranger; at 100 ugnot a byte that is 0.40 to 0.73 GNOT), and `Reset` gives it back, except for a ghost pair a cut has already orphaned (about 0.075 to 0.08 GNOT, kept for good). The deposit comes from the house account that signs for the visitors, not from the visitor.
 
 ## Deploying under a namespace
 

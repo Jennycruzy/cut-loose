@@ -159,6 +159,8 @@ pre.line, code.line { font-family: var(--mono); font-weight: 700; background: va
 .rule { background: var(--paper); border: 2px dashed var(--ink); border-radius: 12px; padding: 8px 12px; margin: 8px 0; font-weight: 600; }
 .running { font-weight: 600; color: var(--teal); margin: 8px 0; }
 .rule:empty { display: none; }
+.lesson { margin: 4px 0 8px; color: var(--ink-soft, #4a3a2a); }
+.lesson:empty { display: none; }
 
 .untie { background: var(--gold); border: 2.5px solid var(--ink); border-radius: 14px; padding: 10px 14px; margin: 10px 0; }
 .untie p { margin: 0 0 8px; }

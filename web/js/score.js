@@ -92,12 +92,14 @@ const WHERE = { ledger: 'ledger', pocket: 'gnome\u2019s pocket', ring: 'key ring
 // another rope still holds, a plain fall. `gone` is everything the chain has
 // deleted so far, `before` the things standing before this cut, `rope` the rope
 // that was cut and `rig` the realm's rig after it.
-export function firedRules(before, gone, rig, rope) {
+export function firedRules(before, gone, rig, rope, wasHeld = null) {
   const h = holds(rig, gone);
   const by = Object.fromEntries(rig.things.map((t) => [t.id, t]));
   const nm = (id) => spoken(by[id].name);
   const left = before.filter((id) => !gone.has(id));
-  const stayed = left.filter((id) => !h.byRope.has(id));
+  // only what this cut changed: a thing a rope still held before the cut and that none holds now.
+  // A pair that was already ropeless from an earlier cut is not this cut's doing.
+  const stayed = left.filter((id) => !h.byRope.has(id) && (!wasHeld || wasHeld.has(id)));
   const out = [];
   const ghosts = stayed.filter((id) => h.ghosts.has(id));
   if (ghosts.length) {
@@ -119,6 +121,18 @@ export function firedRules(before, gone, rig, rope) {
     return [{ title: 'Nothing fell', text: 'Everything still has a hold.' }];
   }
   return out;
+}
+
+// ruleLines are the two lines under a result: what fired on this cut, and what the level
+// teaches. The lesson is left out when it would say the opposite of what happened (the
+// twins of an untied pair are swept like anything else) or when the cut was only the untie.
+export function ruleLines({ level, fired, title, lesson, hideLesson = false }) {
+  const what = fired.map((f) => `${f.title}. ${f.text}`).join(' ');
+  const head = level === 7 ? (fired.length > 1 ? 'The rules that fired' : 'The rule that fired') : (fired.length > 1 ? 'What fired on this cut' : 'What fired on this cut');
+  return {
+    fired: what ? `${head}: ${what}` : '',
+    lesson: level === 7 || hideLesson || !title ? '' : `This level teaches: ${title}. ${lesson}`,
+  };
 }
 
 // firedRule is the first rule that fired, for places that name one.
