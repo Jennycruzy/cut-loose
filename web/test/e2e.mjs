@@ -271,7 +271,7 @@ try {
     check(await page.eval('!document.querySelector("#untiebox").hidden'), 'level 3: the answer offers to untie the twins');
     await sleep(14000);
     await click('#untie');
-    await page.until('document.body.dataset.phase === "call" && document.querySelectorAll("#scene .thing[role=button]").length > 0', 150000);
+    await page.until('document.body.dataset.phase === "call" && document.querySelectorAll("#scene .thing").length > 0', 150000);
     const recordBefore = await page.eval('document.querySelector("#record").textContent');
     const ask1 = await page.eval('document.querySelector("#ask").textContent');
     check(/Untie the twins\. Cut rope \d/.test(ask1), `level 3: the guide says what to cut first: ${ask1.slice(0, 80)}`);
@@ -287,7 +287,9 @@ try {
     await click('#again');
     const ask2 = await page.eval('document.querySelector("#ask").textContent');
     check(/^Now cut rope \d+, the one that holds the /.test(ask2), `level 3: then the rope above them: ${ask2.slice(0, 70)}`);
-    await page.eval(`[...document.querySelectorAll('#scene .thing[role=button]')].filter((g) => /(Tin|Copper) lantern/.test(g.getAttribute('aria-label'))).forEach((g) => g.dispatchEvent(new MouseEvent('click', {bubbles: true})))`);
+    // practice: nothing is asked of the player but to press Cut, and the things are not buttons
+    const practice = await page.eval(`({ buttons: document.querySelectorAll('#scene .thing[role=button]').length, calln: document.querySelector('#calln').textContent, hint: [...document.querySelectorAll('#ask, #calln, #stagecap')].filter((e) => e.getBoundingClientRect().height > 0).map((e) => e.textContent).join(' ') })`);
+    check(practice.buttons === 0 && /Press Cut/.test(practice.calln) && !/Tap the things|will the chain|think will fall/i.test(practice.hint), `level 3: the second untie cut asks for no calls (${practice.buttons} buttons): ${practice.hint.slice(0, 120)}`);
     await sleep(2000);
     await click('#cut');
     await waitDone();
@@ -297,6 +299,8 @@ try {
     check(!/never fall/.test(box2), `level 3: after the twins are swept the box does not say they never fall: ${box2.slice(0, 100)}`);
     check(r2.surprise && /swept them both/.test(r2.note), `level 3: the page says why: ${r2.note.slice(0, 60)}`);
     check(/^Practice cut\. It is not scored/.test(r2.score), `level 3: the second cut of the untie is practice, not scored: ${r2.score}`);
+    const marks2 = await page.eval(`document.querySelectorAll('#scene .callmark').length`);
+    check(marks2 === 0, `level 3: a practice cut shows no marks (${marks2})`);
     const after = await page.eval('({ record: document.querySelector("#record").textContent, running: document.querySelector("#running").textContent })');
     check(after.record === recordBefore, `level 3: the practice cuts left the device record alone ("${after.record.slice(0, 60)}")`);
     check(/practice/.test(after.running) && !/over \d+ cuts?/.test(after.running), `level 3: the running line does not count the practice cuts: ${after.running.slice(0, 80)}`);

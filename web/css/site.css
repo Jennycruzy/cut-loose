@@ -126,6 +126,8 @@ pre.line, code.line { font-family: var(--mono); font-weight: 700; background: va
 @media (max-width: 560px) {
   body[data-phase="call"] #play { position: sticky; bottom: 8px; z-index: 5; box-shadow: 0 -4px 0 var(--ink), 6px 6px 0 var(--ink); padding: 10px 12px; }
   body[data-phase="call"] #ltitle { display: none; }
+  /* the sticky panel would cover this line mid-sentence: the panel says it instead */
+  body[data-phase="call"] #stagecap, body[data-phase="idle"] #stagecap { display: none; }
   body[data-phase="call"] #calln { font-size: 14px; margin: 0 0 8px; font-weight: 600; }
   body[data-phase="call"] #ask { font-size: 16px; margin: 0 0 4px; }
   /* before anything is hung, the Hang button stays on screen under the picture */

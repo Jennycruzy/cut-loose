@@ -24,7 +24,7 @@ export function adopt(levels) {
 export const levelName = (n) => (LEVELS[n] || {}).name || `Level ${n}`;
 export const levelBlurb = (n) => (LEVELS[n] || {}).blurb || '';
 
-// The heading on the game page: "Level 3: The twins", and "Tonight's rigging" for the nightly one.
+// The heading on the game page: "Level 3: The oak barrel", and "Tonight's rigging" for the nightly one.
 export const heading = (n) => (n === 7 ? levelName(7) : `Level ${n}: ${levelName(n)}`);
 
 // spoken is a thing's name as it reads inside a sentence: "the brass lantern".

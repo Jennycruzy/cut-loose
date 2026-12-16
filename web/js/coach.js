@@ -41,7 +41,7 @@ export function untieGuide(rig) {
       cut: [f.loop], holds: [[a, b], [holder, held]], notHolds: [[b, a]],
     },
     step2: {
-      text: `Now cut rope ${f.above}, the one that holds ${nm(held)}. ${Nm(a)} still holds ${nm(b)}, but ${nm(b)} no longer holds ${nm(a)}. What will the chain do with them?`,
+      text: `Now cut rope ${f.above}, the one that holds ${nm(held)}. ${Nm(a)} still holds ${nm(b)}, but ${nm(b)} no longer holds ${nm(a)}. Press Cut to see what the chain does with them.`,
       cut: [f.loop], holds: [[a, b], [holder, held]], notHolds: [[b, a]],
     },
     swept: {

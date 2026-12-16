@@ -132,13 +132,16 @@ export function firedRules(before, gone, rig, rope, wasHeld = null) {
     const hid = (rig.hidden || []).find((x) => x.thing === id);
     out.push({ title: 'Hidden hold', text: `The ${WHERE[hid && hid.where] || 'place on the wall'} still lists the ${nm(id)}, so it stays with no rope above it.` });
   }
-  const cut = rig.ropes.find((r) => r.rope === rope);
-  if (cut && left.includes(cut.to) && h.byRope.has(cut.to)) {
-    out.push({ title: 'Shared hold', text: `The ${nm(cut.to)} lost one rope, but another rope still holds it, so it stays.` });
+  // a thing that lost a rope this cut, because the rope was cut or because the thing above it fell, and that another rope still holds
+  const fellNow = new Set(before.filter((id) => gone.has(id)));
+  const lostOne = left.filter((id) => h.byRope.has(id) && rig.ropes.some((r) => r.to === id && (r.rope === rope || fellNow.has(r.from))));
+  if (lostOne.length) {
+    const names = lostOne.map(nm);
+    out.push({ title: 'Shared hold', text: `The ${names.join(' and the ')} lost one rope, but another rope still holds ${names.length > 1 ? 'them' : 'it'}, so ${names.length > 1 ? 'they stay' : 'it stays'}.` });
   }
   if (!out.length) {
     const fell = before.filter((id) => gone.has(id));
-    if (fell.length) return [{ title: 'Plain fall', text: `Everything that hung only from rope ${rope} fell: ${fell.map(nm).join(', ')}.` }];
+    if (fell.length) return [{ title: 'Plain fall', text: `Once rope ${rope} let go, nothing held these any more, and they fell: ${fell.map(nm).join(', ')}.` }];
     return [{ title: 'Nothing fell', text: 'Everything still has a hold.' }];
   }
   return out;

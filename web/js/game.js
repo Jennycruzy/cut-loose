@@ -190,7 +190,9 @@ function draw() {
       continue;
     }
     const cls = ['thing', S.called.has(t.id) ? 'called' : '', S.ghosts.has(t.id) && S.phase === 'done' ? 'ghosty found' : ''].join(' ');
-    out.push(`<g class="${cls}" data-id="${t.id}" tabindex="0" role="button" aria-pressed="${S.called.has(t.id)}" aria-label="${skin.esc(t.name)}, object ${oidNum(t.id)}">
+    // in the guided untie nothing is called, so a thing is not a button
+    const tap = S.coach ? '' : ` tabindex="0" role="button" aria-pressed="${S.called.has(t.id)}"`;
+    out.push(`<g class="${cls}" data-id="${t.id}"${tap} aria-label="${skin.esc(t.name)}, object ${oidNum(t.id)}">
       <g class="body" style="transform-origin:${n.x}px ${n.y}px"><rect class="hit" x="${n.x - 46}" y="${n.y - 46}" width="92" height="92"/>${skin.thing(t.kind, n, t.name)}</g>
       <g class="tag">${skin.tag(n, sceneLabel(t), (S.ids[t.id] || '') + ' ' + t.name, fs, ll)}</g>${mk}</g>`);
   }
@@ -202,7 +204,7 @@ function draw() {
 function bindScene() {
   document.querySelectorAll('#scene .thing').forEach((el) => {
     const pick = (viaKey) => {
-      if (S.phase !== 'call') return;
+      if (S.phase !== 'call' || S.coach) return;
       const id = Number(el.dataset.id);
       S.called.has(id) ? S.called.delete(id) : S.called.add(id);
       if (S.rig) saveCalls(S.token, S.rig.level, S.rig.seed, S.called);
@@ -255,17 +257,18 @@ function renderCopy() {
     $('#calln').textContent = '';
   } else if (S.phase === 'call' && r) {
     $('#ask').textContent = coachText() || ropeSentence(r) + ' Which things will the chain remove?';
-    $('#calln').textContent = S.coach && S.coach.step === 1
+    $('#calln').textContent = S.coach
       ? untieHints(r.rope).calln
       : S.narrow
-        ? (S.called.size ? `${S.called.size} called` : 'None called yet')
+        // on a phone the line under the picture would sit under the sticky panel, so its words are in the panel
+        ? (S.called.size ? `${S.called.size} called. Tap a rope to pick another.` : 'None called yet. Tap the things you think will fall.') + (S.bare ? ' Object numbers are in the lists below.' : '')
         : S.called.size ? `${S.called.size} called. Tap a rope to cut a different one.` : 'Tap the things you think will fall. Tap a rope to pick another one to cut.';
   }
   $('#stagecap').hidden = S.phase === 'done';
   $('#stagecap').textContent = idle
     ? `Live on ${NET.label}. Hang a level to begin.`
     : S.phase === 'call'
-      ? S.coach && S.coach.step === 1
+      ? S.coach
         ? untieHints(r && r.rope).stagecap
         : `Each tag has the thing\u2019s name${S.bare ? '' : ' and its object number on the chain'}. Tap things you think will fall; tap a rope to pick which one to cut.${S.bare ? ' The object numbers are in the lists under the answer.' : ''}`
       : 'The chain is answering. Each tag will show what it says about its object.';
@@ -583,7 +586,7 @@ function finish({ before, calledNow, goneNow, tx, fresh, rope, wasHeld, coached 
     S.visit = { right: S.visit.right + sc.right, total: S.visit.total + sc.total, cuts: S.visit.cuts + 1 };
     offerBest(S.level, S.rigTotal.right, S.rigTotal.total);
   }
-  if (untying) S.marks = new Map();
+  if (coached) S.marks = new Map(); // a practice cut shows no marks
   const sur = surprise(before, calledNow, S.gone, fresh, wasHeld);
   const fired = firedRules(before, S.gone, fresh, rope, wasHeld);
   setPhase('done');
