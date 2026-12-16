@@ -68,3 +68,10 @@ export function runSection(run, open) {
 }
 
 export { explorerName };
+
+// strandedText says how many pairs of twins the realm holds for good, as the realm counts them.
+export function strandedText(pairs) {
+  if (!Number.isInteger(pairs) || pairs < 0) return '';
+  if (pairs === 0) return 'No ghost pair is stranded on this realm right now. Each one a cut leaves behind stays on the chain for good.';
+  return `Right now this realm holds ${pairs} ${pairs === 1 ? 'ghost pair' : 'ghost pairs'} on the chain for good: twin lanterns that a cut left with nothing above them. The count is read live from the realm.`;
+}

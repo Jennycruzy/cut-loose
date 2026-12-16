@@ -2,7 +2,8 @@
 // Each run names its own network, so its links open that network's pages.
 import { NET, pathLink } from './config.js';
 import { esc } from './skin.js';
-import { runSection } from './receipts.js';
+import { runSection, strandedText } from './receipts.js';
+import { evalJSON } from './chain.js';
 
 const $ = (s) => document.querySelector(s);
 const fmt = (n) => Number(n).toLocaleString('en-US');
@@ -12,6 +13,7 @@ async function main() {
   $('#net').textContent = `on gno.land · ${NET.label}`;
   $('#sourcelink').href = pathLink(NET.realm);
   $('#pkglink').href = pathLink(NET.packagePath);
+  evalJSON('Stranded()').then((j) => { const t = strandedText(j.pairs); if (t) { $('#stranded').textContent = t; $('#stranded').hidden = false; } }).catch(() => {});
   const wide = matchMedia('(min-width: 861px)').matches;
   const jump = [];
   // on a wide screen the run the game plays on is open and older runs are folded

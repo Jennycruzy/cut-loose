@@ -2,19 +2,19 @@
  "file": "r/cutloose/cutloose.gno",
  "lines": [
   {
-   "n": 118,
+   "n": 124,
    "text": "func Cut(cur realm, token string, rope int) {"
   },
   {
-   "n": 128,
+   "n": 134,
    "text": "\tslot := rg.Slot(shape, rope)"
   },
   {
-   "n": 132,
+   "n": 139,
    "text": "\trg.MarkCut(rope)"
   },
   {
-   "n": 133,
+   "n": 140,
    "text": "\t*slot = nil // the one line: let go of this hold"
   }
  ]

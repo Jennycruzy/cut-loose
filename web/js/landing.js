@@ -2,6 +2,8 @@
 // on a chain. It is labelled as a replay, with its block and tx, and its links
 // open the network the cut was recorded on.
 import { NET, netOf, txLink, sourceLink } from './config.js';
+import { evalJSON } from './chain.js';
+import { strandedText } from './receipts.js';
 import { layout } from './layout.js';
 import * as skin from './skin.js';
 import { esc } from './skin.js';
@@ -65,6 +67,7 @@ async function main() {
   $('#netname').textContent = NET.label;
   $('#net').textContent = `on gno.land · ${NET.label}`;
   codeCard().catch(() => {});
+  evalJSON('Stranded()').then((j) => { const t = strandedText(j.pairs); if (t) { $('#stranded').textContent = t; $('#stranded').hidden = false; } }).catch(() => {});
   const data = await (await fetch('data/receipts.json')).json();
   const run = data.runs.find((r) => r.current);
   const recNet = netOf(run.network);
@@ -77,7 +80,7 @@ async function main() {
   let L = layout(SHAPE, narrow);
   svg.setAttribute('viewBox', `0 0 ${L.width} ${L.height}`);
   const cap = $('#replaycap');
-  const label = (extra) => `Replay of a real cut on the ${recNet.label}: block ${fmt(cut.height)} · tx <a href="${txLink(cut.tx, recNet)}" target="_blank" rel="noopener">${cut.tx.slice(0, 8)}…</a>${extra ? ' · ' + extra : ''}`;
+  const label = (extra) => `Replay, not live: a real cut recorded on the ${recNet.label}, block ${fmt(cut.height)} · tx <a href="${txLink(cut.tx, recNet)}" target="_blank" rel="noopener">${cut.tx.slice(0, 8)}…</a>${extra ? ' · ' + extra : ''}`;
   const base = { chosen: null, cut: null, called: new Set(), found: new Set(), ghosty: false, oids };
   const fs = Math.round(Math.max(14.5, 13 / ((svg.getBoundingClientRect().width || L.width) / L.width)) * 10) / 10;
   L = layout(SHAPE, narrow, fs, 12);
@@ -85,21 +88,21 @@ async function main() {
   const draw = (st) => { svg.innerHTML = render(L, { ...base, fs, ...st }); };
   if (reduce()) {
     draw({ cut: 1, found: new Set([1, 2, 3, 4]), ghosty: true });
-    cap.innerHTML = label('the chain still finds both twins');
+    cap.innerHTML = label('the recorded answer: both twins are still found');
     return;
   }
   for (;;) {
     draw({});
-    cap.innerHTML = label('the call: the twins fall');
+    cap.innerHTML = label('someone calls: the twins fall');
     await sleep(1400);
     draw({ chosen: 1, called: new Set([2, 3]) });
     await sleep(1500);
     draw({ cut: 1, called: new Set([2, 3]) });
     for (const h of [cut.height - 2, cut.height - 1]) {
-      cap.innerHTML = `Block ${fmt(h)}. Waiting for the block that holds the cut…`;
+      cap.innerHTML = label(`block ${fmt(h)}, then the block that holds the cut`);
       await sleep(700);
     }
-    cap.innerHTML = `Block ${fmt(cut.height)}. Asking the chain about each object…`;
+    cap.innerHTML = label(`block ${fmt(cut.height)}: the chain is asked about each object`);
     const found = new Set();
     for (const id of [1, 2, 3, 4]) {
       found.add(id);
@@ -107,7 +110,7 @@ async function main() {
       await sleep(550);
     }
     draw({ cut: 1, found, ghosty: true });
-    cap.innerHTML = label('the chain surprised you: both twins are found');
+    cap.innerHTML = label('the chain kept both twins: each is still found');
     await sleep(4200);
   }
 }
