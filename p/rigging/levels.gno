@@ -38,6 +38,20 @@ func LevelShape(level int, seed int64) Shape {
 	panic("unknown level: " + strconv.Itoa(level))
 }
 
+// TwinPairs lists each pair of things that hold each other, once, as
+// {first, second, rope from first to second, rope from second to first}.
+func TwinPairs(s Shape) [][4]int {
+	var out [][4]int
+	for i, r := range s.Ropes {
+		for j, q := range s.Ropes {
+			if r.From == q.To && r.To == q.From && r.From < r.To {
+				out = append(out, [4]int{r.From, r.To, i, j})
+			}
+		}
+	}
+	return out
+}
+
 // HasGhost reports whether cutting the right rope in this shape can leave a
 // ghost pair: two things that hold only each other.
 func HasGhost(s Shape) bool {

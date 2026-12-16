@@ -52,6 +52,13 @@ func Limits() string {
 		`,"ghostLeftToday":` + strconv.Itoa(ghostLeft) + `}`
 }
 
+// Stranded reports how many pairs of twins this realm holds on the chain for
+// good, as JSON: pairs a cut left with nothing above them. They are never
+// untied, so the count only grows.
+func Stranded() string {
+	return `{"pairs":` + strconv.Itoa(stranded) + "}"
+}
+
 // House returns the address that may act on short tokens.
 func House() string {
 	return house.String()

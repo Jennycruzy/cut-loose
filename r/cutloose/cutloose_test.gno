@@ -25,6 +25,7 @@ func fresh(t *testing.T) {
 	pendingHouse = address("")
 	rigs = avl.NewTree()
 	own = avl.NewTree()
+	stranded = 0
 	perToken, perDay, ghostPerDay = 30, 400, 10
 	today, usedTotal, usedGhost = 0, 0, 0
 	setDay(dayOne)
@@ -523,5 +524,26 @@ func TestRenderPages(cur realm, t *testing.T) {
 			!strings.Contains(page, "- Ale keg (keg); also kept in the ledger. Reached.") {
 			t.Fatalf("rig page for %q lists the wrong state:\n%s", p, page)
 		}
+	}
+}
+
+func TestStrandedCountsOnlyOrphanedPairs(cur realm, t *testing.T) {
+	fresh(t)
+	testing.SetRealm(testing.NewUserRealm(houseAddr))
+	Hang(cross(cur), "keynumber1", 3)
+	Cut(cross(cur), "keynumber1", 4) // the spare keg: no pair is left out of reach
+	if stranded != 0 || Stranded() != `{"pairs":0}` {
+		t.Fatal("a cut that leaves the twins reachable strands nothing")
+	}
+	Cut(cross(cur), "keynumber1", 1) // the rope above the twins
+	if stranded != 1 || Stranded() != `{"pairs":1}` {
+		t.Fatal("cutting the rope above the twins strands the pair")
+	}
+	Reset(cross(cur), "keynumber1")
+	Hang(cross(cur), "keynumber1", 3)
+	Cut(cross(cur), "keynumber1", 3) // the loop rope
+	Cut(cross(cur), "keynumber1", 1) // then the rope above: nothing is left to strand
+	if stranded != 1 {
+		t.Fatal("twins that were untied first are swept, not stranded")
 	}
 }

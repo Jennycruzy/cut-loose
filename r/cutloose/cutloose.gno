@@ -33,6 +33,12 @@ var pendingHouse address
 // One rig per key. A key is a short token (house only) or an address.
 var rigs = avl.NewTree()
 
+// stranded counts the ghost pairs this realm has left on the chain for good: a
+// cut that took away the last way to reach a pair of twins that still hold each
+// other. Nothing holds a way to such a pair any more, so it is never untied and
+// the count only grows.
+var stranded int
+
 // Daily budget. The tavern-wide counters apply to the house key only: it pays
 // the deposits of the visitors it hangs for, so it is the one that needs a
 // cap. They reset when the day number changes. A house token's own count is
@@ -129,8 +135,16 @@ func Cut(cur realm, token string, rope int) {
 	if slot == nil {
 		panic("that rope is gone: what held it has already fallen")
 	}
+	reachedBefore := rg.Reached(shape)
 	rg.MarkCut(rope)
 	*slot = nil // the one line: let go of this hold
+	// count the pairs of twins this cut left out of reach
+	reachedAfter := rg.Reached(shape)
+	for _, pair := range rigging.TwinPairs(shape) {
+		if reachedBefore[pair[0]] && !reachedAfter[pair[0]] && !reachedAfter[pair[1]] && !rg.IsCut(pair[2]) && !rg.IsCut(pair[3]) {
+			stranded++
+		}
+	}
 	chain.Emit("Cut",
 		"token", token,
 		"level", strconv.Itoa(rg.Level),
