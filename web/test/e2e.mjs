@@ -408,7 +408,7 @@ try {
   // first, and hanging a new rig over the held one leaves nothing of the old one on the page
   async function playReturning(w, h, mobile) {
     await sleep(14000);
-    await page.open(base + '/app/#level=2', w, h, mobile);
+    await page.open(base + '/app/?v=a#level=2', w, h, mobile); // a new query makes every open a real page load, not a hash change
     await page.until('document.body.dataset.phase === "idle" && document.querySelectorAll("#scene .thing").length > 0', 30000);
     await click('#start');
     await page.until('document.querySelectorAll("#scene .thing[role=button]").length > 0', 150000);
@@ -417,7 +417,7 @@ try {
     await waitDone();
     await sleep(6000);
     // 1. a deep link to another level wins over the held rig
-    await page.open(base + '/app/#level=7', w, h, mobile);
+    await page.open(base + '/app/?v=b#level=7', w, h, mobile);
     await page.until('document.querySelectorAll("#scene .thing").length > 0', 60000);
     await sleep(1500);
     let st = await page.eval(`({ phase: document.body.dataset.phase, h1: document.querySelector('h1').textContent, preview: document.querySelector('#scene').classList.contains('preview'), wait: document.querySelector('#wait').textContent, hash: location.hash })`);
@@ -433,7 +433,7 @@ try {
     await waitDone();
     await sleep(6000);
     // 3. the same link as the held level picks the rig up; a link followed on the open page shows that level
-    await page.open(base + '/app/#level=7', w, h, mobile);
+    await page.open(base + '/app/?v=c#level=7', w, h, mobile);
     await page.until('document.body.dataset.phase === "call" && document.querySelectorAll("#scene .thing").length > 0', 90000).catch(() => {});
     st = await page.eval(`({ phase: document.body.dataset.phase, wait: document.querySelector('#wait').textContent })`);
     if (st.phase === 'call') check(/Picked up your rigging/.test(st.wait), `returning visitor: the link to the held level picks the rig up ("${st.wait}")`);
@@ -447,6 +447,13 @@ try {
 
   await page.open(base + '/app/', 390, 844, true);
   await page.eval('localStorage.clear()');
+  if (process.env.ONLY === 'returning') {
+    await playReturning(390, 844, true);
+    log(`\n${failures ? failures + ' check(s) failed' : 'All checks passed'}`);
+    writeFileSync(`${out}/web-check-returning.md`, lines.join('\n') + '\n');
+    chrome.kill();
+    process.exit(failures ? 1 : 0);
+  }
   for (const n of (process.env.LEVELS || '1,2,3,4,5,6,7').split(',').map(Number)) {
     await playLevel(n, 390, 844, true, [1, 4, 7].includes(n));
   }
