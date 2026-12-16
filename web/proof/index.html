@@ -5,7 +5,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shrikhand&family=Jost:wght@400;600;700&family=Courier+Prime:wght@700&display=swap" rel="stylesheet">
 <title>Proof · Cut Loose</title>
-<meta name="description" content="Every rule of Cut Loose run live on the Onyx testnet, with its transaction, block and the chain's found and not-found answers.">
+<meta name="description" content="Every rule of Cut Loose run live on gno.land, with its transaction, block and the chain's found and not-found answers.">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../css/site.css">
 <link rel="stylesheet" href="../css/proof.css">
@@ -18,11 +18,9 @@
 </header>
 <main id="main" class="poster">
   <h1>Every rule, run on the chain</h1>
-  <p class="lede">Each card is a real run on the <span id="netname">Onyx testnet</span>: a rig hung, one rope cut, then the chain asked about every object by its number. <b>Found</b> means the object is still stored. <b>Not found</b> means the chain deleted it.</p>
-  <section aria-labelledby="deploy-h"><h2 id="deploy-h">Where it lives</h2><div class="cards" id="deploys"></div></section>
-  <section aria-labelledby="rules-h"><h2 id="rules-h">Every rule, one level each</h2><p class="lede">A fresh run of each rule on the second deploy (v1), the realm the game plays on. The node's own record of a transaction opens first; the explorer can take a while to show a new block.</p><div class="cards" id="rules"></div></section>
-  <section aria-labelledby="rules0-h"><h2 id="rules0-h">The same rules on the first deploy (v0)</h2><p class="lede">The first runs, on the first deploy, which stays on the chain as it was.</p><div class="cards" id="rules0"></div></section>
-  <section aria-labelledby="more-h"><h2 id="more-h">Refusals and two at once (first deploy)</h2><div class="cards" id="more"></div></section>
+  <p class="lede">Each run is real: a rig hung, one rope cut, then the chain asked about every object by its number. <b>Found</b> means the object is still stored. <b>Not found</b> means the chain deleted it. Each run names its own network, and its links open that network's pages.</p>
+  <nav class="jump" id="jump" aria-label="Jump to a run"></nav>
+  <div id="runs"></div>
   <section aria-labelledby="tests-h"><h2 id="tests-h">Tests</h2><div class="cards" id="tests"></div></section>
 </main>
 <footer class="foot"><a href="../app/">Play</a><a id="sourcelink" href="#" rel="noopener">Realm source on gnoweb</a><a id="pkglink" href="#" rel="noopener">Package source on gnoweb</a><a href="../">About</a></footer>

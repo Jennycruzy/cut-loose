@@ -15,3 +15,22 @@
 .big { font-family: var(--display); font-size: 34px; color: var(--red); line-height: 1; margin: 0; }
 .cards .card p { margin: 6px 0; }
 @media (max-width: 860px) { .cards { grid-template-columns: minmax(0, 1fr); } }
+
+/* folded runs and rules: a short page, opened one card at a time */
+.jump { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+.jump a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; background: var(--cream); border: 2.5px solid var(--ink); border-radius: 999px; font-weight: 600; text-decoration: none; }
+details.run > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 10px; min-height: 48px; }
+details.run > summary::-webkit-details-marker { display: none; }
+details.run > summary h2 { display: block; margin: 0; font-size: clamp(22px, 2.6vw, 32px); }
+details.run > summary::before { content: "+"; display: inline-grid; place-items: center; flex: 0 0 34px; width: 34px; height: 34px; background: var(--gold); border: 2.5px solid var(--ink); border-radius: 50%; font-family: var(--mono); font-weight: 700; }
+details.run[open] > summary::before { content: "\2212"; }
+details.run > .cards { margin-top: 14px; }
+.folds { gap: 12px; }
+details.fold { padding: 0; }
+details.fold > summary { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; cursor: pointer; padding: 14px 18px; min-height: 48px; list-style: none; }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary .h3 { font-family: var(--display); font-size: 22px; color: var(--red); }
+details.fold > summary .rulename { font-weight: 600; font-size: 15px; }
+details.fold > :not(summary) { margin-left: 18px; margin-right: 18px; }
+details.fold[open] { padding-bottom: 14px; }
+details.fold[open] > summary { border-bottom: 2px dashed var(--ink); margin-bottom: 8px; }

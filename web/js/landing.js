@@ -1,6 +1,7 @@
 // The landing page: a looping replay of a real ghost-pair cut that was recorded
-// on the Onyx testnet. It is labelled as a replay, with its block and tx.
-import { NET, txLink, sourceLink } from './config.js';
+// on a chain. It is labelled as a replay, with its block and tx, and its links
+// open the network the cut was recorded on.
+import { NET, netOf, txLink, sourceLink } from './config.js';
 import { layout } from './layout.js';
 import * as skin from './skin.js';
 import { esc } from './skin.js';
@@ -41,7 +42,7 @@ function render(L, st) {
     if (t.kind === 'hook') continue;
     const n = L.nodes[t.id];
     const cls = ['thing', st.called.has(t.id) ? 'called' : '', st.found.has(t.id) ? 'found' : '', st.ghosty && (t.id === 2 || t.id === 3) ? 'ghosty' : ''].join(' ');
-    out.push(`<g class="${cls}" aria-hidden="true"><g class="body" style="transform-origin:${n.x}px ${n.y}px">${skin.thing(t.kind, n)}</g><g class="tag">${skin.tag(n, '#' + st.oids[t.id], 'replay', st.fs, 4)}</g></g>`);
+    out.push(`<g class="${cls}" aria-hidden="true"><g class="body" style="transform-origin:${n.x}px ${n.y}px">${skin.thing(t.kind, n)}</g><g class="tag">${skin.tag(n, `${t.kind} #${st.oids[t.id]}`, 'replay', st.fs, 12)}</g></g>`);
   }
   return out.join('');
 }
@@ -61,9 +62,13 @@ async function codeCard() {
 
 async function main() {
   $('#sourcelink').href = sourceLink('realm');
+  $('#netname').textContent = NET.label;
+  $('#net').textContent = `on gno.land · ${NET.label}`;
   codeCard().catch(() => {});
   const data = await (await fetch('data/receipts.json')).json();
-  const rule = data.rules.find((r) => r.id === 'ghost');
+  const run = data.runs.find((r) => r.current);
+  const recNet = netOf(run.network);
+  const rule = run.rules.find((r) => r.id === 'ghost');
   const cut = rule.steps.find((s) => s.call === 'Cut');
   const oids = {};
   for (const t of SHAPE.things) if (rule.things[t.name]) oids[t.id] = rule.things[t.name].split(':')[1];
@@ -72,10 +77,10 @@ async function main() {
   let L = layout(SHAPE, narrow);
   svg.setAttribute('viewBox', `0 0 ${L.width} ${L.height}`);
   const cap = $('#replaycap');
-  const label = (extra) => `Replay of a real cut on the ${NET.label}: block ${fmt(cut.height)} · tx <a href="${txLink(cut.tx)}" target="_blank" rel="noopener">${cut.tx.slice(0, 8)}…</a>${extra ? ' · ' + extra : ''}`;
+  const label = (extra) => `Replay of a real cut on the ${recNet.label}: block ${fmt(cut.height)} · tx <a href="${txLink(cut.tx, recNet)}" target="_blank" rel="noopener">${cut.tx.slice(0, 8)}…</a>${extra ? ' · ' + extra : ''}`;
   const base = { chosen: null, cut: null, called: new Set(), found: new Set(), ghosty: false, oids };
   const fs = Math.round(Math.max(14.5, 13 / ((svg.getBoundingClientRect().width || L.width) / L.width)) * 10) / 10;
-  L = layout(SHAPE, narrow, fs, 4);
+  L = layout(SHAPE, narrow, fs, 12);
   svg.setAttribute('viewBox', `0 0 ${L.width} ${L.height}`);
   const draw = (st) => { svg.innerHTML = render(L, { ...base, fs, ...st }); };
   if (reduce()) {

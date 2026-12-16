@@ -1,48 +1,30 @@
-// The receipts page, drawn from data/receipts.json: real runs on the testnet.
-import { NET, txLink, recordLink, pathLink } from './config.js';
+// The receipts page, drawn from data/receipts.json: real runs on the chains.
+// Each run names its own network, so its links open that network's pages.
+import { NET, pathLink } from './config.js';
 import { esc } from './skin.js';
-import { heading } from './names.js';
+import { runSection } from './receipts.js';
 
 const $ = (s) => document.querySelector(s);
 const fmt = (n) => Number(n).toLocaleString('en-US');
-const link = (hash) => `<a href="${txLink(hash)}" target="_blank" rel="noopener">${esc(hash.slice(0, 10))}…</a>`;
-// a new block can take a while to reach the explorer, so the second deploy's receipts also link the node's own record
-const freshLink = (hash) => `<a href="${recordLink(hash)}" target="_blank" rel="noopener">${esc(hash.slice(0, 10))}…</a> (<a href="${txLink(hash)}" target="_blank" rel="noopener">explorer</a>)`;
-
-function stepLine(s, fresh) {
-  const arg = s.call === 'Reset' ? '' : `, ${s.call === 'Hang' ? 'level' : 'rope'} ${s.arg}`;
-  const store = s.storage < 0 ? `${fmt(-s.storage)} bytes freed` : `${fmt(s.storage)} bytes stored`;
-  return `<li>${s.call}${arg} · block ${fmt(s.height)} · ${store} · tx ${(fresh ? freshLink : link)(s.tx)}</li>`;
-}
-
-function chips(answer) {
-  return Object.entries(answer.result)
-    .map(([name, v]) => `<span class="chip ${v === 'found' ? '' : 'gone'}">${esc(name)} <small>${v === 'found' ? 'found' : 'not found'}</small></span>`)
-    .join('');
-}
-
-function ruleCard(r, fresh) {
-  const answers = r.answers.map((a) => `<p class="mono">After cutting rope ${a.rope}, the chain says:</p><div class="chips">${chips(a)}</div>`).join('');
-  const ids = Object.entries(r.things).map(([n, id]) => `${esc(n)} #${esc(id.split(':')[1])}`).join(' · ');
-  return `<article class="card"><h3>${esc(heading(r.level))}</h3><p class="lesson">The rule it shows: ${esc(r.title)}. ${esc(r.lesson)}</p>
-    <ul class="steps">${r.steps.map((s) => stepLine(s, fresh)).join('')}</ul>${answers}<p class="mono">Objects: ${ids}</p><p class="note">${esc(r.note)}</p></article>`;
-}
 
 async function main() {
   const data = await (await fetch('../data/receipts.json')).json();
   $('#net').textContent = `on gno.land · ${NET.label}`;
-  $('#netname').textContent = NET.label;
   $('#sourcelink').href = pathLink(NET.realm);
   $('#pkglink').href = pathLink(NET.packagePath);
-  const deployCard = (d, label, fresh) => `<article class="card"><h3>${esc(d.name)}, ${esc(label)}</h3><p class="mono">${esc(d.path)}</p><p class="mono">Block ${fmt(d.height)} · tx ${(fresh ? freshLink : link)(d.tx)}</p><p><a href="${pathLink(d.path)}" target="_blank" rel="noopener">Read the source on gnoweb</a></p></article>`;
-  $('#deploys').innerHTML = data.v1.deploys.map((d) => deployCard(d, 'second deploy (v1), the one the game plays on', true)).join('') +
-    data.deploys.map((d) => deployCard(d, 'first deploy (v0)', false)).join('');
-  $('#rules').innerHTML = data.v1.rules.map((r) => ruleCard(r, true)).join('');
-  $('#rules0').innerHTML = data.rules.map((r) => ruleCard(r, false)).join('');
-  const refused = data.refusals.map((r) => `<li>${esc(r.what)}: <b>${esc(r.message)}</b></li>`).join('');
-  const sim = data.simultaneous[0];
-  $('#more').innerHTML = `<article class="card"><h3>Refusals (first deploy)</h3><p class="lesson">The realm and the relay say no out loud.</p><ul class="steps">${refused}</ul></article>
-    <article class="card"><h3>Two cuts at once (first deploy)</h3><p class="lesson">Two visitors cut in the same moment.</p><ul class="steps">${sim.tx.map((t, i) => `<li>Cut · block ${fmt(sim.heights[i])} · tx ${link(t)}</li>`).join('')}</ul><p class="note">Both went through. One queue signs every transaction, so they land in order and the account never clashes.</p></article>`;
+  const wide = matchMedia('(min-width: 861px)').matches;
+  const jump = [];
+  // on a wide screen the run the game plays on is open and older runs are folded
+  // away; on a phone every run and every rule is folded, so the page is short
+  $('#runs').innerHTML = data.runs
+    .map((run) => {
+      const s = runSection(run, wide && run.current);
+      jump.push(`<a href="#run-${esc(run.id)}">${esc(s.title.replace(': the one the game plays on', ''))}</a>`);
+      return `<section id="run-${esc(run.id)}" aria-labelledby="h-${esc(run.id)}"><details class="run"${run.current && wide ? ' open' : ''}><summary><h2 id="h-${esc(run.id)}">${esc(s.title)}</h2></summary>${s.body}</details></section>`;
+    })
+    .join('');
+  jump.push('<a href="#tests-h">Tests</a>');
+  $('#jump').innerHTML = jump.join('');
   const t = data.tests;
   $('#tests').innerHTML = `<article class="card"><h3>Realm and package</h3><p class="big">${t.unit + t.filetests}</p><p>${t.unit} unit tests and ${t.filetests} filetests that run in the Gno VM and check the store log of every rule and every refusal.</p></article>
     <article class="card"><h3>The VM decides</h3><p class="big">${fmt(t.agreementRigs)} of ${fmt(t.agreementRigs)}</p><p>Random riggings agree with the page's prediction, plus ${esc(t.agreementLevels)}: ${fmt(t.agreementCuts)} single-rope cuts, ${fmt(t.agreementDeleted)} objects deleted by the VM, every one as predicted.</p></article>
