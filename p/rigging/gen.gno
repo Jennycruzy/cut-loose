@@ -88,10 +88,10 @@ func Generate(seed int64, opts Options) Shape {
 		id := len(s.Things)
 		kind := bodyKinds[r.n(len(bodyKinds))]
 		name := nameFor(id, kind)
-		for taken[name] {
+		for taken[firstWord(name)] {
 			name = adjectives[r.n(len(adjectives))] + " " + kind
 		}
-		taken[name] = true
+		taken[firstWord(name)] = true
 		return add(kind, name)
 	}
 
@@ -136,10 +136,10 @@ func Generate(seed int64, opts Options) Shape {
 			// two lanterns like any others: nothing in the names says they hold each other
 			pick := func() string {
 				name := adjectives[r.n(len(adjectives))] + " " + KindLantern
-				for taken[name] {
+				for taken[firstWord(name)] {
 					name = adjectives[r.n(len(adjectives))] + " " + KindLantern
 				}
-				taken[name] = true
+				taken[firstWord(name)] = true
 				return name
 			}
 			nameA = pick()
@@ -181,6 +181,17 @@ func Generate(seed int64, opts Options) Shape {
 		}
 	}
 	return s
+}
+
+// firstWord is the adjective of a name: no two things in a rigging share one,
+// so a short tag never reads the same as another.
+func firstWord(name string) string {
+	for i := 0; i < len(name); i++ {
+		if name[i] == ' ' {
+			return name[:i]
+		}
+	}
+	return name
 }
 
 // holds reports whether a rope from p to child already exists.

@@ -681,3 +681,20 @@ func TestDrawKeepsRopeNumbersApart(t *testing.T) {
 		}
 	}
 }
+
+func TestNoTwoThingsShareAnAdjective(t *testing.T) {
+	for seed := 0; seed < 400; seed++ {
+		s := Generate(int64(seed), Options{Ghost: true, Hidden: true, Shared: true, Plain: true})
+		seen := map[string]bool{}
+		for _, d := range s.Things {
+			if d.Kind == KindHook {
+				continue
+			}
+			w := firstWord(d.Name)
+			if seen[w] {
+				t.Fatalf("seed %d: two things start with %s", seed, w)
+			}
+			seen[w] = true
+		}
+	}
+}
