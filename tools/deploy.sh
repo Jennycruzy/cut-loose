@@ -166,6 +166,6 @@ if [ "$house" != "$ns" ]; then say "the house is not the deploy key; this realm 
 #   1. Raise the house ghost cap. Every visitor plays through the house key, so
 #      the default of 10 ghost levels a day is shared by all of them. A reset
 #      gives the whole deposit of a hang back, so a higher cap costs only fees:
-#        gnokey maketx call ... -pkgpath "$rlmpath" -func SetLimits -args 30 -args 600 -args 40
+#        gnokey maketx call ... -pkgpath "$rlmpath" -func SetLimits -args 30 -args 400 -args 60
 #   2. Give the relay the new realm path and a daily budget that fits the plays
 #      expected: about 0.09 of a coin per play in fees (hang, cut, reset).
