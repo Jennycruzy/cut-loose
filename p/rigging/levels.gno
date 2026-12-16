@@ -27,7 +27,7 @@ func LevelShape(level int, seed int64) Shape {
 	case 6:
 		return levelMixedTwo()
 	case NightlyLevel:
-		s := Generate(seed, Options{Ghost: true, Hidden: true, Shared: true})
+		s := Generate(seed, Options{Ghost: true, Hidden: true, Shared: true, Plain: true})
 		s.Level = NightlyLevel
 		s.Name = "Tonight’s rigging"
 		s.Blurb = "A new rigging every night, with more than one rule in it. Call what falls."

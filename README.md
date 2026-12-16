@@ -4,7 +4,7 @@ Cut one rope, and gno.land decides what falls. This program has no delete code: 
 
 ## What it is
 
-Lanterns, barrels and a chandelier hang in the rafters of a tavern, each on a rope from a hook or from another thing. `Cut` lets go of one rope. It runs one line, `*slot = nil`, and nothing else. When the transaction ends, the Gno VM deletes every stored object that nothing holds any more.
+Lanterns, barrels and a chandelier hang in the rafters of a tavern, each on a rope from a hook or from another thing. `Cut` lets go of one rope. The only line in it that lets go of a hold is `*slot = nil`; the program has no delete code. When the transaction ends, the Gno VM deletes every stored object that nothing holds any more.
 
 You are asked to call the drop before you cut: which things will fall? Four things you can get wrong:
 
@@ -55,7 +55,7 @@ Earlier deploys stay on Onyx as they were: [`cutloose/v3`](https://onyx.testnets
 
 ## Why this only works on gno.land
 
-A Gno realm keeps its state as stored objects, and the chain collects them by hold counts when each transaction ends: an object that nothing holds any more is deleted, and so is what only it held. That is why `Cut` can be one line that lets go of a reference and never calls a delete. On a chain like Ethereum, contract storage is only ever cleared by code that writes to it, so letting go of a reference frees nothing and there is no sweep to predict. The same rule also explains the surprises in this game: two things that hold only each other keep each other alive (a cycle is never reached), and a thing kept in a slice, an avl tree or a map stays while that container holds it.
+A Gno realm keeps its state as stored objects, and the chain collects them by hold counts when each transaction ends: an object that nothing holds any more is deleted, and so is what only it held. That is why `Cut` can let go of a reference with one assignment and never call a delete. On a chain like Ethereum, contract storage is only ever cleared by code that writes to it, so letting go of a reference frees nothing and there is no sweep to predict. The same rule also explains the surprises in this game: two things that hold only each other keep each other alive (a cycle is never reached), and a thing kept in a slice, an avl tree or a map stays while that container holds it.
 
 ## Check a cut yourself
 

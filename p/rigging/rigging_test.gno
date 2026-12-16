@@ -293,8 +293,13 @@ func TestNightlyShapesAreValidAndLoopFree(t *testing.T) {
 		if !shared {
 			t.Fatalf("day %d: the nightly rigging must hold a thing on two ropes", day)
 		}
-		if len(s.Hidden) == 0 {
-			t.Fatalf("day %d: the nightly rigging has no hidden hold", day)
+		if len(s.Hidden) < 2 {
+			t.Fatalf("day %d: the nightly rigging keeps fewer than two things in a place", day)
+		}
+		for _, d := range s.Things {
+			if strings.Contains(d.Name, "Twin") || strings.Contains(d.Name, "twin") {
+				t.Fatalf("day %d: %s gives the ghost pair away", day, d.Name)
+			}
 		}
 	}
 }
@@ -567,8 +572,11 @@ func TestDraw(t *testing.T) {
 	if !strings.HasPrefix(svg, "<svg ") || !strings.HasSuffix(svg, "</svg>") {
 		t.Fatal("not an svg")
 	}
-	if strings.Count(svg, "<circle") != len(s.Things) || strings.Count(svg, "<line") != len(s.Ropes) {
-		t.Fatal("one circle per thing and one line per rope")
+	if strings.Count(svg, "<circle") != len(s.Things) || strings.Count(svg, "<line")+strings.Count(svg, "<path") != len(s.Ropes) {
+		t.Fatal("one circle per thing and one line or curve per rope")
+	}
+	if strings.Count(svg, "<path") != 2 {
+		t.Fatal("the two ropes of a twin loop are two curves")
 	}
 	if strings.Count(svg, "stroke-dasharray=\"4 5\"") != 1 {
 		t.Fatal("exactly one cut rope is dashed")
@@ -624,5 +632,52 @@ func TestUntieBreaksReachedLoops(t *testing.T) {
 	rg.Untie(s)
 	if a[0] == nil || b[0] == nil {
 		t.Fatal("untie can not reach a pair that no hold leads to")
+	}
+}
+
+func TestDrawShowsPlacesAndListsOnlyAfterACut(t *testing.T) {
+	s := LevelShape(4, 0)
+	before := Draw(s, 0, nil)
+	if !strings.Contains(before, ">ledger</text>") || strings.Contains(before, "stroke-dasharray=\"2 5\"") {
+		t.Fatal("before a cut the ledger is drawn and nothing says what it keeps")
+	}
+	after := Draw(s, 1<<1, nil)
+	if strings.Count(after, "stroke-dasharray=\"2 5\"") != 1 {
+		t.Fatal("after a cut a dotted line runs to the ale keg")
+	}
+	if !strings.Contains(Draw(LevelShape(6, 0), 0, nil), ">key ring</text>") {
+		t.Fatal("level 6 draws its key ring")
+	}
+}
+
+// no two rope numbers on a drawing sit on top of each other
+func TestDrawKeepsRopeNumbersApart(t *testing.T) {
+	for l := 1; l <= MaxLevel; l++ {
+		svg := Draw(LevelShape(l, 20803), 0, nil)
+		type pt struct{ x, y int }
+		var seen []pt
+		for _, part := range strings.Split(svg, "<text x=\"")[1:] {
+			if !strings.Contains(part, "text-anchor=\"middle\" fill=\"#a89268\"") {
+				continue
+			}
+			xe := strings.Index(part, "\"")
+			x, _ := strconv.Atoi(part[:xe])
+			ye := strings.Index(part, "y=\"")
+			rest := part[ye+3:]
+			y, _ := strconv.Atoi(rest[:strings.Index(rest, "\"")])
+			for _, q := range seen {
+				dx, dy := x-q.x, y-q.y
+				if dx < 0 {
+					dx = -dx
+				}
+				if dy < 0 {
+					dy = -dy
+				}
+				if dx < 12 && dy < 12 {
+					t.Fatalf("level %d: two rope numbers at %d,%d and %d,%d", l, x, y, q.x, q.y)
+				}
+			}
+			seen = append(seen, pt{x, y})
+		}
 	}
 }

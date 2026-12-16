@@ -126,9 +126,42 @@ func LevelJSON(s Shape) string {
 	return b.String()
 }
 
+// placeLabel is how a place that keeps things reads on the drawing.
+func placeLabel(where string) string {
+	if where == WhereRing {
+		return "key ring"
+	}
+	return where
+}
+
+// wheres lists the places a shape keeps things in, once each, in the order the
+// shape lists them.
+func wheres(s Shape) []string {
+	var out []string
+	for _, h := range s.Hidden {
+		seen := false
+		for _, w := range out {
+			if w == h.Where {
+				seen = true
+			}
+		}
+		if !seen {
+			out = append(out, h.Where)
+		}
+	}
+	return out
+}
+
 // Layout places each thing of a shape on a grid by its depth below the hooks.
-// It returns x and y in a 640 wide drawing, and the drawing height.
+// It returns x and y in a 640 wide drawing, and the drawing height. The places
+// that keep things hang on the hook row, after the hooks.
 func Layout(s Shape) (xs, ys []int, height int) {
+	xs, ys, _, height = layoutAll(s)
+	return xs, ys, height
+}
+
+// layoutAll also returns the x of each place, in the order of wheres.
+func layoutAll(s Shape) (xs, ys, px []int, height int) {
 	n := len(s.Things)
 	depth := make([]int, n)
 	for i := range depth {
@@ -164,33 +197,131 @@ func Layout(s Shape) (xs, ys []int, height int) {
 	for i := 0; i < n; i++ {
 		rows[depth[i]] = append(rows[depth[i]], i)
 	}
+	ws := wheres(s)
 	xs = make([]int, n)
 	ys = make([]int, n)
 	for d, row := range rows {
+		count := len(row)
+		if d == 0 {
+			count += len(ws)
+		}
 		for k, id := range row {
-			xs[id] = (k + 1) * 640 / (len(row) + 1)
+			xs[id] = (k + 1) * 640 / (count + 1)
 			ys[id] = 50 + d*90
 		}
+		if d == 0 {
+			for k := range ws {
+				px = append(px, (len(row)+k+1)*640/(count+1))
+			}
+		}
 	}
-	return xs, ys, 100 + maxd*90
+	return xs, ys, px, 100 + maxd*90
 }
 
-// Draw draws a shape as an SVG: hooks along the top, things on ropes below.
-// Ropes in `cut` are drawn dashed. A thing not in `reached` is drawn faded.
+// partner returns the rope that runs the other way between the same two
+// things, or -1.
+func partner(s Shape, i int) int {
+	for j, q := range s.Ropes {
+		if q.From == s.Ropes[i].To && q.To == s.Ropes[i].From {
+			return j
+		}
+	}
+	return -1
+}
+
+type spot struct{ x, y int }
+
+// Draw draws a shape as an SVG: hooks along the top, things on ropes below,
+// and the places that keep things (a ledger, a pocket, a key ring) beside the
+// hooks. Ropes in `cut` are drawn dashed. A thing not in `reached` is drawn
+// faded. Two things that hold each other are drawn as two curves. Once a rope
+// has been cut (cut is not zero) dotted lines run from each place to the things
+// it keeps; before that the places are drawn alone.
 func Draw(s Shape, cut uint64, reached []bool) string {
-	xs, ys, h := Layout(s)
+	xs, ys, px, h := layoutAll(s)
+	ws := wheres(s)
 	var b strings.Builder
 	b.WriteString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 ` + strconv.Itoa(h) + `" width="640" height="` + strconv.Itoa(h) + `" font-family="Georgia,serif" font-size="11">`)
 	b.WriteString(`<rect width="640" height="` + strconv.Itoa(h) + `" fill="#1b1410"/>`)
+	// the dotted lines from a place to what it keeps, told only after a cut
+	if cut != 0 {
+		for _, hd := range s.Hidden {
+			for k, w := range ws {
+				if w == hd.Where {
+					b.WriteString(`<line x1="` + strconv.Itoa(px[k]) + `" y1="67" x2="` + strconv.Itoa(xs[hd.Thing]) + `" y2="` + strconv.Itoa(ys[hd.Thing]-14) + `" stroke="#d9a441" stroke-width="2" stroke-dasharray="2 5"/>`)
+				}
+			}
+		}
+	}
+	var placed []spot
+	free := func(p spot) bool {
+		for _, q := range placed {
+			dx, dy := p.x-q.x, p.y-q.y
+			if dx < 0 {
+				dx = -dx
+			}
+			if dy < 0 {
+				dy = -dy
+			}
+			if dx < 22 && dy < 15 {
+				return false
+			}
+		}
+		for i := range s.Things {
+			dx, dy := p.x-xs[i], p.y-ys[i]
+			if dx < 0 {
+				dx = -dx
+			}
+			if dy < 0 {
+				dy = -dy
+			}
+			if dx < 20 && dy < 20 {
+				return false
+			}
+		}
+		return true
+	}
 	for i, rp := range s.Ropes {
 		stroke := `stroke="#c9a66b" stroke-width="2"`
 		if cut&(uint64(1)<<uint(i)) != 0 {
 			stroke = `stroke="#a33" stroke-width="2" stroke-dasharray="4 5"`
 		}
-		b.WriteString(`<line x1="` + strconv.Itoa(xs[rp.From]) + `" y1="` + strconv.Itoa(ys[rp.From]) + `" x2="` + strconv.Itoa(xs[rp.To]) + `" y2="` + strconv.Itoa(ys[rp.To]) + `" ` + stroke + `/>`)
-		mx := (xs[rp.From] + xs[rp.To]) / 2
-		my := (ys[rp.From] + ys[rp.To]) / 2
-		b.WriteString(`<text x="` + strconv.Itoa(mx+5) + `" y="` + strconv.Itoa(my) + `" fill="#a89268" stroke="#1b1410" stroke-width="3" paint-order="stroke">` + strconv.Itoa(i) + `</text>`)
+		x1, y1, x2, y2 := xs[rp.From], ys[rp.From], xs[rp.To], ys[rp.To]
+		side := 0 // a rope of a loop bends to one side, its partner to the other
+		if partner(s, i) >= 0 {
+			side = 1
+			if rp.From > rp.To {
+				side = -1
+			}
+		}
+		at := func(t int) spot { // t in per cent along the rope
+			if side == 0 {
+				return spot{x1 + (x2-x1)*t/100, y1 + (y2-y1)*t/100}
+			}
+			cx, cy := (x1+x2)/2+side*76, (y1+y2)/2 // the control point sits twice as far out as the curve does
+			u := 100 - t
+			return spot{(u*u*x1 + 2*u*t*cx + t*t*x2) / 10000, (u*u*y1 + 2*u*t*cy + t*t*y2) / 10000}
+		}
+		if side == 0 {
+			b.WriteString(`<line x1="` + strconv.Itoa(x1) + `" y1="` + strconv.Itoa(y1) + `" x2="` + strconv.Itoa(x2) + `" y2="` + strconv.Itoa(y2) + `" ` + stroke + `/>`)
+		} else {
+			cx, cy := (x1+x2)/2+side*76, (y1+y2)/2
+			b.WriteString(`<path d="M` + strconv.Itoa(x1) + ` ` + strconv.Itoa(y1) + ` Q` + strconv.Itoa(cx) + ` ` + strconv.Itoa(cy) + ` ` + strconv.Itoa(x2) + ` ` + strconv.Itoa(y2) + `" fill="none" ` + stroke + `/>`)
+		}
+		// the rope number goes where it covers no other number and no thing
+		pos := at(50)
+		for _, t := range []int{50, 40, 60, 30, 70, 25, 75} {
+			if p := at(t); free(p) {
+				pos = p
+				break
+			}
+		}
+		placed = append(placed, pos)
+		b.WriteString(`<text x="` + strconv.Itoa(pos.x+4) + `" y="` + strconv.Itoa(pos.y+4) + `" text-anchor="middle" fill="#a89268" stroke="#1b1410" stroke-width="3" paint-order="stroke">` + strconv.Itoa(i) + `</text>`)
+	}
+	for k, w := range ws {
+		b.WriteString(`<rect x="` + strconv.Itoa(px[k]-30) + `" y="33" width="60" height="34" rx="8" fill="#4a3b2a" stroke="#c9a66b" stroke-width="2"/>`)
+		b.WriteString(`<text x="` + strconv.Itoa(px[k]) + `" y="55" text-anchor="middle" fill="#e8dcc5">` + placeLabel(w) + `</text>`)
 	}
 	for i, d := range s.Things {
 		fill := `fill="#d9a441"`

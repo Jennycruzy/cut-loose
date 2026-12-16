@@ -101,7 +101,7 @@ func renderHome() string {
 	day := time.Now().Unix() / 86400
 	out := "# Cut Loose\n\n" +
 		"Cut one rope, and gno.land decides what falls. This program has no delete code: the chain sweeps away whatever nothing holds any more.\n\n" +
-		"Things hang from hooks and from each other. `Cut` lets go of one rope and does nothing else. At the end of the transaction the chain removes every object that nothing holds, keeps one that still has a second hold, and keeps whatever is still held.\n\n" +
+		"Things hang from hooks and from each other. `Cut` lets go of one rope with a single assignment, and there is no delete code anywhere. At the end of the transaction the chain removes every object that nothing holds, keeps one that still has a second hold, and keeps whatever is still held.\n\n" +
 		"## Levels\n\n"
 	for l := 1; l <= rigging.MaxLevel; l++ {
 		s := rigging.LevelShape(l, day)

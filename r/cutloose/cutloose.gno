@@ -1,7 +1,7 @@
 // Package cutloose is a tavern rafters game that runs on the chain's own
 // storage rules. Things hang from hooks and from each other on ropes. Cut
-// pulls on one rope: it lets go of one hold and nothing else. This realm has
-// no delete code. When the transaction ends, the chain removes every object
+// lets go of one rope, and the only line in it that lets go of a hold is
+// `*slot = nil`. This realm has no delete code. When the transaction ends, the chain removes every object
 // that nothing holds any more, and keeps any that still hold each other.
 package cutloose
 
@@ -119,8 +119,9 @@ func Hang(cur realm, token string, level int) {
 		"height", strconv.FormatInt(runtime.ChainHeight(), 10))
 }
 
-// Cut lets go of one rope. The one line below is the whole rule: it sets one
-// hold to nil. Nothing here says what should fall.
+// Cut lets go of one rope. `*slot = nil` is the only line here that lets go of
+// a hold; the lines around it check the rope and keep a count. Nothing here
+// says what should fall.
 func Cut(cur realm, token string, rope int) {
 	authorize(cur.Previous().Address(), token)
 	rg := rigFor(token)

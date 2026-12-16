@@ -7,6 +7,7 @@ type Options struct {
 	Ghost  bool // add one ghost pair
 	Hidden bool // add one or two hidden holds
 	Shared bool // make sure at least one thing hangs from two ropes
+	Plain  bool // name the ghost pair like any other things, and keep at least two things in a place
 }
 
 // rng is a small deterministic generator, so the same seed always gives the
@@ -130,8 +131,22 @@ func Generate(seed int64, opts Options) Shape {
 
 	if opts.Ghost {
 		c := freeHolders(len(s.Things))
-		a := add(KindLantern, "Twin lantern A")
-		b := add(KindLantern, "Twin lantern B")
+		nameA, nameB := "Twin lantern A", "Twin lantern B"
+		if opts.Plain {
+			// two lanterns like any others: nothing in the names says they hold each other
+			pick := func() string {
+				name := adjectives[r.n(len(adjectives))] + " " + KindLantern
+				for taken[name] {
+					name = adjectives[r.n(len(adjectives))] + " " + KindLantern
+				}
+				taken[name] = true
+				return name
+			}
+			nameA = pick()
+			nameB = pick()
+		}
+		a := add(KindLantern, nameA)
+		b := add(KindLantern, nameB)
 		rope(c[r.n(len(c))], a)
 		rope(a, b)
 		rope(b, a)
@@ -141,7 +156,15 @@ func Generate(seed int64, opts Options) Shape {
 		// one place keeps every hidden hold of a rigging
 		where := []string{WhereLedger, WherePocket, WhereRing}[r.n(3)]
 		picked := map[int]bool{}
-		for h := 1 + r.n(2); h > 0; h-- {
+		want := 1 + r.n(2)
+		tries := want // a plain rigging draws exactly as many times as it wants things kept
+		if opts.Plain {
+			if want < 2 {
+				want = 2 // at least two things are kept somewhere other than a rope
+			}
+			tries = 50
+		}
+		for ; tries > 0 && (!opts.Plain || len(picked) < want); tries-- {
 			id := hooks + r.n(bodies)
 			if picked[id] {
 				continue
