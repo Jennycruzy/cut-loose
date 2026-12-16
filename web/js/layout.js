@@ -158,6 +158,7 @@ export function layout(shape, narrow = false, fs = 14.5, ll = 5, fallen = null) 
   const rafter = [...wheres.slice(0, 1).map(placeId), ...hooks.map((h) => h.id), ...wheres.slice(1).map(placeId)];
   rafter.forEach((id, i) => {
     const hook = typeof id === 'number';
+    if (!hook) return; // a place is set after the rigging, where no rope runs
     nodes[id] = { x: Math.round((width * (i + 1)) / (rafter.length + 1)), y: hook ? HOOK_Y : CONTAINER_Y, depth: 0, place: !hook };
   });
   const first = FIRST + (wheres.length ? HIDDEN_DROP : 0);
@@ -175,6 +176,33 @@ export function layout(shape, narrow = false, fs = 14.5, ll = 5, fallen = null) 
       nodes[id] = { x: Math.round(x), y: first + (d - 1) * ROW, depth: d };
     });
   }
+  // a place keeps its own spot on the wall: the one furthest from every rope that runs down from a hook
+  wheres.forEach((where, k) => {
+    const taken = wheres.slice(0, k).map((w) => nodes[placeId(w)].x);
+    const band = [CONTAINER_Y - CONTAINER_UP - 8, CONTAINER_Y + 70];
+    const clearAt = (x) => {
+      let c = Infinity;
+      for (const r of shape.ropes) {
+        const a = nodes[r.from], b = nodes[r.to];
+        if (!a || !b || a.depth !== 0 || a.place || !hooks.some((h) => h.id === r.from)) continue;
+        for (let y = band[0]; y <= band[1]; y += 8) {
+          const t = (y - a.y) / (b.y - a.y || 1);
+          c = Math.min(c, Math.abs(x - (a.x + (b.x - a.x) * t)));
+        }
+      }
+      for (const h of hooks) c = Math.min(c, Math.abs(x - nodes[h.id].x) + 20);
+      for (const x2 of taken) c = Math.min(c, Math.abs(x - x2) / 1.5);
+      return c;
+    };
+    let best = null;
+    const half = Math.max(CONTAINER_HW, tagBox({ x: 0, y: 0 }, (PLACE_LABEL[where] || where).length, fs).w / 2) + 8;
+    const lo = half, hi = width - half;
+    for (let x = lo; x <= hi; x += 6) {
+      const c = clearAt(x);
+      if (!best || c > best.c + 0.5) best = { x, c };
+    }
+    nodes[placeId(where)] = { x: Math.round(best.x), y: CONTAINER_Y, depth: 0, place: true };
+  });
   // rope numbers: each goes on its rope, in the first spot along it that no thing, tag, place or
   // other number covers
   const kind = Object.fromEntries(shape.things.map((t) => [t.id, t.kind]));

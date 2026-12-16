@@ -1,11 +1,12 @@
 // The result card for tonight's rigging: a picture to save or share with the
-// score, a grid of the calls, the rule that fired, and the block and the
-// transaction. The model is plain data (and tested); drawCard paints it.
+// score, a grid of the calls, the rule that fired, and the block and the start of
+// the transaction hash. The model is plain data (and tested); drawCard paints it
+// in the fonts the page itself loads, and reports whether anything ran off the card.
 
 const dayText = (day) => new Date(day * 86400000).toISOString().slice(0, 10);
 
-// cardModel gathers what the card says. `calls` is one entry per thing that was standing: its short name and whether the call was right.
-export function cardModel({ day, right, total, calls, rule, rope, height, link, netLabel, streak }) {
+// cardModel gathers what the card says. `calls` is one entry per thing that was standing: its name and whether the call was right.
+export function cardModel({ day, right, total, calls, rule, rope, height, hash, netLabel, streak }) {
   return {
     title: 'Cut Loose',
     sub: `Tonight, ${dayText(day)}`,
@@ -13,14 +14,45 @@ export function cardModel({ day, right, total, calls, rule, rope, height, link, 
     calls: calls.map((c) => ({ name: c.name, ok: !!c.ok })),
     rule: rule || '',
     where: `Rope ${rope} was cut${height ? ' at block ' + Number(height).toLocaleString('en-US') : ''} on ${netLabel}`,
-    link: link || '',
+    tx: hash ? `tx ${hash.slice(0, 8)}…` : '',
     streak: streak && streak.count > 1 ? `${streak.count} nights in a row` : streak ? 'First night of a streak' : '',
   };
 }
 
-export function drawCard(canvas, m) {
+// wrapLines breaks text into lines no wider than max, at spaces, and inside a word that is too long on its own.
+export function wrapLines(measure, text, max) {
+  const lines = [];
+  let row = '';
+  for (const word of String(text).split(' ')) {
+    let w = word;
+    const next = row ? row + ' ' + w : w;
+    if (measure(next) <= max) { row = next; continue; }
+    if (row) { lines.push(row); row = ''; }
+    while (measure(w) > max && w.length > 1) {
+      let n = w.length - 1;
+      while (n > 1 && measure(w.slice(0, n)) > max) n--;
+      lines.push(w.slice(0, n));
+      w = w.slice(n);
+    }
+    row = w;
+  }
+  if (row) lines.push(row);
+  return lines;
+}
+
+const FONTS = { serif: "Shrikhand, Georgia, serif", sans: "Jost, 'Helvetica Neue', Arial, sans-serif", mono: "'Courier Prime', 'Courier New', monospace" };
+
+export async function loadFonts() {
+  if (!document.fonts || !document.fonts.load) return;
+  await Promise.all(['64px Shrikhand', '600 30px Jost', '700 26px Jost', '700 22px "Courier Prime"'].map((f) => document.fonts.load(f).catch(() => {})));
+}
+
+export async function drawCard(canvas, m) {
+  await loadFonts();
   const ctx = canvas.getContext('2d');
   const W = canvas.width, H = canvas.height;
+  const left = 110, right = W - 110, span = right - left;
+  let over = 0;
   ctx.fillStyle = '#e8572a';
   ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = '#faeacf';
@@ -29,74 +61,61 @@ export function drawCard(canvas, m) {
   roundRect(ctx, 50, 50, W - 100, H - 100, 36);
   ctx.fill();
   ctx.stroke();
-  const serif = '"Alfa Slab One", "Rockwell", Georgia, serif';
-  const sans = '"Jost", "Helvetica Neue", Arial, sans-serif';
-  const mono = '"JetBrains Mono", "Courier New", monospace';
   ctx.textBaseline = 'alphabetic';
+  const measure = (t) => ctx.measureText(t).width;
+  // text draws wrapped; a line wider than its box is counted, so the page can say so
+  const para = (text, x, y, max, line) => {
+    for (const l of wrapLines(measure, text, max)) {
+      if (measure(l) > max + 0.5) over++;
+      ctx.fillText(l, x, y);
+      y += line;
+    }
+    return y;
+  };
   ctx.fillStyle = '#7a1a1a';
-  ctx.font = `64px ${serif}`;
-  ctx.fillText(m.title, 100, 160);
+  ctx.font = `66px ${FONTS.serif}`;
+  ctx.fillText(m.title, left, 170);
   ctx.fillStyle = '#2a0f0a';
-  ctx.font = `600 36px ${sans}`;
-  ctx.fillText(m.sub, 100, 215);
-  ctx.font = `84px ${serif}`;
+  ctx.font = `600 38px ${FONTS.sans}`;
+  ctx.fillText(m.sub, left, 228);
+  ctx.font = `84px ${FONTS.serif}`;
   ctx.fillStyle = '#3c7464';
-  ctx.fillText(m.score, 100, 330);
-  // the calls: a square for each thing, green when the call was right, red when wrong
-  const cols = 3;
-  const cw = (W - 200) / cols;
-  m.calls.slice(0, 12).forEach((c, i) => {
-    const x = 100 + (i % cols) * cw, y = 380 + Math.floor(i / cols) * 92;
+  ctx.fillText(m.score, left, 345);
+  // the calls: a square for each thing, green when the call was right, red when wrong; the name wraps to two lines
+  const cols = 3, cw = span / cols, rowH = 104;
+  const calls = m.calls.slice(0, 15);
+  calls.forEach((c, i) => {
+    const x = left + (i % cols) * cw, y = 400 + Math.floor(i / cols) * rowH;
     ctx.fillStyle = c.ok ? '#3c7464' : '#c23a22';
-    roundRect(ctx, x, y, 64, 64, 12);
+    roundRect(ctx, x, y, 60, 60, 12);
     ctx.fill();
     ctx.fillStyle = '#faeacf';
-    ctx.font = `700 44px ${sans}`;
-    ctx.fillText(c.ok ? '✓' : '✗', x + 14, y + 47);
+    ctx.font = `700 42px ${FONTS.sans}`;
+    ctx.fillText(c.ok ? '✓' : '✗', x + 13, y + 45);
     ctx.fillStyle = '#2a0f0a';
-    ctx.font = `600 30px ${sans}`;
-    ctx.fillText(fit(ctx, c.name, cw - 96), x + 80, y + 45);
+    ctx.font = `600 27px ${FONTS.sans}`;
+    const lines = wrapLines(measure, c.name, cw - 84).slice(0, 2);
+    lines.forEach((l, k) => {
+      if (measure(l) > cw - 84 + 0.5) over++;
+      ctx.fillText(l, x + 72, y + (lines.length === 1 ? 40 : 28) + k * 30);
+    });
   });
-  const rows = Math.ceil(Math.min(m.calls.length, 12) / cols);
-  let y = 380 + rows * 92 + 40;
+  let y = 400 + Math.ceil(calls.length / cols) * rowH + 30;
   ctx.fillStyle = '#2a0f0a';
-  ctx.font = `600 34px ${sans}`;
-  y = wrap(ctx, m.rule, 100, y, W - 200, 44);
-  y += 24;
-  ctx.font = `600 30px ${sans}`;
-  y = wrap(ctx, m.where, 100, y, W - 200, 40);
+  ctx.font = `600 34px ${FONTS.sans}`;
+  y = para(m.rule, left, y, span, 44) + 16;
+  ctx.font = `600 30px ${FONTS.sans}`;
+  y = para(m.where, left, y, span, 40);
+  ctx.font = `700 26px ${FONTS.mono}`;
+  if (m.tx) y = para(m.tx, left, y + 8, span, 34);
   if (m.streak) {
     ctx.fillStyle = '#7a1a1a';
-    ctx.font = `700 34px ${sans}`;
-    ctx.fillText(m.streak, 100, H - 170);
+    ctx.font = `700 36px ${FONTS.sans}`;
+    ctx.fillText(m.streak, left, H - 110);
   }
-  ctx.fillStyle = '#2a0f0a';
-  ctx.font = `600 22px ${mono}`;
-  wrap(ctx, m.link, 100, H - 120, W - 200, 28);
-}
-
-function fit(ctx, text, max) {
-  if (ctx.measureText(text).width <= max) return text;
-  let t = text;
-  while (t.length > 3 && ctx.measureText(t + '…').width > max) t = t.slice(0, -1);
-  return t + '…';
-}
-
-function wrap(ctx, text, x, y, max, line) {
-  const words = String(text).split(/(?<=[ /])/);
-  let row = '';
-  for (const w of words) {
-    if (row && ctx.measureText(row + w).width > max) {
-      ctx.fillText(row, x, y);
-      y += line;
-      row = w;
-    } else row += w;
-  }
-  if (row) {
-    ctx.fillText(row, x, y);
-    y += line;
-  }
-  return y;
+  if (y > H - 150) over++;
+  canvas.dataset.overflow = String(over);
+  return over;
 }
 
 function roundRect(ctx, x, y, w, h, r) {

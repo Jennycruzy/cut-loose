@@ -9,7 +9,7 @@ import { NET, NETWORKS, DEPLOY, netOf, txLink, recordLink, sourceLink, pathLink 
 import { ruleCard, deployCard, runSection, runTitle } from '../js/receipts.js';
 import * as skin from '../js/skin.js';
 import { twinFacts, untieGuide, ropeHolds } from '../js/coach.js';
-import { cardModel } from '../js/card.js';
+import { cardModel, wrapLines } from '../js/card.js';
 import { playedTonight, getStreak } from '../js/store.js';
 import { strandedText } from '../js/receipts.js';
 import { shortName } from '../js/names.js';
@@ -449,10 +449,12 @@ test('tonight names the rule that fired, with the things it fired on', () => {
   assert.match(plainFall.text, /rope 0 fell: oak barrel, ale keg/);
 });
 
-test('the share line has the call, the rule, the block and the transaction link', () => {
-  const line = shareText({ where: 'tonight\u2019s rigging', right: 5, total: 6, rule: 'Hidden hold', rope: 2, height: 1899500, link: 'https://gnoscan.io/x', netLabel: 'Onyx testnet', play: 'https://site.example/app/' });
-  assert.equal(line, 'Cut Loose, tonight\u2019s rigging: I called 5 of 6 right (Hidden hold). Rope 2 was cut at block 1,899,500 on Onyx testnet. https://gnoscan.io/x Play: https://site.example/app/');
-  assert.ok(!shareText({ where: 'level 1', right: 1, total: 2, rope: 0, netLabel: 'n' }).includes('undefined'));
+test('the share line is short: the night, the score, a square for each call, the rule, then the links', () => {
+  const line = shareText({ day: 20803, right: 5, total: 6, calls: [true, true, false, true, true, true], rule: 'Hidden hold', link: 'https://gnoscan.io/x', play: 'https://site.example/' });
+  assert.equal(line, 'Cut Loose #20803 5/6 \u{1F7E9}\u{1F7E9}\u{1F7E5}\u{1F7E9}\u{1F7E9}\u{1F7E9} Hidden hold\nhttps://gnoscan.io/x\nhttps://site.example/');
+  const plain = shareText({ level: 1, right: 1, total: 2, calls: [true, false] });
+  assert.equal(plain, 'Cut Loose level 1 1/2 \u{1F7E9}\u{1F7E5}');
+  assert.ok(!plain.includes('undefined'));
 });
 
 test('the twins are spoken as the first and the second', () => {
@@ -527,7 +529,13 @@ test('the untie guide: every sentence matches the ropes of the rig it is written
   const g3 = untieGuide(lvl3);
   // on level 3 itself: A holds B, B holds A, the barrel holds A
   assert.match(g3.afterStep1.text, /second twin lantern no longer holds the first twin lantern/);
-  assert.match(g3.afterStep1.text, /first twin lantern still holds the second twin lantern/);
+  assert.match(g3.afterStep1.text, /The first twin lantern still holds the second twin lantern/);
+  for (const rig of [lvl3, lvl6]) {
+    const g = untieGuide(rig);
+    for (const key of ['step1', 'afterStep1', 'step2', 'swept']) {
+      for (const sentence of g[key].text.split(/(?<=[.?]) /)) assert.match(sentence, /^[A-Z0-9]/, `${key}: "${sentence}" starts with a capital`);
+    }
+  }
   assert.match(g3.afterStep1.text, /oak barrel still holds the first twin lantern/);
   assert.equal(untieGuide(SHAPES.find((x) => x.name === 'level 1')), null);
   assert.equal(twinFacts(SHAPES.find((x) => x.name === 'level 2')), null);
@@ -554,13 +562,13 @@ test('the nightly streak counts nights in a row in the browser', () => {
 });
 
 test('the result card says the score, each call, the rule, the block and the link', () => {
-  const m = cardModel({ day: 20800, right: 4, total: 6, calls: [{ name: 'Gilded', ok: true }, { name: 'Twin A', ok: false }], rule: 'Ghost pair. They hold each other.', rope: 2, height: 1900123, link: 'https://example.test/tx', netLabel: 'Test net', streak: { count: 3 } });
+  const m = cardModel({ day: 20800, right: 4, total: 6, calls: [{ name: 'Gilded', ok: true }, { name: 'Twin A', ok: false }], rule: 'Ghost pair. They hold each other.', rope: 2, height: 1900123, hash: '6QsP41xS/bTW29lCMIg4', netLabel: 'Test net', streak: { count: 3 } });
   assert.equal(m.score, '4 of 6 right');
   assert.equal(m.calls[1].ok, false);
   assert.match(m.sub, /^Tonight, 2026-/);
   assert.match(m.where, /Rope 2 was cut at block 1,900,123 on Test net/);
   assert.equal(m.streak, '3 nights in a row');
-  assert.equal(m.link, 'https://example.test/tx');
+  assert.equal(m.tx, 'tx 6QsP41xS\u2026');
 });
 
 test('short names and the stranded line', () => {
@@ -569,4 +577,14 @@ test('short names and the stranded line', () => {
   assert.match(strandedText(3), /holds 3 ghost pairs on the chain for good/);
   assert.match(strandedText(1), /1 ghost pair /);
   assert.equal(strandedText(undefined), '');
+});
+
+test('card text wraps at spaces and inside a word too long for the line, so nothing runs off', () => {
+  const measure = (t) => t.length * 10;
+  const lines = wrapLines(measure, 'Painted chandelier hangs above the cracked bell', 120);
+  assert.ok(lines.every((l) => measure(l) <= 120), lines.join('|'));
+  assert.equal(lines.join(' '), 'Painted chandelier hangs above the cracked bell');
+  const long = wrapLines(measure, 'https://gnoscan.io/transactions/details?txhash=abcdefghijklmnopqrstuvwxyz', 120);
+  assert.ok(long.length > 1 && long.every((l) => measure(l) <= 120));
+  assert.equal(long.join(''), 'https://gnoscan.io/transactions/details?txhash=abcdefghijklmnopqrstuvwxyz');
 });

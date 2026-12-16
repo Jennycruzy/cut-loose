@@ -512,6 +512,7 @@ function finish({ before, calledNow, goneNow, tx, fresh, rope }) {
   const sur = surprise(before, calledNow, S.gone, fresh);
   const fired = firedRule(before, S.gone, fresh, rope);
   setPhase('done');
+  renderCopy(); // the call line and the question of the cut go away with the answer
   $('#wait').textContent = '';
   $('#score').textContent = untying ? 'Untied. Nothing fell.' : `Your call: ${sc.right} of ${sc.total} right`;
   const sp = $('#surprise');
@@ -543,7 +544,8 @@ function finish({ before, calledNow, goneNow, tx, fresh, rope }) {
   $('#running').textContent = untying ? '' : runningText();
   S.last = untying ? null : {
     where: S.level === 7 ? 'tonight\u2019s rigging' : `level ${S.level}, ${levelName(S.level).toLowerCase()}`,
-    right: sc.right, total: sc.total, rule: fired.title, rope, height: tx.height, link: tx.hash ? txLink(tx.hash) : '',
+    right: sc.right, total: sc.total, rule: fired.title, calls: before.map((id) => S.marks.get(id)), day: S.level === 7 ? S.day : null, level: S.level,
+    link: tx.hash ? txLink(tx.hash) : '',
   };
   $('#share').hidden = !S.last;
   showTonightCard(untying, sc, fired, rope, tx, before);
@@ -579,8 +581,11 @@ function showTonightCard(untying, sc, fired, rope, tx, before) {
   const calls = before.map((id) => ({ name: S.short || sameKind(by[id]) ? shortName(by[id].name) : by[id].name, ok: S.marks.get(id) }));
   S.card = cardModel({
     day: S.day, right: sc.right, total: sc.total, calls, rule: `${fired.title}. ${fired.text}`, rope, height: tx.height,
-    link: tx.hash ? txLink(tx.hash) : '', netLabel: NET.label, streak,
+    hash: tx.hash || '', netLabel: NET.label, streak,
   });
+  const open = $('#cardtx');
+  open.hidden = !tx.hash;
+  if (tx.hash) open.href = txLink(tx.hash);
   $('#streak').textContent = streak.count > 1 ? `${streak.count} nights in a row. Best: ${streak.best}.` : 'First night of a streak. Come back tomorrow for a new rigging.';
   drawCard($('#card'), S.card);
 }
@@ -588,7 +593,7 @@ function showTonightCard(untying, sc, fired, rope, tx, before) {
 // copy the result as one line to paste, with the link of the transaction
 async function copyResult() {
   if (!S.last) return;
-  const text = shareText({ ...S.last, netLabel: NET.label, play: location.origin + location.pathname });
+  const text = shareText({ ...S.last, play: location.origin + location.pathname.replace(/app\/?$/, '') });
   try {
     await navigator.clipboard.writeText(text);
   } catch {

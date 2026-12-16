@@ -78,6 +78,10 @@ try {
       check(page.realErrors().length === 0, `${path} at ${w}px has no console errors ${page.errors.join(' | ')}`);
       const title = await page.eval('document.title');
       check(!!title, `${path} has a title: ${title}`);
+      if (path === '/' && mobile) {
+        const order = await page.eval('({ h1: document.querySelector("h1").getBoundingClientRect().top, lede: document.querySelector(".lede").getBoundingClientRect().top })');
+        check(order.h1 < order.lede, `/ at ${w}px: the headline comes before the intro (${Math.round(order.h1)} then ${Math.round(order.lede)})`);
+      }
       await page.shot(`${path === '/' ? 'landing' : path.replace(/\//g, '')}-${w}`);
     }
   }
@@ -179,6 +183,10 @@ try {
       threads: document.querySelectorAll('#scene .thread').length,
       tonight: !document.querySelector('#tonight').hidden,
       streak: document.querySelector('#streak').textContent,
+      overflow: document.querySelector('#card').dataset.overflow,
+      cardPng: document.querySelector('#tonight').hidden ? '' : document.querySelector('#card').toDataURL('image/png').split(',')[1],
+      calln: document.querySelector('#calln').hidden,
+      gap: Math.round(document.querySelector('#score').getBoundingClientRect().top - document.querySelector('#ltitle').getBoundingClientRect().bottom),
       cardInk: (() => { const c = document.querySelector('#card'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4 * 997) if (d[i] !== d[0] || d[i + 1] !== d[1]) n++; return n; })(),
       bytes: document.querySelector('#bytes').textContent,
       right: document.querySelectorAll('#scene .callmark.right').length,
@@ -210,13 +218,17 @@ try {
     check(res.threads === standingHidden, `${label}: after the answer the dotted threads show what the places list (${res.threads} of ${rigFull.hidden.length}, ${standingHidden} still held)`);
     if (n === 7) {
       check(res.tonight && /night/i.test(res.streak) && res.cardInk > 20, `${label}: tonight shows a streak ("${res.streak}") and a painted result card`);
+      check(res.overflow === '0', `${label}: nothing on the result card runs off it (${res.overflow} lines too wide)`);
+      if (res.cardPng) writeFileSync(`${out}/card-${w}.png`, Buffer.from(res.cardPng, 'base64'));
     } else check(!res.tonight, `${label}: only tonight has the result card`);
     check(!/transactions\/details/.test(res.href) || /house account/.test(res.bytes), `${label}: the deposit line says it goes to the house account: ${res.bytes.slice(0, 90)}`);
+    check(res.calln, `${label}: the call line is gone after the answer`);
+    check(res.gap <= 40, `${label}: the gap above "Your call" is ${res.gap}px`);
     check(res.capHidden, `${label}: the tap hint is gone after the answer`);
     await page.eval('document.querySelector("#share").click()');
     await sleep(400);
     const shared = await page.eval('document.querySelector("#sharetext").textContent');
-    check(/Cut Loose, .*I called \d+ of \d+ right \(.+\)\. Rope \d+ was cut at block [\d,]+ on .+\. https:\/\/gnoscan\.io\/transactions\/details\?txhash=/.test(shared) || !res.href.includes('gnoscan'), `${label}: the share line has the call, the rule, the block and the tx link: ${shared.slice(0, 120)}`);
+    check(/^Cut Loose (#\d+|level \d) \d+\/\d+ [\u{1F7E9}\u{1F7E5}]+ .+\nhttps:\/\/gnoscan\.io\/transactions\/details\?txhash=/u.test(shared) || !res.href.includes('gnoscan'), `${label}: the share line is short, with a square for each call and the tx link: ${shared.slice(0, 100).replace(/\n/g, ' / ')}`);
     check(/This rigging: \d+ of \d+ calls right over \d+ cuts?/.test(res.running), `${label}: running total "${res.running.slice(0, 80)}"`);
     check(res.remains >= predictedGone.size, `${label}: ${res.remains} fallen tags kept`);
     if (predictedGone.size) check(res.lowestRemain >= res.floorTop - 2, `${label}: the fallen tags have moved to the floor (top ${res.lowestRemain}, floor ${res.floorTop})`);

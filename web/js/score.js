@@ -88,15 +88,13 @@ export function firedRule(before, gone, rig, rope) {
   return { title: 'Nothing fell', text: 'Everything still has a hold.' };
 }
 
-// shareText is a line a player can paste: what they called, which rule, and a
-// link to the transaction that answered it.
-export function shareText({ where, right, total, rule, rope, height, link, netLabel, play }) {
-  const parts = [`Cut Loose, ${where}: I called ${right} of ${total} right`];
-  if (rule) parts[0] += ` (${rule})`;
-  parts[0] += `. Rope ${rope} was cut${height ? ' at block ' + Number(height).toLocaleString('en-US') : ''} on ${netLabel}.`;
-  if (link) parts.push(link);
-  if (play) parts.push('Play: ' + play);
-  return parts.join(' ');
+// shareText is what a player pastes: a short line with a square for each call,
+// green when it was right and red when it was wrong, then the transaction link and the game.
+//   Cut Loose #20803 5/8 🟩🟩🟥🟩🟩🟥🟩🟩 Ghost pair
+export function shareText({ day, level, right, total, calls, rule, link, play }) {
+  const squares = (calls || []).map((ok) => (ok ? '\u{1F7E9}' : '\u{1F7E5}')).join('');
+  const head = `Cut Loose ${day ? '#' + day : 'level ' + level} ${right}/${total}${squares ? ' ' + squares : ''}${rule ? ' ' + rule : ''}`;
+  return [head, link, play].filter(Boolean).join('\n');
 }
 
 // money turns a storage delta in bytes into the deposit moved, at 100 ugnot a byte.

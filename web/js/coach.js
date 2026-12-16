@@ -15,10 +15,11 @@ export function twinFacts(rig) {
   if (!above) return null;
   const by = Object.fromEntries(rig.things.map((t) => [t.id, t]));
   const nm = (id) => `the ${spoken(by[id].name)}`;
+  const Nm = (id) => nm(id).charAt(0).toUpperCase() + nm(id).slice(1); // the same, at the start of a sentence
   return {
     loop: ba.rope, ab: ab.rope, above: above.rope,
     a: ba.to, b: ba.from, holder: above.from, held: above.to,
-    nm,
+    nm, Nm,
   };
 }
 
@@ -28,7 +29,7 @@ export function twinFacts(rig) {
 export function untieGuide(rig) {
   const f = twinFacts(rig);
   if (!f) return null;
-  const { nm, a, b, holder, held } = f;
+  const { nm, Nm, a, b, holder, held } = f;
   return {
     facts: f,
     step1: {
@@ -36,11 +37,11 @@ export function untieGuide(rig) {
       cut: [], holds: [[b, a]], notHolds: [],
     },
     afterStep1: {
-      text: `Rope ${f.loop} is cut, so ${nm(b)} no longer holds ${nm(a)}. ${nm(a)} still holds ${nm(b)}, and ${nm(holder)} still holds ${nm(held)}. Now cut rope ${f.above}.`,
+      text: `Rope ${f.loop} is cut, so ${nm(b)} no longer holds ${nm(a)}. ${Nm(a)} still holds ${nm(b)}, and ${nm(holder)} still holds ${nm(held)}. Now cut rope ${f.above}.`,
       cut: [f.loop], holds: [[a, b], [holder, held]], notHolds: [[b, a]],
     },
     step2: {
-      text: `Now cut rope ${f.above}, the one that holds ${nm(held)}. ${nm(a)} still holds ${nm(b)}, but ${nm(b)} no longer holds ${nm(a)}. What will the chain do with them?`,
+      text: `Now cut rope ${f.above}, the one that holds ${nm(held)}. ${Nm(a)} still holds ${nm(b)}, but ${nm(b)} no longer holds ${nm(a)}. What will the chain do with them?`,
       cut: [f.loop], holds: [[a, b], [holder, held]], notHolds: [[b, a]],
     },
     swept: {
