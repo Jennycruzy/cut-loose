@@ -18,5 +18,3 @@ func main(cur realm) {
 	}
 }
 
-// Error:
-// the tavern has hung all its rigs for today

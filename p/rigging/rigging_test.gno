@@ -486,7 +486,7 @@ func TestJSON(t *testing.T) {
 
 func TestLevelJSON(t *testing.T) {
 	j := LevelJSON(LevelShape(3, 0))
-	want := `{"level":3,"name":"The twins","blurb":"Two lanterns hang one under the other, below an oak barrel. Call what falls.","things":5,"ropes":5,"hidden":0,"ghost":true}`
+	want := `{"level":3,"name":"The twins","blurb":"Two lanterns hang one under the other, below an oak barrel. Call what falls.","things":5,"ropes":5,"hidden":0}`
 	if j != want {
 		t.Fatalf("got %s", j)
 	}
@@ -580,5 +580,32 @@ func TestDescribe(t *testing.T) {
 	d = Describe(s, 1<<1, nil)
 	if !strings.Contains(d, "holds Brass lantern on rope 1 (cut), Ale keg on rope 2\n") {
 		t.Fatalf("a cut rope should say so:\n%s", d)
+	}
+}
+
+// Untie lets go of everything the rig still reaches, so a pair that holds each
+// other is no longer held by itself either; a pair a cut already orphaned is
+// out of reach and untouched.
+func TestUntieBreaksReachedLoops(t *testing.T) {
+	s := LevelShape(3, 0)
+	rg := Build(s, 0)
+	live := rg.Live(s)
+	a, b := live[2], live[3]
+	rg.Untie(s)
+	if len(rg.Live(s)) > 0 && rg.Live(s)[1] != nil {
+		t.Fatal("untie must let go of the hook holds")
+	}
+	if a[0] != nil || b[0] != nil {
+		t.Fatal("the twins still hold each other")
+	}
+
+	rg = Build(s, 0)
+	live = rg.Live(s)
+	a, b = live[2], live[3]
+	*rg.Slot(s, 1) = nil // cut the rope above the twins: they are out of reach
+	rg.MarkCut(1)
+	rg.Untie(s)
+	if a[0] == nil || b[0] == nil {
+		t.Fatal("untie can not reach a pair that no hold leads to")
 	}
 }

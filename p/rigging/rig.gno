@@ -217,3 +217,17 @@ func (r *Rig) IsCut(n int) bool {
 func (r *Rig) MarkCut(n int) {
 	r.CutMask |= uint64(1) << uint(n)
 }
+
+// Untie lets go of every hold the rig still reaches: the hooks, the hidden
+// holds and every slot of every thing it reaches. A loop of things that hold
+// each other and that the rig still reaches is broken this way, so the chain
+// removes it when the rig goes. Things the rig no longer reaches are not
+// touched: nothing holds a way to them.
+func (r *Rig) Untie(s Shape) {
+	for _, t := range r.Live(s) {
+		for i := range t {
+			t[i] = nil
+		}
+	}
+	r.H0, r.H1, r.Hidden = nil, nil, nil
+}

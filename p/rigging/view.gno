@@ -116,8 +116,7 @@ func LevelJSON(s Shape) string {
 	b.WriteString(`,"blurb":` + strconv.Quote(s.Blurb))
 	b.WriteString(`,"things":` + strconv.Itoa(len(s.Things)))
 	b.WriteString(`,"ropes":` + strconv.Itoa(len(s.Ropes)))
-	b.WriteString(`,"hidden":` + strconv.Itoa(len(s.Hidden)))
-	b.WriteString(`,"ghost":` + strconv.FormatBool(HasGhost(s)) + "}")
+	b.WriteString(`,"hidden":` + strconv.Itoa(len(s.Hidden)) + "}")
 	return b.String()
 }
 

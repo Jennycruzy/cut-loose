@@ -18,5 +18,3 @@ func main(cur realm) {
 	}
 }
 
-// Error:
-// the ghost levels are full for today

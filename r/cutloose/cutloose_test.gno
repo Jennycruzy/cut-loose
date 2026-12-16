@@ -22,8 +22,10 @@ const dayOne = int64(20800)
 func fresh(t *testing.T) {
 	t.Helper()
 	house = houseAddr
+	pendingHouse = address("")
 	rigs = avl.NewTree()
-	perToken, perDay, ghostPerDay = 30, 400, 20
+	own = avl.NewTree()
+	perToken, perDay, ghostPerDay = 30, 400, 10
 	today, usedTotal, usedGhost = 0, 0, 0
 	setDay(dayOne)
 }
@@ -338,9 +340,9 @@ func TestSetLimitsIsHouseOnly(cur realm, t *testing.T) {
 	testing.SetRealm(testing.NewUserRealm(aliceAddr))
 	mustPanic(t, "only the house key", func() { SetLimits(cross(cur), 5, 5, 5) })
 	testing.SetRealm(testing.NewUserRealm(houseAddr))
-	mustPanic(t, "must be positive", func() { SetLimits(cross(cur), 0, 5, 5) })
-	mustPanic(t, "must be positive", func() { SetLimits(cross(cur), 5, 0, 5) })
-	mustPanic(t, "must be positive", func() { SetLimits(cross(cur), 5, 5, -1) })
+	mustPanic(t, "at least 1", func() { SetLimits(cross(cur), 0, 5, 5) })
+	mustPanic(t, "at least 1", func() { SetLimits(cross(cur), 5, -1, 5) })
+	mustPanic(t, "at least 1", func() { SetLimits(cross(cur), 5, 5, -1) })
 	SetLimits(cross(cur), 5, 6, 0)
 	if perToken != 5 || perDay != 6 || ghostPerDay != 0 {
 		t.Fatal("limits not set")
@@ -348,31 +350,108 @@ func TestSetLimitsIsHouseOnly(cur realm, t *testing.T) {
 	mustPanic(t, "the ghost levels are full", func() { Hang(cross(cur), "abcdefgh", 3) })
 }
 
-func TestSetHouse(cur realm, t *testing.T) {
+func TestHouseHandOverIsTwoSteps(cur realm, t *testing.T) {
 	fresh(t)
 	testing.SetRealm(testing.NewUserRealm(aliceAddr))
-	mustPanic(t, "only the house key", func() { SetHouse(cross(cur), aliceAddr) })
+	mustPanic(t, "only the house key", func() { ProposeHouse(cross(cur), aliceAddr) })
+	mustPanic(t, "not offered", func() { AcceptHouse(cross(cur)) })
 	testing.SetRealm(testing.NewUserRealm(houseAddr))
-	mustPanic(t, "not a valid address", func() { SetHouse(cross(cur), address("")) })
-	SetHouse(cross(cur), bobAddr)
+	mustPanic(t, "not a valid address", func() { ProposeHouse(cross(cur), address("")) })
+	ProposeHouse(cross(cur), bobAddr)
+	if House() != houseAddr.String() {
+		t.Fatal("an offer alone must not move the house")
+	}
+	testing.SetRealm(testing.NewUserRealm(aliceAddr))
+	mustPanic(t, "not offered", func() { AcceptHouse(cross(cur)) })
+	testing.SetRealm(testing.NewUserRealm(bobAddr))
+	AcceptHouse(cross(cur))
 	if House() != bobAddr.String() {
 		t.Fatal("house not handed over")
 	}
-	mustPanic(t, "belongs to someone else", func() { Hang(cross(cur), "abcdefgh", 1) })
-	testing.SetRealm(testing.NewUserRealm(bobAddr))
+	mustPanic(t, "not offered", func() { AcceptHouse(cross(cur)) })
 	Hang(cross(cur), "abcdefgh", 1)
+	testing.SetRealm(testing.NewUserRealm(houseAddr))
+	mustPanic(t, "belongs to someone else", func() { Hang(cross(cur), "abcdefgh", 1) })
+}
+
+func TestDayLimitZeroPausesTheHouse(cur realm, t *testing.T) {
+	fresh(t)
+	testing.SetRealm(testing.NewUserRealm(houseAddr))
+	SetLimits(cross(cur), 5, 0, 0)
+	mustPanic(t, "the tavern has hung all its rigs", func() { Hang(cross(cur), "abcdefgh", 1) })
+	if !strings.Contains(Limits(), `"leftToday":0`) {
+		t.Fatal("a paused house shows nothing left")
+	}
+}
+
+func TestLimitsNeverShowNegative(cur realm, t *testing.T) {
+	fresh(t)
+	testing.SetRealm(testing.NewUserRealm(houseAddr))
+	Hang(cross(cur), "keynumber1", 3)
+	Hang(cross(cur), "keynumber2", 3)
+	SetLimits(cross(cur), 5, 1, 1)
+	if !strings.Contains(Limits(), `"leftToday":0,"ghostLeftToday":0`) {
+		t.Fatalf("limits below today's use must show 0: %s", Limits())
+	}
+}
+
+// A stranger who hangs and resets over and over runs into their own limit and
+// never uses up the house's.
+func TestStrangerCannotBlockTheHouse(cur realm, t *testing.T) {
+	fresh(t)
+	testing.SetRealm(testing.NewUserRealm(aliceAddr))
+	me := aliceAddr.String()
+	for i := 0; i < perToken; i++ {
+		Hang(cross(cur), me, 3)
+		Reset(cross(cur), me)
+	}
+	mustPanic(t, "this key has hung all its rigs for today", func() { Hang(cross(cur), me, 3) })
+	if usedTotal != 0 || usedGhost != 0 {
+		t.Fatalf("a stranger used the tavern's counters: %d %d", usedTotal, usedGhost)
+	}
+	testing.SetRealm(testing.NewUserRealm(houseAddr))
+	for i := 0; i < ghostPerDay; i++ {
+		Hang(cross(cur), "abcdefgh", 3)
+	}
+	// the house's own ghost cap still holds, and is the house's alone
+	mustPanic(t, "the ghost levels are full", func() { Hang(cross(cur), "hgfedcba", 6) })
+}
+
+func TestStrangerCountSurvivesReset(cur realm, t *testing.T) {
+	fresh(t)
+	testing.SetRealm(testing.NewUserRealm(aliceAddr))
+	me := aliceAddr.String()
+	Hang(cross(cur), me, 1)
+	Reset(cross(cur), me)
+	Hang(cross(cur), me, 1)
+	Reset(cross(cur), me)
+	Hang(cross(cur), me, 1)
+	if ownCount(me, dayOne).N != 3 {
+		t.Fatalf("count %d, want 3: a reset must not clear it", ownCount(me, dayOne).N)
+	}
+	testing.SetRealm(testing.NewUserRealm(bobAddr))
+	Hang(cross(cur), bobAddr.String(), 1)
+	if ownCount(bobAddr.String(), dayOne).N != 1 {
+		t.Fatal("another address counts on its own")
+	}
+	setDay(dayOne + 1)
+	testing.SetRealm(testing.NewUserRealm(aliceAddr))
+	Hang(cross(cur), me, 1)
+	if ownCount(me, dayOne+1).N != 1 {
+		t.Fatal("a new day starts the count again")
+	}
 }
 
 func TestLimitsJSON(cur realm, t *testing.T) {
 	fresh(t)
 	testing.SetRealm(testing.NewUserRealm(houseAddr))
 	got := Limits()
-	if got != `{"day":20800,"perKey":30,"perDay":400,"leftToday":400,"ghostLeftToday":20}` {
+	if got != `{"day":20800,"perKey":30,"perDay":400,"leftToday":400,"ghostLeftToday":10}` {
 		t.Fatalf("fresh limits: %s", got)
 	}
 	Hang(cross(cur), "abcdefgh", 3)
 	got = Limits()
-	if got != `{"day":20800,"perKey":30,"perDay":400,"leftToday":399,"ghostLeftToday":19}` {
+	if got != `{"day":20800,"perKey":30,"perDay":400,"leftToday":399,"ghostLeftToday":9}` {
 		t.Fatalf("after one ghost hang: %s", got)
 	}
 	setDay(dayOne + 1)
@@ -390,6 +469,9 @@ func TestLevelsJSON(t *testing.T) {
 	}
 	if strings.Count(j, `{"level":`) != 7 {
 		t.Fatal("seven levels expected")
+	}
+	if strings.Contains(j, "ghost") {
+		t.Fatal("the level list must not say which levels hold a ghost pair")
 	}
 	if !strings.Contains(j, `"name":"Tonight’s rigging"`) {
 		t.Fatal("level 7 should be tonight's rigging")
