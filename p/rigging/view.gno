@@ -204,6 +204,9 @@ func layoutAll(s Shape) (xs, ys, px []int, height int) {
 	xs = make([]int, n)
 	ys = make([]int, n)
 	for d, row := range rows {
+		if d > 0 {
+			orderByParents(s, depth, xs, row)
+		}
 		count := len(row)
 		if d == 0 {
 			count += len(ws)
@@ -221,6 +224,32 @@ func layoutAll(s Shape) (xs, ys, px []int, height int) {
 	return xs, ys, px, 100 + maxd*90
 }
 
+// orderByParents sorts one row of the drawing by the average x of the things
+// above each one (ties by number), so ropes cross less. Everything it reads is
+// already placed, so the result is the same on every node.
+func orderByParents(s Shape, depth, xs, row []int) {
+	key := make([]int, len(row))
+	for k, id := range row {
+		sum, cnt := 0, 0
+		for _, rp := range s.Ropes {
+			if rp.To == id && depth[rp.From] < depth[id] && xs[rp.From] > 0 {
+				sum += xs[rp.From]
+				cnt++
+			}
+		}
+		key[k] = 320
+		if cnt > 0 {
+			key[k] = sum / cnt
+		}
+	}
+	for i := 1; i < len(row); i++ {
+		for j := i; j > 0 && (key[j] < key[j-1] || (key[j] == key[j-1] && row[j] < row[j-1])); j-- {
+			key[j], key[j-1] = key[j-1], key[j]
+			row[j], row[j-1] = row[j-1], row[j]
+		}
+	}
+}
+
 // partner returns the rope that runs the other way between the same two
 // things, or -1.
 func partner(s Shape, i int) int {
@@ -234,18 +263,127 @@ func partner(s Shape, i int) int {
 
 type spot struct{ x, y int }
 
+// ropeEnds returns where rope i starts and ends in the drawing, and which way a
+// rope of a loop bends: one side for a rope, the other for its partner, none
+// for an ordinary rope.
+func ropeEnds(s Shape, xs, ys []int, i int) (x1, y1, x2, y2, side int) {
+	rp := s.Ropes[i]
+	x1, y1, x2, y2 = xs[rp.From], ys[rp.From], xs[rp.To], ys[rp.To]
+	if partner(s, i) >= 0 {
+		side = 1
+		if rp.From > rp.To {
+			side = -1
+		}
+	}
+	return
+}
+
+// pointOn is the point t per cent along a rope.
+func pointOn(x1, y1, x2, y2, side, t int) spot {
+	if side == 0 {
+		return spot{x1 + (x2-x1)*t/100, y1 + (y2-y1)*t/100}
+	}
+	cx, cy := (x1+x2)/2+side*76, (y1+y2)/2 // the control point sits twice as far out as the curve does
+	u := 100 - t
+	return spot{(u*u*x1 + 2*u*t*cx + t*t*x2) / 10000, (u*u*y1 + 2*u*t*cy + t*t*y2) / 10000}
+}
+
+// thingLabel is where the name of thing i is written: below it, or beside it
+// when the thing is in a loop, clear of the two curves.
+func thingLabel(s Shape, xs, ys []int, i int) (x, y int, anchor string) {
+	inLoop := false
+	for j := range s.Ropes {
+		if (s.Ropes[j].From == i || s.Ropes[j].To == i) && partner(s, j) >= 0 {
+			inLoop = true
+		}
+	}
+	x, y, anchor = xs[i], ys[i]+30, "middle"
+	if inLoop {
+		x, y, anchor = xs[i]+48, ys[i]+4, "start"
+		if xs[i]+48+len(s.Things[i].Name)*6 > 636 {
+			x, anchor = xs[i]-48, "end"
+		}
+	}
+	return
+}
+
+// labelBox is the box a name takes, as left, right, top and bottom.
+func labelBox(s Shape, xs, ys []int, i int) (l, r, t, b int) {
+	x, y, anchor := thingLabel(s, xs, ys, i)
+	w := len(s.Things[i].Name)*6 + 4
+	switch anchor {
+	case "middle":
+		l, r = x-w/2, x+w/2
+	case "start":
+		l, r = x, x+w
+	default:
+		l, r = x-w, x
+	}
+	return l, r, y - 11, y + 4
+}
+
+// numberSpots picks where each rope's number goes: on the rope, where it covers
+// no other number, no thing and no name. It always gives the same answer.
+func numberSpots(s Shape) []spot {
+	xs, ys, _, _ := layoutAll(s)
+	var placed []spot
+	abs := func(n int) int {
+		if n < 0 {
+			return -n
+		}
+		return n
+	}
+	free := func(p spot) bool {
+		for _, q := range placed {
+			if abs(p.x-q.x) < 22 && abs(p.y-q.y) < 15 {
+				return false
+			}
+		}
+		for i := range s.Things {
+			if abs(p.x-xs[i]) < 20 && abs(p.y-ys[i]) < 20 {
+				return false
+			}
+			l, r, t, b := labelBox(s, xs, ys, i)
+			if p.x+10 > l && p.x-2 < r && p.y+6 > t && p.y-6 < b {
+				return false
+			}
+		}
+		return true
+	}
+	for i := range s.Ropes {
+		x1, y1, x2, y2, side := ropeEnds(s, xs, ys, i)
+		pos := pointOn(x1, y1, x2, y2, side, 50)
+		for _, t := range []int{50, 40, 60, 35, 65, 30, 70, 25, 75, 45, 55, 20, 80, 15, 85, 10, 90} {
+			if p := pointOn(x1, y1, x2, y2, side, t); free(p) {
+				pos = p
+				break
+			}
+		}
+		placed = append(placed, pos)
+	}
+	return placed
+}
+
 // Draw draws a shape as an SVG: hooks along the top, things on ropes below,
 // and the places that keep things (a ledger, a pocket, a key ring) beside the
-// hooks. Ropes in `cut` are drawn dashed. A thing not in `reached` is drawn
-// faded. Two things that hold each other are drawn as two curves. Once a rope
-// has been cut (cut is not zero) dotted lines run from each place to the things
-// it keeps; before that the places are drawn alone.
+// hooks. A rope that is cut is red and dashed. A rope that a deleted thing
+// held is grey and dashed (the thing is gone, and so is what it held, which is
+// how Describe words it too). Every other rope is solid. A thing not in
+// `reached` is drawn faded. Two things that hold each other are drawn as two
+// curves. Once a rope has been cut (cut is not zero) dotted lines run from each
+// place to the things it keeps, and a short key is written under the drawing;
+// before that the places are drawn alone.
 func Draw(s Shape, cut uint64, reached []bool) string {
 	xs, ys, px, h := layoutAll(s)
 	ws := wheres(s)
+	stored := Stored(s, cut)
+	total := h
+	if cut != 0 {
+		total = h + 26 // room for the key
+	}
 	var b strings.Builder
-	b.WriteString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 ` + strconv.Itoa(h) + `" width="640" height="` + strconv.Itoa(h) + `" font-family="Georgia,serif" font-size="11">`)
-	b.WriteString(`<rect width="640" height="` + strconv.Itoa(h) + `" fill="#1b1410"/>`)
+	b.WriteString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 ` + strconv.Itoa(total) + `" width="640" height="` + strconv.Itoa(total) + `" font-family="Georgia,serif" font-size="11">`)
+	b.WriteString(`<rect width="640" height="` + strconv.Itoa(total) + `" fill="#1b1410"/>`)
 	// the dotted lines from a place to what it keeps, told only after a cut
 	if cut != 0 {
 		for _, hd := range s.Hidden {
@@ -256,70 +394,23 @@ func Draw(s Shape, cut uint64, reached []bool) string {
 			}
 		}
 	}
-	var placed []spot
-	free := func(p spot) bool {
-		for _, q := range placed {
-			dx, dy := p.x-q.x, p.y-q.y
-			if dx < 0 {
-				dx = -dx
-			}
-			if dy < 0 {
-				dy = -dy
-			}
-			if dx < 22 && dy < 15 {
-				return false
-			}
-		}
-		for i := range s.Things {
-			dx, dy := p.x-xs[i], p.y-ys[i]
-			if dx < 0 {
-				dx = -dx
-			}
-			if dy < 0 {
-				dy = -dy
-			}
-			if dx < 20 && dy < 20 {
-				return false
-			}
-		}
-		return true
-	}
+	spots := numberSpots(s)
 	for i, rp := range s.Ropes {
 		stroke := `stroke="#c9a66b" stroke-width="2"`
-		if cut&(uint64(1)<<uint(i)) != 0 {
+		switch {
+		case cut&(uint64(1)<<uint(i)) != 0:
 			stroke = `stroke="#a33" stroke-width="2" stroke-dasharray="4 5"`
+		case !stored[rp.From]:
+			stroke = `stroke="#6b5a45" stroke-width="2" stroke-dasharray="3 3"`
 		}
-		x1, y1, x2, y2 := xs[rp.From], ys[rp.From], xs[rp.To], ys[rp.To]
-		side := 0 // a rope of a loop bends to one side, its partner to the other
-		if partner(s, i) >= 0 {
-			side = 1
-			if rp.From > rp.To {
-				side = -1
-			}
-		}
-		at := func(t int) spot { // t in per cent along the rope
-			if side == 0 {
-				return spot{x1 + (x2-x1)*t/100, y1 + (y2-y1)*t/100}
-			}
-			cx, cy := (x1+x2)/2+side*76, (y1+y2)/2 // the control point sits twice as far out as the curve does
-			u := 100 - t
-			return spot{(u*u*x1 + 2*u*t*cx + t*t*x2) / 10000, (u*u*y1 + 2*u*t*cy + t*t*y2) / 10000}
-		}
+		x1, y1, x2, y2, side := ropeEnds(s, xs, ys, i)
 		if side == 0 {
 			b.WriteString(`<line x1="` + strconv.Itoa(x1) + `" y1="` + strconv.Itoa(y1) + `" x2="` + strconv.Itoa(x2) + `" y2="` + strconv.Itoa(y2) + `" ` + stroke + `/>`)
 		} else {
 			cx, cy := (x1+x2)/2+side*76, (y1+y2)/2
 			b.WriteString(`<path d="M` + strconv.Itoa(x1) + ` ` + strconv.Itoa(y1) + ` Q` + strconv.Itoa(cx) + ` ` + strconv.Itoa(cy) + ` ` + strconv.Itoa(x2) + ` ` + strconv.Itoa(y2) + `" fill="none" ` + stroke + `/>`)
 		}
-		// the rope number goes where it covers no other number and no thing
-		pos := at(50)
-		for _, t := range []int{50, 40, 60, 30, 70, 25, 75} {
-			if p := at(t); free(p) {
-				pos = p
-				break
-			}
-		}
-		placed = append(placed, pos)
+		pos := spots[i]
 		b.WriteString(`<text x="` + strconv.Itoa(pos.x+4) + `" y="` + strconv.Itoa(pos.y+4) + `" text-anchor="middle" fill="#a89268" stroke="#1b1410" stroke-width="3" paint-order="stroke">` + strconv.Itoa(i) + `</text>`)
 	}
 	for k, w := range ws {
@@ -335,21 +426,14 @@ func Draw(s Shape, cut uint64, reached []bool) string {
 			fill = `fill="none" stroke="#6b5a45" stroke-dasharray="3 3"`
 		}
 		b.WriteString(`<circle cx="` + strconv.Itoa(xs[i]) + `" cy="` + strconv.Itoa(ys[i]) + `" r="14" ` + fill + `/>`)
-		// a thing in a loop has its name beside it, clear of the two curves
-		inLoop := false
-		for j := range s.Ropes {
-			if (s.Ropes[j].From == i || s.Ropes[j].To == i) && partner(s, j) >= 0 {
-				inLoop = true
-			}
-		}
-		tx, ty, anchor := xs[i], ys[i]+30, "middle"
-		if inLoop {
-			tx, ty, anchor = xs[i]+48, ys[i]+4, "start"
-			if xs[i]+48+len(d.Name)*6 > 636 {
-				tx, anchor = xs[i]-48, "end"
-			}
-		}
+		tx, ty, anchor := thingLabel(s, xs, ys, i)
 		b.WriteString(`<text x="` + strconv.Itoa(tx) + `" y="` + strconv.Itoa(ty) + `" text-anchor="` + anchor + `" fill="#e8dcc5" stroke="#1b1410" stroke-width="4" paint-order="stroke">` + d.Name + `</text>`)
+	}
+	if cut != 0 {
+		ky := strconv.Itoa(h + 8)
+		b.WriteString(`<text x="12" y="` + ky + `" fill="#c9a66b">solid: holds</text>`)
+		b.WriteString(`<text x="130" y="` + ky + `" fill="#c44">red dashed: cut</text>`)
+		b.WriteString(`<text x="260" y="` + ky + `" fill="#8a7860">grey dashed: rope of a thing that is gone</text>`)
 	}
 	b.WriteString(`</svg>`)
 	return b.String()

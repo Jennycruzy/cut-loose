@@ -915,3 +915,105 @@ func TestEveryNightHasEveryRule(t *testing.T) {
 		}
 	}
 }
+
+// the drawing says what Describe says: a rope that is cut is red and dashed, a rope of a
+// deleted thing is grey and dashed, and only a rope of a thing the chain keeps is solid
+func TestDrawnRopesAgreeWithDescribe(t *testing.T) {
+	shapes := []Shape{}
+	for l := 1; l <= 6; l++ {
+		shapes = append(shapes, LevelShape(l, 0))
+	}
+	for d := int64(20800); d < 20830; d++ {
+		shapes = append(shapes, LevelShape(NightlyLevel, d))
+	}
+	for _, s := range shapes {
+		n := len(s.Ropes)
+		masks := []uint64{0, (uint64(1) << uint(n)) - 1}
+		for i := 0; i < n; i++ {
+			masks = append(masks, uint64(1)<<uint(i), (uint64(1)<<uint(i+1))-1)
+		}
+		for _, mask := range masks {
+			stored := Stored(s, mask)
+			solid, grey, red := 0, 0, 0
+			for _, el := range strings.Split(Draw(s, mask, nil), "<")[1:] {
+				if !strings.HasPrefix(el, "line ") && !strings.HasPrefix(el, "path ") {
+					continue
+				}
+				switch {
+				case strings.Contains(el, `stroke="#c9a66b"`):
+					solid++
+				case strings.Contains(el, `stroke="#6b5a45"`):
+					grey++
+				case strings.Contains(el, `stroke="#a33"`):
+					red++
+				}
+			}
+			wantSolid, wantGrey, wantRed := 0, 0, 0
+			for i, rp := range s.Ropes {
+				switch {
+				case mask&(uint64(1)<<uint(i)) != 0:
+					wantRed++
+				case stored[rp.From]:
+					wantSolid++
+				default:
+					wantGrey++
+				}
+			}
+			if solid != wantSolid || grey != wantGrey || red != wantRed {
+				t.Fatalf("%s, cut %b: drawn solid %d grey %d red %d, Describe says %d %d %d", s.Name, mask, solid, grey, red, wantSolid, wantGrey, wantRed)
+			}
+		}
+	}
+	// the example from the live page: level 6 with rope 0 cut, the deleted barrel's ropes are not solid
+	s := LevelShape(6, 0)
+	svg := Draw(s, 1, nil)
+	if strings.Count(svg, `stroke="#6b5a45" stroke-width="2" stroke-dasharray="3 3"`) < 2 {
+		t.Fatal("the ropes the deleted barrel held are drawn grey and dashed")
+	}
+	if !strings.Contains(svg, "solid: holds") || !strings.Contains(svg, "red dashed: cut") {
+		t.Fatal("after a cut the drawing carries its key")
+	}
+	if strings.Contains(Draw(s, 0, nil), "red dashed: cut") {
+		t.Fatal("before a cut there is nothing to key")
+	}
+}
+
+// on every level and every night no rope number sits on another number, on a thing or on a name
+func TestDrawKeepsNumbersClearOfEverything(t *testing.T) {
+	shapes := []Shape{}
+	for l := 1; l <= 6; l++ {
+		shapes = append(shapes, LevelShape(l, 0))
+	}
+	for d := int64(20800); d < 20860; d++ {
+		shapes = append(shapes, LevelShape(NightlyLevel, d))
+	}
+	abs := func(n int) int {
+		if n < 0 {
+			return -n
+		}
+		return n
+	}
+	for _, s := range shapes {
+		xs, ys, _, _ := layoutAll(s)
+		spots := numberSpots(s)
+		if len(spots) != len(s.Ropes) {
+			t.Fatalf("%s: a number for every rope", s.Name)
+		}
+		for i, p := range spots {
+			for j := 0; j < i; j++ {
+				if abs(p.x-spots[j].x) < 14 && abs(p.y-spots[j].y) < 12 {
+					t.Fatalf("%s: rope numbers %d and %d overlap", s.Name, i, j)
+				}
+			}
+			for k := range s.Things {
+				if abs(p.x-xs[k]) < 18 && abs(p.y-ys[k]) < 18 {
+					t.Fatalf("%s: rope number %d sits on %s", s.Name, i, s.Things[k].Name)
+				}
+				l, r, tp, bt := labelBox(s, xs, ys, k)
+				if p.x+8 > l && p.x-2 < r && p.y+4 > tp && p.y-4 < bt {
+					t.Fatalf("%s: rope number %d sits on the name %s", s.Name, i, s.Things[k].Name)
+				}
+			}
+		}
+	}
+}

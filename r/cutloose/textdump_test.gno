@@ -29,6 +29,17 @@ func noPictures(s string) string {
 	}
 }
 
+// picture prints the drawing on a page as a line "SVG <label><tab><data uri>", for turning into images
+func picture(label, page string) {
+	i := strings.Index(page, "(data:image/svg+xml;base64,")
+	if i < 0 {
+		return
+	}
+	i++
+	j := strings.Index(page[i:], ")")
+	println("SVG " + label + "\t" + page[i:i+j])
+}
+
 // attempt runs f and tells what it panicked with, or "" when it did not.
 func attempt(f func()) string {
 	var local any
@@ -103,6 +114,8 @@ func TestTextDump(cur realm, t *testing.T) {
 				}
 			}
 			dumpLine(head + ": before any cut\n" + Rig(tok) + "\n--\n" + pre)
+			picName := "L" + strconv.Itoa(rn.level) + "-d" + strconv.Itoa(int(rn.day-dayOne)) + "-" + strings.ReplaceAll(order, " ", "_")
+			picture(picName+"-cut0", Render("rig/"+tok))
 			n := len(rigFor(tok).Shape().Ropes)
 			cuts := 0
 			for k := 0; k < n; k++ {
@@ -120,6 +133,7 @@ func TestTextDump(cur realm, t *testing.T) {
 					t.Fatalf("%s: a page still reads badly:\n%s", head, noPictures(page))
 				}
 				dumpLine(head + ": after cut " + strconv.Itoa(cuts) + " (rope " + strconv.Itoa(rope) + ")\n" + Rig(tok) + "\n--\n" + noPictures(Render("rig/"+tok)))
+				picture(picName+"-cut"+strconv.Itoa(cuts), Render("rig/"+tok))
 			}
 			dumpLine("-- Stranded() now " + Stranded())
 			Reset(cross(cur), tok)

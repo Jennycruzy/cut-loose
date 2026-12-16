@@ -149,5 +149,5 @@ func renderRig(token string) string {
 		"Level " + strconv.Itoa(rg.Level) + ". Ropes cut: " + strconv.Itoa(cuts) + " of " + strconv.Itoa(len(s.Ropes)) + ".\n\n" +
 		"![rig](" + rigging.DataURI(rigging.Draw(s, rg.CutMask, reached)) + ")\n\n" +
 		"## What the realm still reaches\n\n" + rigging.Describe(s, rg.CutMask, reached) +
-		"\nA thing marked not reached has no line of ropes up to a hook and is listed in no place. The chain removes it unless it is held by another thing in a loop of things that hold each other; only a lookup of its object number tells which.\n"
+		"\nA thing marked not reached has no line of ropes up to a hook and is listed in no place. The chain removes it unless it is held by another thing in a loop of things that hold each other. A lookup of its object number proves it either way.\n"
 }
