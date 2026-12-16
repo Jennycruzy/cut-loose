@@ -38,12 +38,12 @@ jobs:
       - name: Agreement test (predictor against the VM)
         run: |
           (cd tools/agree && go build -o "$RUNNER_TEMP/agree" .)
-          "$RUNNER_TEMP/agree"
+          "$RUNNER_TEMP/agree" -days 60
 
       - name: Deploy namespace build (rewrite the paths, run the tests on the copy)
         run: |
           (cd tools/ns && go build -o "$RUNNER_TEMP/ns" .)
-          "$RUNNER_TEMP/ns" -to g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc -version v9 -out "$RUNNER_TEMP/deploy" -verify
+          "$RUNNER_TEMP/ns" -to g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc -version v10 -out "$RUNNER_TEMP/deploy" -verify
 
       - name: Relay unit tests
         run: (cd relay && node --test test/unit.test.js)

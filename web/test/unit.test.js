@@ -873,3 +873,13 @@ test('the text on the tag of a fallen thing meets WCAG AA (4.5 to 1)', () => {
   const base = contrast(color('.thing .tag text', 'fill'), color('.thing .tag rect', 'fill'));
   assert.ok(base >= 4.5, `plain tags ${base.toFixed(2)}`);
 });
+
+test('the test counts on the proof page are what the repository runs', () => {
+  const counts = JSON.parse(readSource(new URL('../data/receipts.json', import.meta.url), 'utf8')).tests;
+  const countIn = (rel, re) => (readSource(new URL(rel, import.meta.url), 'utf8').match(re) || []).length;
+  assert.equal(countIn('./unit.test.js', /^test\(/gm), counts.webUnit, 'website unit tests');
+  assert.equal(countIn('../../relay/test/unit.test.js', /^test\(/gm), counts.relayUnit, 'relay unit tests');
+  assert.equal(countIn('../../p/rigging/rigging_test.gno', /^func Test/gm) + countIn('../../r/cutloose/cutloose_test.gno', /^func Test/gm) + countIn('../../r/cutloose/textdump_test.gno', /^func Test/gm), counts.unit, 'gno unit tests');
+  const ci = readSource(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
+  assert.ok(/agree" -days 60/.test(ci) && /60 nightly riggings/.test(counts.agreementLevels), 'CI runs the agreement test over the nights the page reports');
+});
