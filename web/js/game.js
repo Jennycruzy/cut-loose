@@ -711,7 +711,7 @@ function moveFallen() {
 function runningText() {
   const r = S.rigTotal, v = S.visit;
   const left = S.rig ? S.rig.ropes.filter(cuttable).length : 0;
-  return `This rigging: ${r.right} of ${r.total} right over ${r.cuts} ${r.cuts === 1 ? 'cut' : 'cuts'}` + (left ? `, ${left} ${left === 1 ? 'rope' : 'ropes'} still to cut.` : '. Every rope is cut.') + ` This visit: ${v.right} of ${v.total} right over ${v.cuts} ${v.cuts === 1 ? 'cut' : 'cuts'}.`;
+  return `This rigging: ${r.right} of ${r.total} right over ${r.cuts} ${r.cuts === 1 ? 'cut' : 'cuts'}` + (left ? `, ${left} ${left === 1 ? 'rope' : 'ropes'} still to cut.` : '. No rope left to cut.') + ` This visit: ${v.right} of ${v.total} right over ${v.cuts} ${v.cuts === 1 ? 'cut' : 'cuts'}.`;
 }
 
 function anotherRope() {

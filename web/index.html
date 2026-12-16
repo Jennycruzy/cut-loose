@@ -32,14 +32,14 @@
     </figure>
   </div>
 </section>
-<section class="code"><p>The realm has no delete code. In <code>Cut</code>, the only line that lets go of a hold is:</p><pre class="line">*slot = nil</pre><p>The chain removes whatever nothing holds any more.</p>
+<section class="code"><p>The realm never deletes an object itself. In <code>Cut</code>, the only line that lets go of a hold is:</p><pre class="line">*slot = nil</pre><p>The chain removes whatever nothing holds any more.</p>
   <figure class="codecard" id="codecard"><figcaption>The heart of <code>Cut</code>, read from the realm source</figcaption><pre id="codelines" aria-label="Lines of the Cut function"></pre><a id="codelink" href="#" target="_blank" rel="noopener">Read the whole realm on gnoweb</a></figure></section>
 <section class="rules" aria-labelledby="rules-h">
   <h2 id="rules-h">Four things you can get wrong</h2>
   <ol class="rulegrid">
     <li class="card"><h3>Plain fall</h3><p>Cut a rope and everything that hung only from it falls.</p></li>
     <li class="card"><h3>Shared hold</h3><p>A thing held by two ropes stays until both are cut.</p></li>
-    <li class="card"><h3>Ghost pair</h3><p>Two things tied only to each other are never removed, even with nothing above them. The chain follows holds, not gravity.</p></li>
+    <li class="card"><h3>Ghost pair</h3><p>Two things tied only to each other stay, even with nothing above them. The chain follows holds, not gravity. To let them fall, cut a rope between them while the rafters still reach them.</p></li>
     <li class="card"><h3>Hidden hold</h3><p>A thing listed somewhere else (a slice, a tree, a map) is held even with no rope above it.</p></li>
   </ol>
   <p class="cta"><a class="btn big" href="app/">Play now (no wallet)</a></p>
