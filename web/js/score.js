@@ -21,9 +21,29 @@ export function scoreCall(standing, called, gone) {
 }
 
 // atStake lists the things the score is about: those that fell and those that were called.
+// what the tag of a thing says after an answer: 'right' (called, and it fell), 'wrong' (called, and it stayed),
+// 'missed' (it fell and was not called). A thing left alone that stayed has no mark.
+export function markOf(id, called, gone) {
+  const c = called.has(id), g = gone.has(id);
+  if (c && g) return 'right';
+  if (c) return 'wrong';
+  if (g) return 'missed';
+  return null;
+}
+
+// the marks of the things at stake, in the order given
+export const callMarks = (standing, called, gone) => new Map(standing.map((id) => [id, markOf(id, called, gone)]).filter(([, m]) => m));
+
+// the line over the answer: what was called and how much of it was right, in plain words
+export function scoreLine(calledN, right, missed) {
+  if (!calledN && !missed) return 'Nothing fell and you called nothing.';
+  const head = `${calledN} called \u00B7 ${right} right`;
+  return missed ? `${head} \u00B7 ${missed} fell without your call` : head;
+}
+
 export const atStake = (standing, called, gone) => standing.filter((id) => gone.has(id) || called.has(id));
 
-export const SCORING = 'Scoring: one point for each thing you called that fell. A thing that fell without your call, or that you called and stayed, is counted but earns no point. Things you left alone that stayed are not counted.';
+export const SCORING = 'Scoring: one point for each thing you called that fell (green tick). A thing you called that stayed (red cross), or that fell without your call (grey ring), is counted but earns no point. Things you left alone that stayed are not counted.';
 
 // What holds what, after a cut, from the rig as the realm describes it (things,
 // ropes with their cut flag, hidden holds). `gone` is what the chain deleted.
@@ -63,20 +83,21 @@ export function surprise(standing, called, gone, rig, wasHeld = null) {
   const ghosts = stayed.filter((id) => h.ghosts.has(id));
   const placed = stayed.filter((id) => !h.ghosts.has(id) && h.byPlace.has(id));
   if (!ghosts.length && !placed.length) return null;
-  const you = (ids) => (ids.some((id) => called.has(id)) ? 'The chain surprised you. ' : '');
+  // "The chain surprised you." leads the whole text once, when any of the things the chain kept was called
+  const lead = [...ghosts, ...placed].some((id) => called.has(id)) ? 'The chain surprised you. ' : '';
   const list = (ids) => 'the ' + ids.map(nm).join(' and the ');
   const kinds = [];
   const parts = [];
   if (ghosts.length) {
     kinds.push('ghost');
-    parts.push(`${you(ghosts)}${list(ghosts).replace(/^t/, 'T')} hold${ghosts.length > 1 ? '' : 's'} each other, so nothing lets go of ${ghosts.length > 1 ? 'them' : 'it'} even with no rope above. Gravity says they fall. The chain kept them.`);
+    parts.push(`${list(ghosts).replace(/^t/, 'T')} hold${ghosts.length > 1 ? '' : 's'} each other, so nothing lets go of ${ghosts.length > 1 ? 'them' : 'it'} even with no rope above. Gravity says they fall. The chain kept them.`);
   }
   if (placed.length) {
     kinds.push('hidden');
     const hid = (rig.hidden || []).find((x) => x.thing === placed[0]);
-    parts.push(`${you(placed)}The ${WHERE[hid && hid.where] || 'place on the wall'} lists ${list(placed)}, so ${placed.length > 1 ? 'they stay' : 'it stays'} held with no rope above (the dotted gold line shows it now).`);
+    parts.push(`The ${WHERE[hid && hid.where] || 'place on the wall'} lists ${list(placed)}, so ${placed.length > 1 ? 'they stay' : 'it stays'} held with no rope above (the dotted gold line shows it now).`);
   }
-  return { kind: kinds[0], kinds, text: parts.join(' ') };
+  return { kind: kinds[0], kinds, text: lead + parts.join(' ') };
 }
 
 // plainNote is the line under the score when nothing surprised the player.
@@ -143,7 +164,8 @@ export const firedRule = (before, gone, rig, rope) => firedRules(before, gone, r
 //   Cut Loose #20803 5/8 🟩🟩🟥🟩🟩🟥🟩🟩 Ghost pair
 export function shareText({ day, level, right, total, calls, rule, link, play }) {
   // `calls` holds one entry for each thing the score is about
-  const squares = (calls || []).map((ok) => (ok ? '\u{1F7E9}' : '\u{1F7E5}')).join('');
+  // right: green, called and stayed: red, fell without a call: white
+  const squares = (calls || []).map((c) => (c === true || c === 'right' ? '\u{1F7E9}' : c === 'missed' ? '\u2B1C' : '\u{1F7E5}')).join('');
   const night = day ? '#' + day : 'level ' + level;
   const head = `Cut Loose ${night} ${squares ? `${right}/${total} ${squares}` : 'nothing at stake'}${rule ? ' ' + rule : ''}`;
   return [head, link, play].filter(Boolean).join('\n');

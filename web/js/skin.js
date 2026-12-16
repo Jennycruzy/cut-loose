@@ -62,16 +62,22 @@ export function tag(n, label, title, fs = 14.5, ll = label.length) {
   return `<title>${esc(title)}</title><rect x="${t.x}" y="${t.y}" width="${t.w}" height="${t.h}" rx="${t.h / 2}"/><text x="${n.x}" y="${t.y + t.h * 0.69}" text-anchor="middle" font-family="Courier Prime,monospace" font-weight="700" font-size="${fs}">${esc(label)}</text>`;
 }
 
-// the mark after an answer: a tick when the player's call was right, a cross
-// when it was wrong. Drawn shapes, sitting on the tag's top right corner.
-export function mark(n, right, ll = 5, fs = 14.5) {
+// the mark after an answer, on the tag's top right corner: a green tick when the call was right
+// (called, and it fell), a red cross when it was wrong (called, and it stayed), a grey ring when the
+// thing fell and was not called. `kind` is 'right', 'wrong' or 'missed' (true and false mean the first two).
+export function mark(n, kind, ll = 5, fs = 14.5) {
+  const k = kind === true ? 'right' : kind === false ? 'wrong' : kind;
   const t = tagBox(n, ll, fs);
   const cx = t.x + t.w - 2, cy = t.y + 1, r = Math.round(10 * Math.max(1, fs / 14.5));
   const g = r * 0.42;
-  const sym = right
+  const sym = k === 'right'
     ? `<path d="M${cx - g} ${cy + 0.5} l${g * 0.8} ${g * 0.9} l${g * 1.5} -${g * 1.8}" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`
-    : `<path d="M${cx - g} ${cy - g}l${2 * g} ${2 * g}M${cx + g} ${cy - g}l-${2 * g} ${2 * g}" fill="none" stroke="#FBEBD2" stroke-width="3" stroke-linecap="round"/>`;
-  return `<g class="callmark ${right ? 'right' : 'wrong'}"><title>${right ? 'You called this right' : 'You called this wrong'}</title><circle cx="${cx}" cy="${cy}" r="${r}" fill="${right ? '#9FD6B8' : '#6E181A'}" stroke="${INK}" stroke-width="2.5"/>${sym}</g>`;
+    : k === 'wrong'
+      ? `<path d="M${cx - g} ${cy - g}l${2 * g} ${2 * g}M${cx + g} ${cy - g}l-${2 * g} ${2 * g}" fill="none" stroke="#FBEBD2" stroke-width="3" stroke-linecap="round"/>`
+      : `<circle cx="${cx}" cy="${cy}" r="${g * 1.2}" fill="none" stroke="${INK}" stroke-width="2.5"/>`;
+  const fill = k === 'right' ? '#9FD6B8' : k === 'wrong' ? '#6E181A' : '#D8CDBB';
+  const words = k === 'right' ? 'You called this right: it fell' : k === 'wrong' ? 'You called this wrong: it stayed' : 'It fell and you did not call it';
+  return `<g class="callmark ${k}"><title>${words}</title><circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" stroke="${INK}" stroke-width="2.5"/>${sym}</g>`;
 }
 
 // ---- the places that keep things without a rope, drawn on the wall

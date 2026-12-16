@@ -110,3 +110,16 @@ export function loadRun(storage = safeStorage()) {
   }
   return null;
 }
+
+// the things the player has tapped as "will fall", kept with the rig being played so a reload keeps them
+export function saveCalls(token, level, seed, called, storage = safeStorage()) {
+  const run = loadRun(storage);
+  if (!run || run.token !== token || run.level !== level || run.seed !== seed) return;
+  saveRun({ ...run, called: [...called] }, storage);
+}
+
+export function loadCalls(token, level, seed, storage = safeStorage()) {
+  const run = loadRun(storage);
+  if (!run || run.token !== token || run.level !== level || run.seed !== seed || !Array.isArray(run.called)) return [];
+  return run.called.filter((n) => Number.isInteger(n));
+}

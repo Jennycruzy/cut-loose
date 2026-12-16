@@ -4,13 +4,13 @@ import { NET, txLink, recordLink, sourceLink } from './config.js';
 import { evalJSON, walkRig, objectFound, abci } from './chain.js';
 import { layout, floorSlots, placeId } from './layout.js';
 import { adopt, heading, levelBlurb, levelName, spoken, shortName } from './names.js';
-import { saveRun, loadRun } from './store.js';
+import { saveRun, loadRun, saveCalls, loadCalls } from './store.js';
 import { untieGuide, twinFacts, untieHints } from './coach.js';
 import { levelFromHash, startMode } from './route.js';
 import { cardModel, drawCard, saveCard } from './card.js';
 import * as skin from './skin.js';
 import { getSecret, getRecord, addToRecord, getBest, offerBest, playedTonight, getStreak } from './store.js';
-import { scoreCall, atStake, SCORING, surprise, plainNote, holds, deposit, plainError, firedRules, ruleLines, shareText } from './score.js';
+import { scoreCall, atStake, callMarks, scoreLine, SCORING, surprise, plainNote, holds, deposit, plainError, firedRules, ruleLines, shareText } from './score.js';
 
 const $ = (s) => document.querySelector(s);
 const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -71,7 +71,7 @@ async function ensureToken() {
 // same name cut to its first word (the realm gives that word too, and keeps it different for every
 // thing), with the number in the lists and under the tag's title
 const tagLabel = (t) => `${t.name} #${oidNum(t.id)}`;
-const sceneLabel = (t) => (S.short ? shortName(t.name) : `${t.name} #${oidNum(t.id)}`);
+const sceneLabel = (t) => `${S.short ? shortName(t.name) : t.name} #${oidNum(t.id)}`;
 
 function setPhase(p) {
   S.phase = p;
@@ -196,6 +196,7 @@ function bindScene() {
       if (S.phase !== 'call') return;
       const id = Number(el.dataset.id);
       S.called.has(id) ? S.called.delete(id) : S.called.add(id);
+      if (S.rig) saveCalls(S.token, S.rig.level, S.rig.seed, S.called);
       draw();
       // the scene is redrawn, so a keyboard user gets their place back
       if (viaKey) document.querySelector(`#scene .thing[data-id="${id}"]`)?.focus({ preventScroll: true });
@@ -475,6 +476,8 @@ async function cut() {
   const before = standing();
   const calledNow = new Set(S.called);
   const wasHeld = holds(withCuts(S.rig), S.gone).byRope; // what a rope still held before this cut
+  const coached = !!S.coach; // the guided untie is practice
+  saveCalls(S.token, S.rig.level, S.rig.seed, []);
   $('#wait').textContent = 'Sent. Waiting for the next block…';
   let stop = false;
   (async () => {
@@ -533,7 +536,7 @@ async function cut() {
   await animateAnswer(before, goneNow, answers);
   goneNow.forEach((id) => S.gone.add(id));
   S.ghosts = holds(fresh, S.gone).ghosts;
-  finish({ before, calledNow, goneNow, tx, fresh, rope, wasHeld });
+  finish({ before, calledNow, goneNow, tx, fresh, rope, wasHeld, coached });
 }
 
 // the signature moment: tags go dark one by one as the chain says "not found",
@@ -559,26 +562,28 @@ async function animateAnswer(before, goneNow, answers) {
   if (!reduce() && goneNow.size) await sleep(1200);
 }
 
-function finish({ before, calledNow, goneNow, tx, fresh, rope, wasHeld }) {
+function finish({ before, calledNow, goneNow, tx, fresh, rope, wasHeld, coached }) {
   const sc = scoreCall(before, calledNow, goneNow);
-  const untying = S.coach && S.coach.step === 1; // the first cut of the guided untie is not a call
+  const untying = S.coach && S.coach.step === 1; // the first cut of the guided untie lets nothing fall
   const stake = atStake(before, calledNow, goneNow);
-  S.marks = new Map(stake.map((id) => [id, calledNow.has(id) === goneNow.has(id)]));
-  if (!untying) {
+  S.marks = callMarks(before, calledNow, goneNow);
+  // both cuts of the guided untie are practice: not scored, not in the record, not in the totals
+  if (!coached) {
     if (sc.total) addToRecord(sc.right, sc.total);
     S.rigTotal = { right: S.rigTotal.right + sc.right, total: S.rigTotal.total + sc.total, cuts: S.rigTotal.cuts + 1 };
     S.visit = { right: S.visit.right + sc.right, total: S.visit.total + sc.total, cuts: S.visit.cuts + 1 };
     offerBest(S.level, S.rigTotal.right, S.rigTotal.total);
-  } else {
-    S.marks = new Map();
   }
+  if (untying) S.marks = new Map();
   const sur = surprise(before, calledNow, S.gone, fresh, wasHeld);
   const fired = firedRules(before, S.gone, fresh, rope, wasHeld);
   setPhase('done');
   renderCopy(); // the call line and the question of the cut go away with the answer
   $('#wait').textContent = '';
-  $('#score').textContent = untying ? 'Untied. Nothing fell.' : sc.total ? `Your call: ${sc.right} of ${sc.total} right` : 'Nothing fell and you called nothing.';
-  $('#howscored').textContent = untying ? '' : SCORING;
+  const calledN = before.filter((id) => calledNow.has(id)).length;
+  const missedN = before.filter((id) => goneNow.has(id) && !calledNow.has(id)).length;
+  $('#score').textContent = untying ? 'Untied. Nothing fell.' : coached ? 'Practice cut. It is not scored and not added to your record.' : scoreLine(calledN, sc.right, missedN);
+  $('#howscored').textContent = coached ? '' : SCORING;
   const sp = $('#surprise');
   sp.hidden = !sur;
   sp.textContent = sur ? sur.text : '';
@@ -606,14 +611,14 @@ function finish({ before, calledNow, goneNow, tx, fresh, rope, wasHeld }) {
   $('#txscan').hidden = !tx.hash;
   const d = deposit(tx.storageDelta);
   $('#bytes').textContent = d ? (d.back ? `The realm freed ${fmt(d.bytes)} bytes. The deposit of ${d.gnot} GNOT went back to the house account that pays for every rig, not to you.` : `The realm now holds ${fmt(d.bytes)} more bytes. The house account paid the deposit, not you.`) : '';
-  $('#running').textContent = untying ? '' : runningText();
-  S.last = untying ? null : {
+  $('#running').textContent = coached ? 'The untie is practice: it does not count toward your rigging or your record.' : runningText();
+  S.last = coached ? null : {
     where: S.level === 7 ? 'tonight\u2019s rigging' : `level ${S.level}, ${levelName(S.level).toLowerCase()}`,
     right: sc.right, total: sc.total, rule: fired.map((f) => f.title).join(' + '), calls: stake.map((id) => S.marks.get(id)), day: S.level === 7 ? S.day : null, level: S.level,
     link: tx.hash ? txLink(tx.hash) : '',
   };
   $('#share').hidden = !S.last;
-  showTonightCard(untying, sc, fired, rope, tx, stake);
+  showTonightCard(coached, sc, fired, rope, tx, stake, calledNow, goneNow);
   $('#share').textContent = 'Copy your result';
   // a ghost pair that stayed can be untied: the guided retry
   const canUntie = !!(S.ghosts.size && !S.coach);
@@ -637,21 +642,24 @@ function finish({ before, calledNow, goneNow, tx, fresh, rope, wasHeld }) {
 }
 
 // tonight's result: a streak kept in this browser and a card to save or share
-function showTonightCard(untying, sc, fired, rope, tx, stake) {
-  const tonight = S.level === 7 && !untying && S.day;
+function showTonightCard(coached, sc, fired, rope, tx, stake, calledNow, goneNow) {
+  const tonight = S.level === 7 && !coached && S.day;
   $('#tonight').hidden = !tonight;
   if (!tonight) return;
   const streak = playedTonight(S.day);
-  const by = Object.fromEntries(S.rig.things.map((t) => [t.id, t]));
-  const calls = stake.map((id) => ({ name: by[id].name, ok: S.marks.get(id) }));
-  // a small drawing of the rigging after the cut: what fell, what stayed, the ropes and the cut ones
-  const N = S.layout.nodes;
+  // the rigging after the cut, laid out by the same code as the scene (one name per thing, first word only)
+  const named = S.rig.things.filter((t) => t.kind !== 'hook');
+  const cardLl = Math.max(4, ...named.map((t) => shortName(t.name).length));
+  const CL = layout(S.rig, true, 14.5, cardLl, 0);
   const pic = {
-    nodes: S.rig.things.map((t) => ({ x: N[t.id].x, y: N[t.id].y, hook: t.kind === 'hook', fell: S.gone.has(t.id) })),
+    width: CL.width, height: CL.rigBottom,
+    nodes: S.rig.things.map((t) => ({ x: CL.nodes[t.id].x, y: CL.nodes[t.id].y, hook: t.kind === 'hook', kind: t.kind, name: shortName(t.name), fell: S.gone.has(t.id), mark: S.marks.get(t.id) || null })),
     ropes: S.rig.ropes.map((r) => ({ a: r.from, b: r.to, cut: S.cutRopes.has(r.rope), fell: S.gone.has(r.to) || S.gone.has(r.from) })),
   };
+  const calledN = S.rig.things.filter((t) => calledNow.has(t.id)).length;
+  const missedN = S.rig.things.filter((t) => goneNow.has(t.id) && !calledNow.has(t.id)).length;
   S.card = cardModel({
-    day: S.day, right: sc.right, total: sc.total, calls, rule: fired.map((f) => `${f.title}. ${f.text}`).join(' '), rope, height: tx.height,
+    day: S.day, right: sc.right, total: sc.total, called: calledN, missed: missedN, rule: fired.map((f) => `${f.title}. ${f.text}`).join(' '), rope, height: tx.height,
     hash: tx.hash || '', netLabel: NET.label, streak, pic,
   });
   const open = $('#cardtx');
@@ -694,7 +702,7 @@ function moveFallen() {
 function runningText() {
   const r = S.rigTotal, v = S.visit;
   const left = S.rig ? S.rig.ropes.filter(cuttable).length : 0;
-  return `This rigging: ${r.right} of ${r.total} calls right over ${r.cuts} ${r.cuts === 1 ? 'cut' : 'cuts'}` + (left ? `, ${left} ${left === 1 ? 'rope' : 'ropes'} still to cut.` : '. Every rope is cut.') + ` This visit: ${v.right} of ${v.total} right over ${v.cuts} ${v.cuts === 1 ? 'cut' : 'cuts'}.`;
+  return `This rigging: ${r.right} of ${r.total} ${r.total === 1 ? 'call' : 'calls'} right over ${r.cuts} ${r.cuts === 1 ? 'cut' : 'cuts'}` + (left ? `, ${left} ${left === 1 ? 'rope' : 'ropes'} still to cut.` : '. Every rope is cut.') + ` This visit: ${v.right} of ${v.total} right over ${v.cuts} ${v.cuts === 1 ? 'cut' : 'cuts'}.`;
 }
 
 function anotherRope() {
@@ -756,7 +764,8 @@ async function resume(wantLevel = 0) {
     S.cutRopes = new Set(rig.ropes.filter((r) => r.cut).map((r) => r.rope));
     S.gone = new Set(found.filter(([, f]) => !f).map(([id]) => id));
     S.ghosts = holds(rig, S.gone).ghosts;
-    S.called = new Set();
+    // the things the player had tapped before the reload stay tapped (the ones still standing)
+    S.called = new Set(loadCalls(S.token, rig.level, rig.seed).filter((id) => named.some((t) => t.id === id) && !S.gone.has(id)));
     S.marks = new Map();
     S.coach = null;
     S.rigTotal = { right: 0, total: 0, cuts: 0 };

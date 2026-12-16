@@ -3,7 +3,7 @@ import { readFileSync as readSource } from 'node:fs';
 import assert from 'node:assert/strict';
 import { layout, boxes, overlap, floorSlots, places, placeId, tagBox, CONTAINER_HW, CONTAINER_UP, CONTAINER_DOWN, HOOK_Y, TAG_DROP } from '../js/layout.js';
 import { LEVELS, levelName, levelBlurb, heading, adopt, spoken } from '../js/names.js';
-import { ruleLines, firedRules, scoreCall, atStake, SCORING, surprise, plainNote, holds, deposit, plainError, firedRule, shareText } from '../js/score.js';
+import { markOf, callMarks, scoreLine, ruleLines, firedRules, scoreCall, atStake, SCORING, surprise, plainNote, holds, deposit, plainError, firedRule, shareText } from '../js/score.js';
 import { unquote, abci, objectFound, evalJSON, walkRig } from '../js/chain.js';
 import { randomSecret, getSecret, getRecord, addToRecord, getBest, offerBest } from '../js/store.js';
 import { NET, NETWORKS, DEPLOY, netOf, txLink, recordLink, sourceLink, pathLink } from '../js/config.js';
@@ -12,7 +12,7 @@ import * as skin from '../js/skin.js';
 import { twinFacts, untieGuide, ropeHolds, untieHints } from '../js/coach.js';
 import { levelFromHash, startMode } from '../js/route.js';
 import { cardModel, wrapLines } from '../js/card.js';
-import { saveRun, loadRun } from '../js/store.js';
+import { saveRun, loadRun, saveCalls, loadCalls } from '../js/store.js';
 import { playedTonight, getStreak } from '../js/store.js';
 import { strandedText } from '../js/receipts.js';
 import { shortName } from '../js/names.js';
@@ -570,14 +570,50 @@ test('the nightly streak counts nights in a row in the browser', () => {
   assert.equal(getStreak(m).best, 3);
 });
 
-test('the result card says the score, each call, the rule, the block and the link', () => {
-  const m = cardModel({ day: 20800, right: 4, total: 6, calls: [{ name: 'Gilded', ok: true }, { name: 'Twin A', ok: false }], rule: 'Ghost pair. They hold each other.', rope: 2, height: 1900123, hash: '6QsP41xS/bTW29lCMIg4', netLabel: 'Test net', streak: { count: 3 } });
-  assert.equal(m.score, '4 of 6 right');
-  assert.equal(m.calls[1].ok, false);
+test('the result card says how many were called and how many were right, the rule, the block and the link', () => {
+  const m = cardModel({ day: 20800, right: 1, total: 3, called: 2, missed: 1, rule: 'Ghost pair. They hold each other.', rope: 2, height: 1900123, hash: '6QsP41xS/bTW29lCMIg4', netLabel: 'Test net', streak: { count: 3 } });
+  assert.equal(m.score, '2 called \u00B7 1 right');
+  assert.equal(m.detail, '1 fell without your call');
+  assert.equal(m.legend.length, 3, 'one legend row for each of the three marks');
+  assert.deepEqual(m.legend.map((l) => l[0]), ['right', 'wrong', 'missed']);
   assert.match(m.sub, /^Tonight, 2026-/);
   assert.match(m.where, /Rope 2 was cut at block 1,900,123 on Test net/);
   assert.equal(m.streak, '3 nights in a row');
   assert.equal(m.tx, 'tx 6QsP41xS\u2026');
+  assert.equal(cardModel({ day: 20800, right: 0, total: 0, called: 0, missed: 0, rope: 1, netLabel: 'n' }).score, 'Nothing fell, nothing called');
+});
+
+test('three distinct marks after an answer: called and fell, called and stayed, fell without a call', () => {
+  const called = new Set([1, 2]);
+  const gone = new Set([2, 3]);
+  assert.equal(markOf(1, called, gone), 'wrong');
+  assert.equal(markOf(2, called, gone), 'right');
+  assert.equal(markOf(3, called, gone), 'missed');
+  assert.equal(markOf(4, called, gone), null, 'a thing left alone that stayed has no mark');
+  assert.deepEqual([...callMarks([1, 2, 3, 4], called, gone)], [[1, 'wrong'], [2, 'right'], [3, 'missed']]);
+  const marks = new Set(['right', 'wrong', 'missed'].map((k) => skin.mark({ x: 100, y: 100 }, k, 8, 14.5)));
+  assert.equal(marks.size, 3, 'each mark is drawn differently');
+  assert.match(skin.mark({ x: 1, y: 1 }, 'missed'), /did not call it/);
+  assert.equal(scoreLine(2, 1, 1), '2 called \u00B7 1 right \u00B7 1 fell without your call');
+  assert.equal(scoreLine(0, 0, 0), 'Nothing fell and you called nothing.');
+  assert.match(shareText({ level: 3, right: 1, total: 3, calls: ['right', 'wrong', 'missed'], rule: 'Ghost pair', link: 'x' }), /1\/3 \u{1F7E9}\u{1F7E5}\u2B1C Ghost pair/u);
+});
+
+test('the surprise leads with "The chain surprised you." once, before the first group', () => {
+  const rig = { things: [{ id: 0, kind: 'hook', name: 'Hook' }, { id: 1, kind: 'lantern', name: 'Tin lantern' }, { id: 2, kind: 'lantern', name: 'Copper lantern' }, { id: 3, kind: 'keg', name: 'Ale keg' }],
+    ropes: [{ rope: 0, from: 0, to: 1, cut: true }, { rope: 1, from: 1, to: 2, cut: false }, { rope: 2, from: 2, to: 1, cut: false }, { rope: 3, from: 0, to: 3, cut: true }], hidden: [{ where: 'ring', thing: 3 }] };
+  const sur = surprise([1, 2, 3], new Set([1, 3]), new Set(), rig);
+  assert.ok(sur.text.startsWith('The chain surprised you. '), sur.text);
+  assert.equal((sur.text.match(/surprised you/g) || []).length, 1);
+  assert.deepEqual(sur.kinds, ['ghost', 'hidden']);
+  assert.ok(!surprise([1, 2, 3], new Set(), new Set(), rig).text.includes('surprised'), 'not called: no lead');
+});
+
+test('the practice cuts of the guided untie are not scored and "call" is singular for one', () => {
+  const src = readSource(new URL('../js/game.js', import.meta.url), 'utf8');
+  assert.ok(src.includes('if (!coached) {'), 'only a real cut is added to the record');
+  assert.ok(src.includes("${r.total === 1 ? 'call' : 'calls'} right"), 'grammar of the running total');
+  assert.ok(src.includes('does not count toward your rigging or your record'));
 });
 
 test('short names and the stranded line', () => {
@@ -800,4 +836,39 @@ test('every rope starts at its real holder and no place sits over a hook or the 
       }
     }
   }
+});
+
+test('the tapped calls are kept with the rig being played and come back after a reload', () => {
+  const m = memory();
+  saveRun({ token: 'tok', level: 7, seed: 20800, ids: { 2: 'a:1' } }, m);
+  saveCalls('tok', 7, 20800, new Set([2, 5]), m);
+  assert.deepEqual(loadCalls('tok', 7, 20800, m), [2, 5]);
+  assert.deepEqual(loadCalls('tok', 7, 20801, m), [], 'another rigging of the same level starts with no taps');
+  assert.deepEqual(loadCalls('other', 7, 20800, m), []);
+  saveCalls('tok', 7, 20800, [], m);
+  assert.deepEqual(loadCalls('tok', 7, 20800, m), [], 'a cut clears them');
+  assert.equal(loadRun(m).ids[2], 'a:1', 'the object numbers stay');
+});
+
+// WCAG contrast of the text on the tags of fallen things
+function luminance(hex) {
+  const c = hex.replace('#', '').match(/../g).map((h) => parseInt(h, 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+const contrast = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+
+test('the text on the tag of a fallen thing meets WCAG AA (4.5 to 1)', () => {
+  const css = readSource(new URL('../css/site.css', import.meta.url), 'utf8');
+  const vars = Object.fromEntries([...css.matchAll(/--([a-z-]+):\s*(#[0-9A-Fa-f]{6})/g)].map((m) => [m[1], m[2]]));
+  const color = (selector, prop) => {
+    const m = css.match(new RegExp(selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\{[^}]*?' + prop + ':\\s*var\\(--([a-z-]+)\\)'));
+    assert.ok(m, `${selector} ${prop} is set from a colour`);
+    return vars[m[1]];
+  };
+  const text = color('.thing.gone .tag text', 'fill');
+  const back = color('.thing.gone .tag rect', 'fill');
+  assert.ok(contrast(text, back) >= 4.5, `fallen tags: ${text} on ${back} is ${contrast(text, back).toFixed(2)} to 1`);
+  // and the other tag states
+  const base = contrast(color('.thing .tag text', 'fill'), color('.thing .tag rect', 'fill'));
+  assert.ok(base >= 4.5, `plain tags ${base.toFixed(2)}`);
 });

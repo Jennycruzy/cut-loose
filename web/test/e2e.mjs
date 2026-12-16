@@ -196,6 +196,7 @@ try {
       bytes: document.querySelector('#bytes').textContent,
       right: document.querySelectorAll('#scene .callmark.right').length,
       wrong: document.querySelectorAll('#scene .callmark.wrong').length,
+      missed: document.querySelectorAll('#scene .callmark.missed').length,
       remains: document.querySelectorAll('#scene .thing.remains').length,
       scoreBottom: Math.round(document.querySelector('#score').getBoundingClientRect().bottom),
       sceneBottom: Math.round(document.querySelector('#scene').getBoundingClientRect().bottom),
@@ -210,9 +211,12 @@ try {
     check(same, `${label} (rope ${rope}): chain says not found ${[...notFound].join(' ') || 'none'}; predictor says ${[...predictedGone].join(' ') || 'none'}`);
     const sc = scoreCall(standingIds, guess, want);
     const stake = standingIds.filter((id) => guess.has(id) || want.has(id));
-    check(res.score === (sc.total ? `Your call: ${sc.right} of ${sc.total} right` : 'Nothing fell and you called nothing.'), `${label}: scorecard "${res.score}" matches the calls made (${sc.right} of ${sc.total})`);
+    const calledStanding = standingIds.filter((id) => guess.has(id)).length;
+    const missedN = standingIds.filter((id) => want.has(id) && !guess.has(id)).length;
+    const wantScore = sc.total ? `${calledStanding} called \u00B7 ${sc.right} right${missedN ? ` \u00B7 ${missedN} fell without your call` : ''}` : 'Nothing fell and you called nothing.';
+    check(res.score === wantScore, `${label}: scorecard "${res.score}" says what was called and how much was right ("${wantScore}")`);
     check(/one point for each thing you called that fell/.test(res.how), `${label}: the page says how it scored`);
-    check(res.right === sc.right && res.right + res.wrong === stake.length, `${label}: ${res.right} ticks and ${res.wrong} crosses on the tags agree with the scorecard`);
+    check(res.right === sc.right && res.wrong === calledStanding - sc.right && res.missed === missedN && res.right + res.wrong + res.missed === stake.length, `${label}: ${res.right} ticks, ${res.wrong} crosses and ${res.missed} grey rings on the tags agree with the scorecard`);
     const ropesOpen = rigAfter.ropes.filter((r) => r.live && !wantAll.has(r.from) && !wantAll.has(r.to)).length;
     check(res.ropesOpen === ropesOpen, `${label}: the page offers exactly the ${ropesOpen} ropes the realm says can still be cut (${res.ropesOpen})`);
     // what the surprise should say: worked out from the chain's own flags and the independent predictor
@@ -241,10 +245,10 @@ try {
     await page.eval('document.querySelector("#share").click()');
     await sleep(400);
     const shared = await page.eval('document.querySelector("#sharetext").textContent');
-    check(/^Cut Loose (#\d+|level \d) (\d+\/\d+ [\u{1F7E9}\u{1F7E5}]+|nothing at stake) .+\nhttps:\/\/gnoscan\.io\/transactions\/details\?txhash=/u.test(shared) || !res.href.includes('gnoscan'), `${label}: the share line is short, with a square for each call and the tx link: ${shared.slice(0, 100).replace(/\n/g, ' / ')}`);
-    const shareRule = (shared.split('\n')[0].replace(/^Cut Loose (#\d+|level \d) (\d+\/\d+ [\u{1F7E9}\u{1F7E5}]+|nothing at stake) /u, '') || '').split(' + ');
+    check(/^Cut Loose (#\d+|level \d) (\d+\/\d+ [\u{1F7E9}\u{1F7E5}\u2B1C]+|nothing at stake) .+\nhttps:\/\/gnoscan\.io\/transactions\/details\?txhash=/u.test(shared) || !res.href.includes('gnoscan'), `${label}: the share line is short, with a square for each call and the tx link: ${shared.slice(0, 100).replace(/\n/g, ' / ')}`);
+    const shareRule = (shared.split('\n')[0].replace(/^Cut Loose (#\d+|level \d) (\d+\/\d+ [\u{1F7E9}\u{1F7E5}\u2B1C]+|nothing at stake) /u, '') || '').split(' + ');
     check(shareRule.every((t) => res.rule.includes(t + '. ')), `${label}: the share line (${shareRule.join(' + ')}) says what the box says fired`);
-    check(/This rigging: \d+ of \d+ calls right over \d+ cuts?/.test(res.running), `${label}: running total "${res.running.slice(0, 80)}"`);
+    check(/This rigging: \d+ of \d+ calls? right over \d+ cuts?/.test(res.running), `${label}: running total "${res.running.slice(0, 80)}"`);
     check(res.remains >= predictedGone.size, `${label}: ${res.remains} fallen tags kept`);
     if (predictedGone.size) check(res.lowestRemain >= res.floorTop - 2, `${label}: the fallen tags have moved to the floor (top ${res.lowestRemain}, floor ${res.floorTop})`);
     check(res.sceneBottom > 0 && res.scoreBottom <= res.vh * (w < 600 ? 1.6 : 1.6), `${label}: scene and scorecard are close together (scene bottom ${res.sceneBottom}, score bottom ${res.scoreBottom}, screen ${res.vh})`);
@@ -268,6 +272,7 @@ try {
     await sleep(14000);
     await click('#untie');
     await page.until('document.body.dataset.phase === "call" && document.querySelectorAll("#scene .thing[role=button]").length > 0', 150000);
+    const recordBefore = await page.eval('document.querySelector("#record").textContent');
     const ask1 = await page.eval('document.querySelector("#ask").textContent');
     check(/Untie the twins\. Cut rope \d/.test(ask1), `level 3: the guide says what to cut first: ${ask1.slice(0, 80)}`);
     const hint = await page.eval('[...document.querySelectorAll("#ask, #calln, #stagecap")].filter((e) => !e.hidden).map((e) => e.textContent).join(" ")');
@@ -291,7 +296,10 @@ try {
     const box2 = await page.eval('document.querySelector("#rule").textContent + " " + document.querySelector("#lesson").textContent');
     check(!/never fall/.test(box2), `level 3: after the twins are swept the box does not say they never fall: ${box2.slice(0, 100)}`);
     check(r2.surprise && /swept them both/.test(r2.note), `level 3: the page says why: ${r2.note.slice(0, 60)}`);
-    check(/Your call: \d of \d right/.test(r2.score), `level 3: the second cut is scored as a call: ${r2.score}`);
+    check(/^Practice cut\. It is not scored/.test(r2.score), `level 3: the second cut of the untie is practice, not scored: ${r2.score}`);
+    const after = await page.eval('({ record: document.querySelector("#record").textContent, running: document.querySelector("#running").textContent })');
+    check(after.record === recordBefore, `level 3: the practice cuts left the device record alone ("${after.record.slice(0, 60)}")`);
+    check(/practice/.test(after.running) && !/over \d+ cuts?/.test(after.running), `level 3: the running line does not count the practice cuts: ${after.running.slice(0, 80)}`);
     await page.shot(`untied-${w}`);
   }
 
@@ -343,7 +351,7 @@ try {
     check(tap >= 44, `level ${n}: the smallest thing is ${tap}px across to tap`);
     log(`- level ${n} (${levelName(n)}) hung in ${hungIn} s`);
     const tags = await page.eval(`[...document.querySelectorAll('#scene .thing[role=button] .tag text')].map((t) => t.textContent)`);
-    check(tags.every((t) => /^[A-Z][A-Za-z]*( [A-Za-z]+)*( #\d+)?$/.test(t)), `level ${n}: every tag is the thing's name and its object number (only the first word of the name on a small screen): ${tags.slice(0, 4).join(', ')}`);
+    check(tags.every((t) => /^[A-Z][A-Za-z]*( [A-Za-z]+)* #\d+$/.test(t)), `level ${n}: every tag is the thing's name and its object number (only the first word of the name on a small screen): ${tags.slice(0, 4).join(', ')}`);
     const askName = await page.eval(`(document.querySelector('#ask').textContent.match(/down to the ([a-z ]+)\\./) || [])[1] || ''`);
     const fullNames = await page.eval(`[...document.querySelectorAll('#scene .thing[role=button]')].map((g) => g.getAttribute('aria-label').replace(/, object \\d+$/, '').toLowerCase())`);
     check(!askName || fullNames.includes(askName), `level ${n}: the prompt names the thing as the page does ("${askName}" among ${fullNames.join(', ')})`);
@@ -372,11 +380,18 @@ try {
       const ropesBefore = await page.eval('document.querySelectorAll("#scene .rope[role=button]").length');
       if (await page.eval('!document.querySelector("#again").hidden')) {
         await sleep(6000);
+        await click('#again');
+        await sleep(600);
+        // tap one standing thing, then reload: the tap is still there
+        const tapped = await page.eval(`(() => { const g = document.querySelector('#scene .thing[role=button]'); if (!g) return 0; g.dispatchEvent(new MouseEvent('click', { bubbles: true })); return Number(g.dataset.id) + 1; })()`);
+        await sleep(300);
         await page.open(base + '/app/', w, h, mobile);
         await page.until('document.body.dataset.phase === "call" && document.querySelectorAll("#scene .thing").length > 0', 90000);
         const back = await page.eval(`({ remains: document.querySelectorAll('#scene .thing.remains').length, ropes: document.querySelectorAll('#scene .rope[role=button]').length, wait: document.querySelector('#wait').textContent, h1: document.querySelector('h1').textContent })`);
         check(back.remains === goneCount && /Picked up your rigging/.test(back.wait) && back.h1 === heading(n), `level ${n}: after a reload the rigging is back (${back.remains} fallen of ${goneCount}; "${back.wait}")`);
         check(back.ropes === ropesBefore, `level ${n}: the same ${ropesBefore} ropes can be cut after the reload (${back.ropes})`);
+        const keptTap = await page.eval(`document.querySelectorAll('#scene .thing.called').length`);
+        check(!tapped || keptTap === 1, `level ${n}: the thing tapped before the reload is still called (${keptTap})`);
         await page.shot(`reloaded-level ${n}-${w}`);
       }
     }

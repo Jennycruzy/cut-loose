@@ -63,7 +63,7 @@ pre.line, code.line { font-family: var(--mono); font-weight: 700; background: va
 .thing.called .mis { transform: translate(6px, 6px); }
 .thing.found .tag rect { fill: var(--mint); }
 .thing.gone .tag rect { fill: var(--ink); }
-.thing.gone .tag text { fill: var(--field); }
+.thing.gone .tag text { fill: var(--cream); } /* cream on ink: about 15 to 1 */
 .thing.fell .body { transform: translate(0, 640px) rotate(16deg); opacity: 0; }
 .mis { transform: translate(4px, 4px); transition: transform .22s var(--ease-out); }
 .thing.ghosty .mis { animation: reg 1.4s ease-in-out infinite; }
