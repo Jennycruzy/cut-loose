@@ -2424,13 +2424,13 @@
   }
  ],
  "tests": {
-  "unit": 58,
+  "unit": 45,
   "filetests": 58,
   "relayUnit": 29,
   "relayIntegration": 5,
   "agreementRigs": 200,
   "agreementCuts": 2414,
-  "agreementDeleted": 1267,
+  "agreementDeleted": 1208,
   "agreementLevels": "levels 1-6 and 60 nightly riggings"
  }
 }
