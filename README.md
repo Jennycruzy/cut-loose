@@ -47,9 +47,9 @@ The networks (chain id, RPC, explorer, label) are one table in `web/js/config.js
 | Network | Chain | Realm | Package |
 |---|---|---|---|
 | gno.land mainnet | `gnoland-1` | {{mainnet realm path}} | {{mainnet package path}} |
-| Onyx testnet (the site plays here) | `onyx-1` | [`cutloose/v5`](https://onyx.testnets.gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v5) | [`rigging/v5`](https://onyx.testnets.gno.land/p/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/rigging/v5) |
+| Onyx testnet (the site plays here) | `onyx-1` | [`cutloose/v6`](https://onyx.testnets.gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v6) | [`rigging/v6`](https://onyx.testnets.gno.land/p/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/rigging/v6) |
 
-Earlier Onyx deploys (`v0`, `v1`, `v3`, `v4`) stay on the chain as they were, under the same namespace (`g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc`). The proof page has a fresh run of every rule on `v5` and the earlier runs, each with its transactions and the chain's answers.
+Earlier Onyx deploys (`v0`, `v1`, `v3`, `v4`, `v5`) stay on the chain as they were, under the same namespace (`g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc`). The proof page has a fresh run of every rule on `v6` and the earlier runs, each with its transactions and the chain's answers.
 
 ## Why this only works on gno.land
 
@@ -59,16 +59,16 @@ A Gno realm keeps its state as stored objects, and the chain collects them by ho
 
 Every thing in a rigging has an object number, shown on its tag as `#N`. The full object ID is the realm's ID, a colon and that number. Ask the node about it directly, with no help from this site. A thing that is still stored answers with its data; a thing the chain deleted answers `ObjectNotFoundError`.
 
-Still stored (twin lantern A from the ghost-pair run on `v5`, shown on the proof page; nothing has ever removed it):
+Still stored (twin lantern A from the ghost-pair run on `v6`, shown on the proof page; nothing has ever removed it):
 
 ```
-curl -s "https://rpc.onyx.testnets.gno.land/abci_query?path=%22vm/qobject_json%22&data=0x$(printf '%s' 0e5b0b01198851322166974eba493d9cab92ab41:64 | xxd -p -c 200)"
+curl -s "https://rpc.onyx.testnets.gno.land/abci_query?path=%22vm/qobject_json%22&data=0x$(printf '%s' 0e1839529e13339b2d4aecd20a5b4462401f5bf5:64 | xxd -p -c 200)"
 ```
 
-Deleted (the brass lantern of the plain-fall run on `v5`, which fell when its rope was cut):
+Deleted (the brass lantern of the plain-fall run on `v6`, which fell when its rope was cut):
 
 ```
-curl -s "https://rpc.onyx.testnets.gno.land/abci_query?path=%22vm/qobject_json%22&data=0x$(printf '%s' 0e5b0b01198851322166974eba493d9cab92ab41:46 | xxd -p -c 200)"
+curl -s "https://rpc.onyx.testnets.gno.land/abci_query?path=%22vm/qobject_json%22&data=0x$(printf '%s' 0e1839529e13339b2d4aecd20a5b4462401f5bf5:46 | xxd -p -c 200)"
 ```
 
 The first prints `"Error": null` and a `Data` field (the object, with `RefCount` 1 inside once decoded from base64). The second prints `"Error": { "@type": "/vm.ObjectNotFoundError" }`. To check one of your own cuts, hover a tag on the page to see its full object ID and put that in the same command. These two are on Onyx; the same pair for mainnet goes in the table above once it is live.
@@ -127,15 +127,15 @@ The paths in the repository use a placeholder namespace. A chain only lets an ac
 
 ```
 (cd tools/ns && go build -o ../../ns-bin .)
-./ns-bin -to <namespace> -version v5 -out ../deploy-copy -verify
+./ns-bin -to <namespace> -version v6 -out ../deploy-copy -verify
 ```
 
-`-version` is required (there is no default): it sets the version suffix of the package and realm paths (`rigging/v5`, `cutloose/v5`), and the realm's own page links are rewritten along with the import paths. `-verify` runs the tests on the copy and requires every filetest output to match the source. The test-only realm is used for that and is removed from the output, and the tool prints the two paths to publish.
+`-version` is required (there is no default): it sets the version suffix of the package and realm paths (`rigging/v6`, `cutloose/v6`), and the realm's own page links are rewritten along with the import paths. `-verify` runs the tests on the copy and requires every filetest output to match the source. The test-only realm is used for that and is removed from the output, and the tool prints the two paths to publish.
 
 `tools/deploy.sh` does the whole deploy for one network from a table of chain ids and nodes:
 
 ```
-GNOKEY_HOME=... GNOKEY_NAME=... GNOKEY_PASS_FILE=... tools/deploy.sh -n onyx -v v5 -t <namespace address> --dry-run
+GNOKEY_HOME=... GNOKEY_NAME=... GNOKEY_PASS_FILE=... tools/deploy.sh -n onyx -v v6 -t <namespace address> --dry-run
 ```
 
 It builds and verifies the copy, publishes only the package and the realm, waits until the package is live (a network may park a package until an approver lets it go live, and the storage deposit is taken then), only then publishes the realm and waits again, and finally compares every deployed file with the build and checks that `House()` is the deploy key. `-n mainnet` uses `gnoland-1`; `--dry-run` prints every command and sends nothing.

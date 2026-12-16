@@ -43,7 +43,7 @@ jobs:
       - name: Deploy namespace build (rewrite the paths, run the tests on the copy)
         run: |
           (cd tools/ns && go build -o "$RUNNER_TEMP/ns" .)
-          "$RUNNER_TEMP/ns" -to g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc -version v5 -out "$RUNNER_TEMP/deploy" -verify
+          "$RUNNER_TEMP/ns" -to g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc -version v6 -out "$RUNNER_TEMP/deploy" -verify
 
       - name: Relay unit tests
         run: (cd relay && node --test test/unit.test.js)
