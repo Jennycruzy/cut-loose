@@ -547,9 +547,13 @@ func compare(p trial, build, cut []string) result {
 	}
 	// a ghost pair that stayed: two things that were not predicted to fall
 	// still have all their objects in the store
-	for name := range members {
-		if strings.HasPrefix(name, "Twin lantern") && !fell[name] {
-			res.ghostSurvived = true
+	for _, r := range p.ropes {
+		for _, q := range p.ropes {
+			if r[0] == q[2] && r[2] == q[0] {
+				if _, ok := members[p.names[r[0]]]; ok && !fell[p.names[r[0]]] && !fell[p.names[r[2]]] {
+					res.ghostSurvived = true
+				}
+			}
 		}
 	}
 	return res

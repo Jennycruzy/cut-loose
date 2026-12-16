@@ -7,7 +7,7 @@ type Options struct {
 	Ghost  bool // add one ghost pair
 	Hidden bool // add one or two hidden holds
 	Shared bool // make sure at least one thing hangs from two ropes
-	Plain  bool // name the ghost pair like any other things, and keep at least two things in a place
+	Plain  bool // keep at least two things in a place
 }
 
 // rng is a small deterministic generator, so the same seed always gives the
@@ -131,20 +131,17 @@ func Generate(seed int64, opts Options) Shape {
 
 	if opts.Ghost {
 		c := freeHolders(len(s.Things))
-		nameA, nameB := "Twin lantern A", "Twin lantern B"
-		if opts.Plain {
-			// two lanterns like any others: nothing in the names says they hold each other
-			pick := func() string {
-				name := adjectives[r.n(len(adjectives))] + " " + KindLantern
-				for taken[firstWord(name)] {
-					name = adjectives[r.n(len(adjectives))] + " " + KindLantern
-				}
-				taken[firstWord(name)] = true
-				return name
+		// two lanterns like any others: nothing in the names says they hold each other
+		pick := func() string {
+			name := adjectives[r.n(len(adjectives))] + " " + KindLantern
+			for taken[firstWord(name)] {
+				name = adjectives[r.n(len(adjectives))] + " " + KindLantern
 			}
-			nameA = pick()
-			nameB = pick()
+			taken[firstWord(name)] = true
+			return name
 		}
+		nameA := pick()
+		nameB := pick()
 		a := add(KindLantern, nameA)
 		b := add(KindLantern, nameB)
 		rope(c[r.n(len(c))], a)

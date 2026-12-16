@@ -38,7 +38,7 @@ func unreached(j string) string {
 }
 
 // Output:
-// cut rope 0; not reached now: Oak barrel, Twin lantern A, Twin lantern B, Spare keg
+// cut rope 0; not reached now: Oak barrel, Tin lantern, Copper lantern, Spare keg
 
 // Realm:
 // finalizerealm["gno.land/r/cutloose/cutloose/v0"]

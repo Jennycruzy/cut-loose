@@ -40,7 +40,7 @@ func unreached(j string) string {
 
 // Output:
 // untied; not reached now:
-// cut rope 1; not reached now: Twin lantern A, Twin lantern B
+// cut rope 1; not reached now: Tin lantern, Copper lantern
 
 // Realm:
 // finalizerealm["gno.land/r/cutloose/cutloose/v0"]

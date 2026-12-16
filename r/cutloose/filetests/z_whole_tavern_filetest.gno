@@ -42,8 +42,8 @@ func unreached(j string) string {
 }
 
 // Output:
-// cut rope 0; not reached now: Oak barrel, Twin lantern A, Twin lantern B
-// cut rope 1; not reached now: Oak barrel, Brass lantern, Chandelier, Brass bell, Twin lantern A, Twin lantern B
+// cut rope 0; not reached now: Oak barrel, Tin lantern, Copper lantern
+// cut rope 1; not reached now: Oak barrel, Brass lantern, Chandelier, Small bell, Tin lantern, Copper lantern
 
 // Realm:
 // finalizerealm["gno.land/r/cutloose/cutloose/v0"]
@@ -352,4 +352,4 @@ func unreached(j string) string {
 // finalizerealm["gno.land/r/cutloose/cutloose/v0"]
 
 // Error:
-// that rope is gone: what held it has already fallen
+// nothing reaches that rope from the rafters any more, so cutting it changes nothing

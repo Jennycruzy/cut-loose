@@ -1,6 +1,9 @@
 package rigging
 
-import "strconv"
+import (
+	"strconv"
+	"strings"
+)
 
 // Teaching levels run 1 to 6 in order; level 7 is tonight's rigging, drawn
 // from the day number.
@@ -13,24 +16,31 @@ const (
 // LevelShape returns the shape of a level. For the nightly level, seed is the
 // day number; for the others it is ignored. It panics on an unknown level.
 func LevelShape(level int, seed int64) Shape {
+	var s Shape
 	switch level {
 	case 1:
-		return levelPlainFall()
+		s = levelPlainFall()
 	case 2:
-		return levelSharedHold()
+		s = levelSharedHold()
 	case 3:
-		return levelGhostPair()
+		s = levelGhostPair()
 	case 4:
-		return levelHiddenHold()
+		s = levelHiddenHold()
 	case 5:
-		return levelMixedOne()
+		s = levelMixedOne()
 	case 6:
-		return levelMixedTwo()
+		s = levelMixedTwo()
+	}
+	if level >= 1 && level <= TeachingLevels {
+		s.Blurb = Blurb(s) // told from the things, so it is true of what hangs there
+		return s
+	}
+	switch level {
 	case NightlyLevel:
-		s := Generate(seed, Options{Ghost: true, Hidden: true, Shared: true, Plain: true})
+		s = Generate(seed, Options{Ghost: true, Hidden: true, Shared: true, Plain: true})
 		s.Level = NightlyLevel
 		s.Name = "Tonight’s rigging"
-		s.Blurb = "A new rigging every night, with more than one rule in it. Call what falls."
+		s.Blurb = "A new rigging every night. " + Blurb(s)
 		s.Title = "Any rule, new each night"
 		s.Lesson = "Several of the rules can turn up in one rigging. Call the drop, then cut."
 		return s
@@ -70,8 +80,7 @@ func levelPlainFall() Shape {
 		Level:  1,
 		Title:  "Plain fall",
 		Name:   "The brass lantern",
-		Blurb:  "A lantern, a barrel, a keg and an inn sign hang in the rafters. Call what falls.",
-		Lesson: "Cut a rope and everything that hung only from it falls.",
+				Lesson: "Cut a rope and everything that hung only from it falls.",
 		Things: []Def{
 			{KindHook, "Beam hook"},        // 0
 			{KindHook, "Wall hook"},        // 1
@@ -96,8 +105,7 @@ func levelSharedHold() Shape {
 		Level:  2,
 		Title:  "Shared hold",
 		Name:   "The chandelier",
-		Blurb:  "A chandelier hangs between two lanterns. Call what falls.",
-		Lesson: "A thing held by two ropes stays until both are cut.",
+				Lesson: "A thing held by two ropes stays until both are cut.",
 		Things: []Def{
 			{KindHook, "Left hook"},        // 0
 			{KindHook, "Right hook"},       // 1
@@ -120,21 +128,20 @@ func levelGhostPair() Shape {
 	return Shape{
 		Level:  3,
 		Title:  "Ghost pair",
-		Name:   "The twins",
-		Blurb:  "Two lanterns hang one under the other, below an oak barrel. Call what falls.",
-		Lesson: "Two things tied only to each other never fall, even with nothing above them.",
+		Name:   "The oak barrel",
+				Lesson: "Two things tied only to each other never fall, even with nothing above them.",
 		Things: []Def{
 			{KindHook, "Rafter hook"},       // 0
 			{KindBarrel, "Oak barrel"},      // 1
-			{KindLantern, "Twin lantern A"}, // 2
-			{KindLantern, "Twin lantern B"}, // 3
+			{KindLantern, "Tin lantern"},    // 2
+			{KindLantern, "Copper lantern"}, // 3
 			{KindKeg, "Spare keg"},          // 4
 		},
 		Ropes: []Rope{
 			{0, 0, 1}, // 0: rafter hook -> oak barrel
-			{1, 0, 2}, // 1: oak barrel -> twin lantern A
-			{2, 0, 3}, // 2: twin lantern A -> twin lantern B
-			{3, 0, 2}, // 3: twin lantern B -> twin lantern A
+			{1, 0, 2}, // 1: oak barrel -> tin lantern
+			{2, 0, 3}, // 2: tin lantern -> copper lantern
+			{3, 0, 2}, // 3: copper lantern -> tin lantern
 			{1, 1, 4}, // 4: oak barrel -> spare keg
 		},
 	}
@@ -145,8 +152,7 @@ func levelHiddenHold() Shape {
 		Level:  4,
 		Title:  "Hidden hold",
 		Name:   "The ledger",
-		Blurb:  "A ledger board hangs on the wall beside the rafters. Call what falls.",
-		Lesson: "A thing listed somewhere else in the tavern is held even with no rope.",
+				Lesson: "A thing listed somewhere else in the tavern is held even with no rope.",
 		Things: []Def{
 			{KindHook, "Ceiling hook"},     // 0
 			{KindBarrel, "Oak barrel"},     // 1
@@ -169,8 +175,7 @@ func levelMixedOne() Shape {
 		Level:  5,
 		Title:  "Two hooks, one pocket",
 		Name:   "The pocket",
-		Blurb:  "A gnome’s pocket hangs on the wall beside two lanterns and a barrel. Call what falls.",
-		Lesson: "Shared holds and hidden holds in one rigging. Work out what holds what.",
+				Lesson: "Shared holds and hidden holds in one rigging. Work out what holds what.",
 		Things: []Def{
 			{KindHook, "Left hook"},        // 0
 			{KindHook, "Right hook"},       // 1
@@ -197,17 +202,16 @@ func levelMixedTwo() Shape {
 		Level:  6,
 		Title:  "The whole tavern",
 		Name:   "The key ring",
-		Blurb:  "A key ring hangs on the wall, and the rafters are busy. Call what falls.",
-		Lesson: "A shared hold, a ghost pair and a hidden hold together.",
+				Lesson: "A shared hold, a ghost pair and a hidden hold together.",
 		Things: []Def{
 			{KindHook, "Beam hook"},         // 0
 			{KindHook, "Lintel hook"},       // 1
 			{KindBarrel, "Oak barrel"},      // 2
 			{KindLantern, "Brass lantern"},  // 3
 			{KindChandelier, "Chandelier"},  // 4
-			{KindBell, "Brass bell"},        // 5
-			{KindLantern, "Twin lantern A"}, // 6
-			{KindLantern, "Twin lantern B"}, // 7
+			{KindBell, "Small bell"},        // 5
+			{KindLantern, "Tin lantern"},    // 6
+			{KindLantern, "Copper lantern"}, // 7
 			{KindKeg, "Ale keg"},            // 8
 		},
 		Ropes: []Rope{
@@ -215,14 +219,84 @@ func levelMixedTwo() Shape {
 			{1, 0, 3}, // 1: lintel hook -> brass lantern
 			{2, 0, 4}, // 2: oak barrel -> chandelier
 			{3, 0, 4}, // 3: brass lantern -> chandelier
-			{4, 0, 5}, // 4: chandelier -> brass bell
-			{2, 1, 6}, // 5: oak barrel -> twin lantern A
-			{6, 0, 7}, // 6: twin lantern A -> twin lantern B
-			{7, 0, 6}, // 7: twin lantern B -> twin lantern A
+			{4, 0, 5}, // 4: chandelier -> small bell
+			{2, 1, 6}, // 5: oak barrel -> tin lantern
+			{6, 0, 7}, // 6: tin lantern -> copper lantern
+			{7, 0, 6}, // 7: copper lantern -> tin lantern
 			{3, 1, 8}, // 8: brass lantern -> ale keg
 		},
 		Hidden: []Hidden{
 			{WhereRing, "keeper", 8}, // the keeper's key ring holds the ale keg
 		},
 	}
+}
+
+// kindNouns gives, for each kind of thing that hangs, its singular and plural
+// as the blurb says them, in the order the blurb lists them.
+var kindNouns = []struct{ kind, one, many string }{
+	{KindLantern, "lantern", "lanterns"},
+	{KindBarrel, "barrel", "barrels"},
+	{KindKeg, "keg", "kegs"},
+	{KindChandelier, "chandelier", "chandeliers"},
+	{KindSign, "inn sign", "inn signs"},
+	{KindBell, "bell", "bells"},
+}
+
+var numberWords = []string{"no", "a", "two", "three", "four", "five", "six", "seven", "eight", "nine"}
+
+// Blurb says what hangs in a shape: every kind of thing that is not a hook, with
+// how many there are, and the place that keeps things on the wall, if any. It
+// names no rule.
+func Blurb(s Shape) string {
+	var parts []string
+	total := 0
+	for _, k := range kindNouns {
+		n := 0
+		for _, d := range s.Things {
+			if d.Kind == k.kind {
+				n++
+			}
+		}
+		if n == 0 {
+			continue
+		}
+		total += n
+		if n == 1 {
+			article := "a "
+			if k.one[0] == 'i' {
+				article = "an "
+			}
+			parts = append(parts, article+k.one)
+		} else {
+			parts = append(parts, numberWords[n]+" "+k.many)
+		}
+	}
+	list := ""
+	for i, p := range parts {
+		switch {
+		case i == 0:
+			list = p
+		case i == len(parts)-1:
+			list += " and " + p
+		default:
+			list += ", " + p
+		}
+	}
+	verb := " hang"
+	if total == 1 {
+		verb = " hangs"
+	}
+	out := strings.ToUpper(list[:1]) + list[1:] + verb + " in the rafters"
+	if len(s.Hidden) > 0 {
+		noun := map[string]string{WhereLedger: "a ledger board", WherePocket: "a gnome’s pocket", WhereRing: "a key ring"}[s.Hidden[0].Where]
+		out += ", and " + noun + " hangs on the wall"
+	}
+	return out + ". Call what falls."
+}
+
+// ShortName is the name of a thing as a small tag says it: its first word. No two
+// things that are not hooks share one in any rigging, so a short tag is never
+// ambiguous.
+func ShortName(name string) string {
+	return firstWord(name)
 }

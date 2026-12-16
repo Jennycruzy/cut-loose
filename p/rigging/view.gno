@@ -82,7 +82,8 @@ func (r *Rig) JSON(token string) string {
 		b.WriteString(`,"kind":` + strconv.Quote(d.Kind))
 		b.WriteString(`,"name":` + strconv.Quote(d.Name))
 		b.WriteString(`,"reached":` + strconv.FormatBool(reached[i]))
-		b.WriteString(`,"holds":` + holds(i) + "}")
+		b.WriteString(`,"holds":` + holds(i))
+		b.WriteString(`,"short":` + strconv.Quote(ShortName(d.Name)) + "}")
 	}
 	b.WriteString(`],"ropes":[`)
 	for i, rp := range s.Ropes {
@@ -93,7 +94,9 @@ func (r *Rig) JSON(token string) string {
 		b.WriteString(`,"from":` + strconv.Itoa(rp.From))
 		b.WriteString(`,"slot":` + strconv.Itoa(rp.Slot))
 		b.WriteString(`,"to":` + strconv.Itoa(rp.To))
-		b.WriteString(`,"cut":` + strconv.FormatBool(r.IsCut(i)) + "}")
+		b.WriteString(`,"cut":` + strconv.FormatBool(r.IsCut(i)))
+		// a rope can be cut only while what holds it is still reached
+		b.WriteString(`,"live":` + strconv.FormatBool(!r.IsCut(i) && reached[rp.From]) + "}")
 	}
 	b.WriteString(`],"hidden":[`)
 	// which things a place lists is told only once a rope has been cut; before
@@ -332,7 +335,21 @@ func Draw(s Shape, cut uint64, reached []bool) string {
 			fill = `fill="none" stroke="#6b5a45" stroke-dasharray="3 3"`
 		}
 		b.WriteString(`<circle cx="` + strconv.Itoa(xs[i]) + `" cy="` + strconv.Itoa(ys[i]) + `" r="14" ` + fill + `/>`)
-		b.WriteString(`<text x="` + strconv.Itoa(xs[i]) + `" y="` + strconv.Itoa(ys[i]+30) + `" text-anchor="middle" fill="#e8dcc5" stroke="#1b1410" stroke-width="4" paint-order="stroke">` + d.Name + `</text>`)
+		// a thing in a loop has its name beside it, clear of the two curves
+		inLoop := false
+		for j := range s.Ropes {
+			if (s.Ropes[j].From == i || s.Ropes[j].To == i) && partner(s, j) >= 0 {
+				inLoop = true
+			}
+		}
+		tx, ty, anchor := xs[i], ys[i]+30, "middle"
+		if inLoop {
+			tx, ty, anchor = xs[i]+48, ys[i]+4, "start"
+			if xs[i]+48+len(d.Name)*6 > 636 {
+				tx, anchor = xs[i]-48, "end"
+			}
+		}
+		b.WriteString(`<text x="` + strconv.Itoa(tx) + `" y="` + strconv.Itoa(ty) + `" text-anchor="` + anchor + `" fill="#e8dcc5" stroke="#1b1410" stroke-width="4" paint-order="stroke">` + d.Name + `</text>`)
 	}
 	b.WriteString(`</svg>`)
 	return b.String()

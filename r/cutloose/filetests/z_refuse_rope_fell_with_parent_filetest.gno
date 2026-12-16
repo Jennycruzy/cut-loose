@@ -17,4 +17,4 @@ func main(cur realm) {
 }
 
 // Error:
-// that rope is gone: what held it has already fallen
+// nothing reaches that rope from the rafters any more, so cutting it changes nothing

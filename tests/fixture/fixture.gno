@@ -27,7 +27,7 @@ func Cut(cur realm, key string, rope int) {
 	e := entries.Get(key).(*entry)
 	slot := e.rig.Slot(e.shape, rope)
 	if slot == nil {
-		panic("that rope is gone")
+		panic("nothing reaches that rope from the rafters any more, so cutting it changes nothing")
 	}
 	*slot = nil // the one line, as in the real realm
 }

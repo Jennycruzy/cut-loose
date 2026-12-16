@@ -134,7 +134,7 @@ func Cut(cur realm, token string, rope int) {
 	}
 	slot := rg.Slot(shape, rope)
 	if slot == nil {
-		panic("that rope is gone: what held it has already fallen")
+		panic("nothing reaches that rope from the rafters any more, so cutting it changes nothing")
 	}
 	reachedBefore := rg.Reached(shape)
 	rg.MarkCut(rope)

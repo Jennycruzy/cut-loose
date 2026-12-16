@@ -226,7 +226,7 @@ func TestCutRefusals(cur realm, t *testing.T) {
 	Cut(cross(cur), "abcdefgh", 2)
 	mustPanic(t, "already cut", func() { Cut(cross(cur), "abcdefgh", 2) })
 	Cut(cross(cur), "abcdefgh", 0)
-	mustPanic(t, "already fallen", func() { Cut(cross(cur), "abcdefgh", 1) })
+	mustPanic(t, "nothing reaches that rope", func() { Cut(cross(cur), "abcdefgh", 1) })
 	if rigFor("abcdefgh").IsCut(1) {
 		t.Fatal("a refused cut must not be marked")
 	}
@@ -489,7 +489,7 @@ func TestRenderPages(cur realm, t *testing.T) {
 		}
 	}
 	lvl := Render("level/3")
-	if !strings.Contains(lvl, "# Level 3: The twins") || !strings.Contains(lvl, "![level 3](data:image/svg+xml;base64,") {
+	if !strings.Contains(lvl, "# Level 3: The oak barrel") || !strings.Contains(lvl, "![level 3](data:image/svg+xml;base64,") {
 		t.Fatal("level page lacks its title or drawing")
 	}
 	for _, rule := range []string{"Ghost pair", "Plain fall", "Shared hold", "Hidden hold", "Two hooks", "The whole tavern", "never fall"} {

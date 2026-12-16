@@ -143,7 +143,7 @@ func TestPredictTeachingLevels(t *testing.T) {
 		// level 3: ghost pair
 		{3, 0, "Oak barrel,Spare keg"},
 		{3, 1, ""},
-		{3, 2, "Twin lantern B"},
+		{3, 2, "Copper lantern"},
 		{3, 3, ""},
 		{3, 4, "Spare keg"},
 		// level 4: hidden hold in the ledger
@@ -161,9 +161,9 @@ func TestPredictTeachingLevels(t *testing.T) {
 		{6, 1, "Brass lantern"},
 		{6, 2, ""},
 		{6, 3, ""},
-		{6, 4, "Brass bell"},
+		{6, 4, "Small bell"},
 		{6, 5, ""},
-		{6, 6, "Twin lantern B"},
+		{6, 6, "Copper lantern"},
 		{6, 7, ""},
 		{6, 8, ""},
 		
@@ -490,7 +490,7 @@ func TestJSON(t *testing.T) {
 		`"token":"tok12345"`, `"level":1`, `"title":"Plain fall"`,
 		`"name":"Brass lantern","reached":false`,
 		`"name":"Inn sign","reached":true,"holds":[]`,
-		`{"rope":0,"from":0,"slot":0,"to":2,"cut":true}`,
+		`{"rope":0,"from":0,"slot":0,"to":2,"cut":true,"live":false}`,
 		`"hidden":[]`,
 	} {
 		if !strings.Contains(j, want) {
@@ -504,7 +504,7 @@ func TestJSON(t *testing.T) {
 
 func TestLevelJSON(t *testing.T) {
 	j := LevelJSON(LevelShape(3, 0))
-	want := `{"level":3,"name":"The twins","blurb":"Two lanterns hang one under the other, below an oak barrel. Call what falls.","things":5,"ropes":5,"hidden":0}`
+	want := `{"level":3,"name":"The oak barrel","blurb":"Two lanterns, a barrel and a keg hang in the rafters. Call what falls.","things":5,"ropes":5,"hidden":0}`
 	if j != want {
 		t.Fatalf("got %s", j)
 	}
@@ -538,7 +538,7 @@ func TestRigJSONTellsTheRuleOnlyAfterACut(t *testing.T) {
 	s := LevelShape(3, 0)
 	rg := Build(s, 0)
 	before := rg.JSON("tok")
-	if !strings.Contains(before, `"name":"The twins"`) || strings.Contains(before, `"title"`) || strings.Contains(before, `"lesson"`) {
+	if !strings.Contains(before, `"name":"The oak barrel"`) || strings.Contains(before, `"title"`) || strings.Contains(before, `"lesson"`) {
 		t.Fatalf("before a cut: %s", before[:120])
 	}
 	rg.MarkCut(0)
@@ -696,5 +696,101 @@ func TestNoTwoThingsShareAnAdjective(t *testing.T) {
 			}
 			seen[w] = true
 		}
+	}
+}
+
+// wordCount counts the words of a text that equal word, ignoring punctuation.
+func wordCount(text, word string) int {
+	n := 0
+	for _, w := range strings.Fields(text) {
+		w = strings.Trim(w, ".,;:!?")
+		if w == word {
+			n++
+		}
+	}
+	return n
+}
+
+// checkBlurb holds a blurb to the things that hang: each kind of thing is named
+// with the right count, no kind that is not there is named, and no rule is hinted.
+func checkBlurb(t *testing.T, label string, s Shape) {
+	t.Helper()
+	for _, k := range kindNouns {
+		n := 0
+		for _, d := range s.Things {
+			if d.Kind == k.kind {
+				n++
+			}
+		}
+		last := k.one
+		if i := strings.LastIndex(k.one, " "); i >= 0 {
+			last = k.one[i+1:]
+		}
+		many := k.many[strings.LastIndex(k.many, " ")+1:]
+		one, ms := wordCount(s.Blurb, last), wordCount(s.Blurb, many)
+		switch {
+		case n == 0 && (one > 0 || ms > 0):
+			t.Fatalf("%s: the blurb names a %s that does not hang there: %s", label, k.one, s.Blurb)
+		case n == 1 && (one != 1 || ms != 0):
+			t.Fatalf("%s: the blurb should name one %s: %s", label, k.one, s.Blurb)
+		case n >= 2 && (one != 0 || ms != 1 || !strings.Contains(strings.ToLower(s.Blurb), numberWords[n]+" "+k.many)):
+			t.Fatalf("%s: the blurb should name %d %s: %s", label, n, k.many, s.Blurb)
+		}
+	}
+	for _, bad := range []string{"twin", "ghost", "pair", "hidden", "shared", "plain", "loop", "never fall", "held even"} {
+		if strings.Contains(strings.ToLower(s.Blurb+" "+s.Name), bad) {
+			t.Fatalf("%s: the name or blurb gives the rule away (%s): %s / %s", label, bad, s.Name, s.Blurb)
+		}
+	}
+	for _, d := range s.Things {
+		if strings.Contains(strings.ToLower(d.Name), "twin") {
+			t.Fatalf("%s: %s gives the pair away", label, d.Name)
+		}
+	}
+	// no two things that are not hooks read alike on a short tag
+	seen := map[string]bool{}
+	for _, d := range s.Things {
+		if d.Kind == KindHook {
+			continue
+		}
+		if seen[ShortName(d.Name)] {
+			t.Fatalf("%s: two things share the short name %s", label, ShortName(d.Name))
+		}
+		seen[ShortName(d.Name)] = true
+	}
+}
+
+func TestBlurbsAreTrueOfWhatHangs(t *testing.T) {
+	for l := 1; l <= TeachingLevels; l++ {
+		checkBlurb(t, "level "+strconv.Itoa(l), LevelShape(l, 0))
+	}
+	for day := 0; day < 60; day++ {
+		checkBlurb(t, "tonight "+strconv.Itoa(day), LevelShape(NightlyLevel, int64(20800+day)))
+	}
+	want := map[int]string{
+		1: "Two lanterns, a barrel, a keg and an inn sign hang in the rafters. Call what falls.",
+		5: "A lantern, a barrel, a keg and a chandelier hang in the rafters, and a gnome’s pocket hangs on the wall. Call what falls.",
+	}
+	for l, w := range want {
+		if got := LevelShape(l, 0).Blurb; got != w {
+			t.Fatalf("level %d blurb: %s", l, got)
+		}
+	}
+}
+
+func TestRigJSONSaysWhichRopesCanStillBeCut(t *testing.T) {
+	s := LevelShape(3, 0)
+	rg := Build(s, 0)
+	if strings.Count(rg.JSON("tok"), `"live":true`) != 5 {
+		t.Fatal("every rope of a fresh rig can be cut")
+	}
+	rg.MarkCut(1)
+	*rg.Slot(s, 1) = nil // rope above the pair: the pair is out of reach
+	j := rg.JSON("tok")
+	if strings.Count(j, `"live":true`) != 2 || !strings.Contains(j, `"rope":2,"from":2,"slot":0,"to":3,"cut":false,"live":false`) {
+		t.Fatalf("the ropes inside an orphaned pair are not live: %s", j)
+	}
+	if !strings.Contains(j, `"short":"Copper"`) {
+		t.Fatal("each thing carries its short name")
 	}
 }
