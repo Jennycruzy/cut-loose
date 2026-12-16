@@ -67,9 +67,10 @@ async function ensureToken() {
 }
 
 // what a tag says: the thing's own name and the chain's object number; on a small screen the
-// same name cut to its first word (the realm gives that word too, and keeps it different for every thing)
+// same name cut to its first word (the realm gives that word too, and keeps it different for every
+// thing), with the number in the lists and under the tag's title
 const tagLabel = (t) => `${t.name} #${oidNum(t.id)}`;
-const sceneLabel = (t) => `${S.short ? shortName(t.name) : t.name} #${oidNum(t.id)}`;
+const sceneLabel = (t) => (S.short ? shortName(t.name) : `${t.name} #${oidNum(t.id)}`);
 
 function setPhase(p) {
   S.phase = p;
@@ -429,6 +430,15 @@ async function chainHeight() {
   }
 }
 
+// the node the page asks may be a block behind the node that took the cut: wait until it has the cut's block
+async function waitForBlock(height) {
+  for (let i = 0; i < 20; i++) {
+    const h = await chainHeight();
+    if (h === null || h >= height) return;
+    await sleep(700);
+  }
+}
+
 async function cut() {
   if (S.phase !== 'call' || S.chosen === null) return;
   showError('');
@@ -470,6 +480,7 @@ async function cut() {
   renderCopy();
   $('#wait').textContent = `${tx.height ? 'Block ' + fmt(tx.height) + '. ' : ''}Asking the chain about each object…`;
   S.cutRopes.add(rope);
+  if (tx.height) await waitForBlock(tx.height);
   let answers;
   try {
     answers = await Promise.all(before.map(async (id) => [id, await objectFound(S.ids[id])]));

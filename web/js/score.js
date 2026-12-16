@@ -130,7 +130,8 @@ export const firedRule = (before, gone, rig, rope) => firedRules(before, gone, r
 export function shareText({ day, level, right, total, calls, rule, link, play }) {
   // `calls` holds one entry for each thing the score is about
   const squares = (calls || []).map((ok) => (ok ? '\u{1F7E9}' : '\u{1F7E5}')).join('');
-  const head = `Cut Loose ${day ? '#' + day : 'level ' + level} ${right}/${total}${squares ? ' ' + squares : ''}${rule ? ' ' + rule : ''}`;
+  const night = day ? '#' + day : 'level ' + level;
+  const head = `Cut Loose ${night} ${squares ? `${right}/${total} ${squares}` : 'nothing at stake'}${rule ? ' ' + rule : ''}`;
   return [head, link, play].filter(Boolean).join('\n');
 }
 
@@ -160,6 +161,7 @@ export function plainError(body, status) {
     case 'no_rig':
       return 'Your rigging was taken down after a quiet while. Pick the level again to hang a new one.';
     case 'chain_refused':
+      if (/^\/?abci\.|StringError/.test(body.error || '')) return 'The network hiccuped on that one. Try again in a moment.';
       if (/no rig/i.test(body.error)) return 'Your rigging was taken down after a quiet while. Pick the level again to hang a new one.';
       if (/for today|daily|limit|too many|budget/i.test(body.error)) return 'The realm says: ' + body.error + '.';
       return 'The realm refused: ' + body.error + '.';

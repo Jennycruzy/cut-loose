@@ -656,3 +656,8 @@ test('a dotted thread from a place never runs through a tag on the fixed levels,
   }
   assert.ok(nightly <= 2, `${nightly} nightly threads still pass behind a tag`);
 });
+
+test('the share line says when nothing was at stake, and a node hiccup reads plainly', () => {
+  assert.equal(shareText({ level: 2, right: 0, total: 0, calls: [], rule: 'Shared hold' }), 'Cut Loose level 2 nothing at stake Shared hold');
+  assert.match(plainError({ ok: false, code: 'chain_refused', error: '/abci.StringError' }, 400), /hiccuped/);
+});

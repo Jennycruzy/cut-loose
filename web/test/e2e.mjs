@@ -236,7 +236,7 @@ try {
     await page.eval('document.querySelector("#share").click()');
     await sleep(400);
     const shared = await page.eval('document.querySelector("#sharetext").textContent');
-    check(/^Cut Loose (#\d+|level \d) \d+\/\d+ [\u{1F7E9}\u{1F7E5}]+ .+\nhttps:\/\/gnoscan\.io\/transactions\/details\?txhash=/u.test(shared) || !res.href.includes('gnoscan'), `${label}: the share line is short, with a square for each call and the tx link: ${shared.slice(0, 100).replace(/\n/g, ' / ')}`);
+    check(/^Cut Loose (#\d+|level \d) (\d+\/\d+ [\u{1F7E9}\u{1F7E5}]+|nothing at stake) .+\nhttps:\/\/gnoscan\.io\/transactions\/details\?txhash=/u.test(shared) || !res.href.includes('gnoscan'), `${label}: the share line is short, with a square for each call and the tx link: ${shared.slice(0, 100).replace(/\n/g, ' / ')}`);
     check(/This rigging: \d+ of \d+ calls right over \d+ cuts?/.test(res.running), `${label}: running total "${res.running.slice(0, 80)}"`);
     check(res.remains >= predictedGone.size, `${label}: ${res.remains} fallen tags kept`);
     if (predictedGone.size) check(res.lowestRemain >= res.floorTop - 2, `${label}: the fallen tags have moved to the floor (top ${res.lowestRemain}, floor ${res.floorTop})`);
@@ -332,7 +332,7 @@ try {
     check(tap >= 44, `level ${n}: the smallest thing is ${tap}px across to tap`);
     log(`- level ${n} (${levelName(n)}) hung in ${hungIn} s`);
     const tags = await page.eval(`[...document.querySelectorAll('#scene .thing[role=button] .tag text')].map((t) => t.textContent)`);
-    check(tags.every((t) => /^[A-Z][A-Za-z]*( [A-Za-z]+)* #\d+$/.test(t)), `level ${n}: every tag is the thing's name and its object number (the first word of the name on a small screen): ${tags.slice(0, 4).join(', ')}`);
+    check(tags.every((t) => /^[A-Z][A-Za-z]*( [A-Za-z]+)*( #\d+)?$/.test(t)), `level ${n}: every tag is the thing's name and its object number (only the first word of the name on a small screen): ${tags.slice(0, 4).join(', ')}`);
     const askName = await page.eval(`(document.querySelector('#ask').textContent.match(/down to the ([a-z ]+)\\./) || [])[1] || ''`);
     const fullNames = await page.eval(`[...document.querySelectorAll('#scene .thing[role=button]')].map((g) => g.getAttribute('aria-label').replace(/, object \\d+$/, '').toLowerCase())`);
     check(!askName || fullNames.includes(askName), `level ${n}: the prompt names the thing as the page does ("${askName}" among ${fullNames.join(', ')})`);
