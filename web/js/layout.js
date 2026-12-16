@@ -99,7 +99,7 @@ export const floorHeight = (width, count, fs = 14.5, ll = 5) => {
 // `fs` is the tag text size, which the page raises on small screens. `ll` is the longest tag label.
 // Places that hold things hang on the rafter row beside the hooks; a dotted thread runs from
 // each to every thing it holds. A floor band at the bottom is kept for the things that fall.
-export function layout(shape, narrow = false, fs = 14.5, ll = 5) {
+export function layout(shape, narrow = false, fs = 14.5, ll = 5, fallen = null) {
   const k = fs / 14.5;
   const hooks = shape.things.filter((t) => t.kind === 'hook');
   const wheres = places(shape);
@@ -199,43 +199,74 @@ export function layout(shape, narrow = false, fs = 14.5, ll = 5) {
     const box = { x: p.x - BADGE_R, y: p.y - BADGE_R, w: 2 * BADGE_R, h: 2 * BADGE_R };
     return !solid.some((o) => overlap(o, box));
   };
+  const boxOf = (p) => ({ x: p.x - BADGE_R, y: p.y - BADGE_R, w: 2 * BADGE_R, h: 2 * BADGE_R });
+  const mine = {}; // rope -> its badge box in `solid`
+  const spotsOf = {}; // rope -> every place along it a number could go, nearest the clear stretch first
+  const spotsFor = (r, g, a, b, loop) => {
+    const spots = [];
+    if (loop) {
+      for (let t = 0.06; t <= 0.94; t += 0.02) {
+        const x = (1 - t) * (1 - t) * a.x + 2 * (1 - t) * t * g.cx + t * t * b.x;
+        spots.push({ x: Math.round(x), y: Math.round(a.y + (b.y - a.y) * t) });
+      }
+    } else if (a.y === b.y) {
+      for (let t = 0.05; t <= 0.95; t += 0.05) spots.push({ x: Math.round(a.x + (b.x - a.x) * t), y: Math.round(g.sy + (g.ey - g.sy) * t) });
+    } else {
+      for (let y = g.range[0]; y <= g.range[1]; y += 4) {
+        const t = (y - g.sy) / (g.ey - g.sy || 1);
+        spots.push({ x: Math.round(a.x + (b.x - a.x) * t), y: Math.round(y) });
+      }
+      const top = Math.min(a.y, b.y), bottom = Math.max(a.y, b.y);
+      for (let y = top + 6; y <= bottom - 6; y += 3) {
+        const t = (y - a.y) / (b.y - a.y);
+        spots.push({ x: Math.round(a.x + (b.x - a.x) * t), y: Math.round(y) });
+      }
+    }
+    return spots.sort((p, q) => Math.abs(p.y - g.badge.y) + Math.abs(p.x - g.badge.x) - (Math.abs(q.y - g.badge.y) + Math.abs(q.x - g.badge.x)));
+  };
   for (const r of shape.ropes) {
     const looped = pair.has(r.to + '>' + r.from);
     const loop = looped ? (r.from < r.to ? -1 : 1) : 0;
     const a = nodes[r.from], b = nodes[r.to];
     const g = ropeGeometry(a, b, kind[r.from], kind[r.to], loop, fs, ll, wheres.length > 0);
     geo[r.rope] = g;
+    const spots = spotsFor(r, g, a, b, loop);
+    spotsOf[r.rope] = spots;
     if (!free(g.badge)) {
-      const spots = [];
-      if (loop) {
-        for (let t = 0.1; t <= 0.9; t += 0.05) {
-          const cx = g.cx, x = (1 - t) * (1 - t) * a.x + 2 * (1 - t) * t * cx + t * t * b.x;
-          spots.push({ x: Math.round(x), y: Math.round(a.y + (b.y - a.y) * t) });
-        }
-      } else if (a.y === b.y) {
-        for (let t = 0.05; t <= 0.95; t += 0.05) spots.push({ x: Math.round(a.x + (b.x - a.x) * t), y: Math.round(g.sy + (g.ey - g.sy) * t) });
-      } else {
-        for (let y = g.range[0]; y <= g.range[1]; y += 4) {
-          const t = (y - g.sy) / (g.ey - g.sy || 1);
-          spots.push({ x: Math.round(a.x + (b.x - a.x) * t), y: Math.round(y) });
+      let hit = spots.find(free);
+      if (!hit) {
+        // no room left: move a badge placed earlier out of the way, if that frees a spot here
+        for (const e of shape.ropes) {
+          const old = mine[e.rope];
+          if (hit || !old) continue;
+          const at = { x: old.x + BADGE_R, y: old.y + BADGE_R };
+          const others = (box) => !solid.some((o) => o !== old && overlap(o, box));
+          for (const alt of spotsOf[e.rope]) {
+            if (alt.x === at.x && alt.y === at.y) continue;
+            if (!others(boxOf(alt))) continue;
+            Object.assign(old, boxOf(alt));
+            const h = spots.find(free);
+            if (h) { badges[e.rope] = alt; geo[e.rope].badge = alt; hit = h; break; }
+            Object.assign(old, boxOf(at));
+          }
         }
       }
-      spots.sort((p, q) => Math.abs(p.y - g.badge.y) + Math.abs(p.x - g.badge.x) - (Math.abs(q.y - g.badge.y) + Math.abs(q.x - g.badge.x)));
-      const hit = spots.find(free);
       if (hit) g.badge = hit;
     }
     badges[r.rope] = g.badge;
-    solid.push({ x: g.badge.x - BADGE_R, y: g.badge.y - BADGE_R, w: 2 * BADGE_R, h: 2 * BADGE_R });
+    mine[r.rope] = boxOf(g.badge);
+    solid.push(mine[r.rope]);
   }
   // threads from a place to each thing it holds
-  const threads = (shape.hidden || []).map((h, i) => {
+  const threads = (shape.hidden || []).filter((h) => Number.isInteger(h.thing)).map((h, i) => {
     const a = nodes[placeId(h.where)], b = nodes[h.thing];
     return { i, where: h.where, thing: h.thing, x1: a.x, y1: a.y + CONTAINER_DOWN - 4, x2: b.x, y2: b.y - sizeOf(kind[h.thing]).up - SELECT_PAD };
   });
   const rigBottom = Math.max(HOOK_Y + 70, wheres.length ? CONTAINER_Y + 80 : 0, ...Object.values(nodes).filter((n) => n.depth).map((n) => tagBox(n, ll, fs).y + tagBox(n, ll, fs).h));
   const floorTop = Math.round(rigBottom + 12);
   const bodies = shape.things.filter((t) => t.kind !== 'hook').length;
-  const height = floorTop + floorHeight(width, bodies, fs, ll);
+  // the floor has room for the things that could fall, or for as many as have, when the page says
+  const height = floorTop + floorHeight(width, fallen === null ? bodies : Math.max(1, fallen), fs, ll);
   return { width, height, floorTop, rigBottom: Math.round(rigBottom), nodes, badges, geo, threads, places: wheres };
 }
 

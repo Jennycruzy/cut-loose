@@ -45,7 +45,7 @@ export function surprise(standing, called, gone, rig) {
     return { kind: 'ghost', text: 'The chain surprised you. Two of the things hold each other, so nothing ever lets go of them. Gravity says they fall. The chain says something still holds them.' };
   }
   if (stayed.some((id) => h.byPlace.has(id))) {
-    return { kind: 'hidden', text: 'The chain surprised you. A place on the wall still lists that thing (look for the dotted gold thread), so it stays held with no rope above it.' };
+    return { kind: 'hidden', text: 'The chain surprised you. A place on the wall lists that thing (the dotted gold thread shows it now), so it stays held with no rope above it.' };
   }
   return null;
 }

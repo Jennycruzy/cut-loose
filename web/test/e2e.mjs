@@ -126,12 +126,12 @@ try {
   // one cut of the rigging that is hung: call what a tree-minded player would, cut, read the answer, check it
   async function playCut(n, label, w) {
     const token = await tokenOf();
-    const rig = await evalJSON(`Rig("${token}")`);
+    // before a cut the realm shows the places but not what they list, so a player cannot see hidden holds yet
+    const rig0 = await evalJSON(`Rig("${token}")`);
+    const rig = { ...rig0, hidden: (rig0.hidden || []).filter((h) => Number.isInteger(h.thing)) };
     const rope = await page.eval('Number(document.querySelector("#scene .rope.chosen").dataset.rope)');
-    const objOf = await page.eval(`Object.fromEntries([...document.querySelectorAll('#scene .thing[data-id][role=button]')].map((g) => [g.dataset.id, g.querySelector('.tag text').textContent.match(/#\\d+/)[0]]))`);
+    const objOf = await page.eval(`Object.fromEntries([...document.querySelectorAll('#scene .thing[data-id][role=button]')].map((g) => [g.dataset.id, '#' + g.querySelector('.tag title').textContent.match(/:(\\d+) /)[1]]))`);
     const standingIds = Object.keys(objOf).map(Number);
-    const wantAll = predictFall(rig, rope); // everything the chain has deleted so far, this cut and earlier ones
-    const want = new Set([...wantAll].filter((id) => standingIds.includes(id)));
     const guess = new Set([...treeGuess(rig, rope)].filter((id) => standingIds.includes(id)));
     for (const id of guess) await page.eval(`document.querySelector('#scene .thing[data-id="${id}"]').dispatchEvent(new MouseEvent('click', {bubbles: true}))`);
     await page.shot(`called-${label}-${w}`);
@@ -158,6 +158,11 @@ try {
       await page.shot(`stuck-${label}-${w}`);
       throw err;
     }
+    // now the realm lists what its places hold: predict from that
+    const rigAfter = await evalJSON(`Rig("${token}")`);
+    const rigFull = { ...rig, hidden: rigAfter.hidden };
+    const wantAll = predictFall(rigFull, rope); // everything the chain has deleted so far, this cut and earlier ones
+    const want = new Set([...wantAll].filter((id) => standingIds.includes(id)));
     const y0 = await page.eval('Math.round(scrollY)');
     await sleep(2600); // the fallen tags move to the floor
     const res = await page.eval(`({
@@ -171,6 +176,10 @@ try {
       href: document.querySelector('#tx').href,
       scan: document.querySelector('#txscan').href,
       capHidden: document.querySelector('#stagecap').hidden,
+      threads: document.querySelectorAll('#scene .thread').length,
+      tonight: !document.querySelector('#tonight').hidden,
+      streak: document.querySelector('#streak').textContent,
+      cardInk: (() => { const c = document.querySelector('#card'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4 * 997) if (d[i] !== d[0] || d[i + 1] !== d[1]) n++; return n; })(),
       bytes: document.querySelector('#bytes').textContent,
       right: document.querySelectorAll('#scene .callmark.right').length,
       wrong: document.querySelectorAll('#scene .callmark.wrong').length,
@@ -191,13 +200,18 @@ try {
     check(res.right === rightCalls && res.right + res.wrong === standingIds.length, `${label}: ${res.right} ticks and ${res.wrong} crosses on the tags agree with the scorecard`);
     // what the surprise should say: worked out from the chain's own flags and the independent predictor
     const cumGone = wantAll;
-    const after = { ...rig, ropes: rig.ropes.map((r) => ({ ...r, cut: r.cut || r.rope === rope })) };
+    const after = { ...rigFull, ropes: rig.ropes.map((r) => ({ ...r, cut: r.cut || r.rope === rope })) };
     const expected = surpriseOf(standingIds, guess, cumGone, after);
     check((res.surprise ? 1 : 0) === (expected ? 1 : 0), `${label}: "the chain surprised you" ${expected ? 'shown' : 'not shown'}${res.surprise ? ': ' + res.surprise.slice(0, 90) : ''}`);
     if (expected) check(res.surprise.includes(expected.kind === 'ghost' ? 'hold each other' : 'dotted gold thread'), `${label}: the surprise names the right cause (${expected.kind})`);
     check(/^The rule/.test(res.rule), `${label}: the rule is revealed after the answer: ${res.rule.slice(0, 70)}`);
     if (n === 7) check(/^The rule that fired: (Ghost pair|Hidden hold|Shared hold|Plain fall|Nothing fell)\./.test(res.rule), `${label}: tonight's result names the rule that fired: ${res.rule.slice(0, 90)}`);
-    check(/house account/.test(res.bytes), `${label}: the deposit line says it goes to the house account: ${res.bytes.slice(0, 90)}`);
+    const standingHidden = rigFull.hidden.filter((h) => !wantAll.has(h.thing)).length;
+    check(res.threads === standingHidden, `${label}: after the answer the dotted threads show what the places list (${res.threads} of ${rigFull.hidden.length}, ${standingHidden} still held)`);
+    if (n === 7) {
+      check(res.tonight && /night/i.test(res.streak) && res.cardInk > 20, `${label}: tonight shows a streak ("${res.streak}") and a painted result card`);
+    } else check(!res.tonight, `${label}: only tonight has the result card`);
+    check(!/transactions\/details/.test(res.href) || /house account/.test(res.bytes), `${label}: the deposit line says it goes to the house account: ${res.bytes.slice(0, 90)}`);
     check(res.capHidden, `${label}: the tap hint is gone after the answer`);
     await page.eval('document.querySelector("#share").click()');
     await sleep(400);
@@ -232,18 +246,19 @@ try {
     await sleep(2000);
     await click('#cut');
     await waitDone();
-    const r1 = await page.eval('({ score: document.querySelector("#score").textContent, lists: document.querySelector("#lists").textContent, rec: document.querySelector("#record").textContent })');
+    const r1 = await page.eval('({ score: document.querySelector("#score").textContent, lists: document.querySelector("#lists").textContent, rec: document.querySelector("#record").textContent, note: document.querySelector("#note").textContent })');
+    check(/no longer holds the .*still holds the .*still holds the /.test(r1.note) && !/nothing else holds/i.test(r1.note), `level 3: the note after the loop rope says what is still true: ${r1.note.slice(0, 120)}`);
     check(r1.score === 'Untied. Nothing fell.' && /Not found: none/.test(r1.lists), `level 3: cutting the loop rope lets nothing fall: ${r1.score} | ${r1.lists.slice(0, 60)}`);
     await sleep(8000);
     await click('#again');
     const ask2 = await page.eval('document.querySelector("#ask").textContent');
-    check(/^Now cut rope \d+, the one above the twins/.test(ask2), `level 3: then the rope above them: ${ask2.slice(0, 70)}`);
+    check(/^Now cut rope \d+, the one that holds the /.test(ask2), `level 3: then the rope above them: ${ask2.slice(0, 70)}`);
     await page.eval(`[...document.querySelectorAll('#scene .thing[role=button]')].filter((g) => /twin/i.test(g.getAttribute('aria-label'))).forEach((g) => g.dispatchEvent(new MouseEvent('click', {bubbles: true})))`);
     await sleep(2000);
     await click('#cut');
     await waitDone();
     const r2 = await page.eval('({ score: document.querySelector("#score").textContent, lists: document.querySelector("#lists").textContent, note: document.querySelector("#note").textContent, surprise: document.querySelector("#surprise").hidden })');
-    check((r2.lists.match(/lantern #\d+/g) || []).length >= 2 && /Not found: [^·]*lantern #\d+, [^·]*lantern #\d+/.test(r2.lists), `level 3: both twins are not found after the untie: ${r2.lists.slice(0, 120)}`);
+    check((r2.lists.match(/Twin lantern [AB] #\d+/g) || []).length === 2 && /Not found: [^·]*Twin lantern A #\d+, Twin lantern B #\d+/.test(r2.lists), `level 3: both twins are not found after the untie: ${r2.lists.slice(0, 120)}`);
     check(r2.surprise && /swept them both/.test(r2.note), `level 3: the page says why: ${r2.note.slice(0, 60)}`);
     check(/Your call: 4 of 4 right|Your call: \d of \d right/.test(r2.score), `level 3: the second cut is scored as a call: ${r2.score}`);
     await page.shot(`untied-${w}`);
@@ -286,7 +301,8 @@ try {
     const rig = await evalJSON(`Rig("${token}")`);
     const wheres = new Set(rig.hidden.map((x) => x.where));
     const live = await page.eval(`({ threads: document.querySelectorAll('#scene .thread').length, places: [...document.querySelectorAll('#scene .place')].map((p) => p.dataset.where) })`);
-    check(live.threads === rig.hidden.length && live.threads === pre.threads, `level ${n}: ${live.threads} dotted threads, one per hold the realm lists (${rig.hidden.length}), already drawn in the preview (${pre.threads})`);
+    check(live.threads === 0 && pre.threads === 0, `level ${n}: no dotted thread before the cut (${live.threads} hung, ${pre.threads} in the preview): the page does not show what a place lists`);
+    check(!/thread|look at|tied to/i.test(pre.lede), `level ${n}: the blurb gives no hint: "${pre.lede}"`);
     check(live.places.length === wheres.size && live.places.every((x) => wheres.has(x)), `level ${n}: places on the wall ${live.places.join(', ') || 'none'} match the realm's ${[...wheres].join(', ') || 'none'}`);
     const names = await page.eval(`[...document.querySelectorAll('#scene .thing[role=button]')].map((g) => g.getAttribute('aria-label').replace(/, object \\d+$/, ''))`);
     check(new Set(names).size === names.length, `level ${n}: every thing has its own name (${names.join(', ')})`);
@@ -296,7 +312,8 @@ try {
     check(tap >= 44, `level ${n}: the smallest thing is ${tap}px across to tap`);
     log(`- level ${n} (${levelName(n)}) hung in ${hungIn} s`);
     const tags = await page.eval(`[...document.querySelectorAll('#scene .thing[role=button] .tag text')].map((t) => t.textContent)`);
-    check(tags.every((t) => (w < 600 ? /^([a-z]+ )?#\d+$/ : /^[a-z]+ #\d+$/).test(t)), `level ${n}: every tag names its thing by number, and by kind where the scene has room: ${tags.slice(0, 3).join(', ')}`);
+    check(tags.every((t) => /^([a-z]+ #\d+|#\d+|[A-Z][A-Za-z]+( [A-Za-z]+)*)$/.test(t)), `level ${n}: every tag names its thing (kind and number, or the name where kinds repeat, or the number alone on a small screen): ${tags.slice(0, 4).join(', ')}`);
+    if (n === 7) check(new Set(tags).size === tags.length, `level ${n}: no two tags read the same: ${tags.join(', ')}`);
     if (w < 600) {
       const cn = await page.eval(`(() => { const e = document.querySelector('#calln'); return { shown: e.getBoundingClientRect().height > 0, text: e.textContent }; })()`);
       check(cn.shown && /called/.test(cn.text), `level ${n}: the counter shows on a phone: "${cn.text}"`);

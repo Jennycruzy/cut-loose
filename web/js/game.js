@@ -3,15 +3,17 @@
 import { NET, txLink, recordLink, sourceLink } from './config.js';
 import { evalJSON, walkRig, objectFound, abci } from './chain.js';
 import { layout, floorSlots, placeId } from './layout.js';
-import { adopt, heading, levelBlurb, levelName, spoken } from './names.js';
+import { adopt, heading, levelBlurb, levelName, spoken, shortName } from './names.js';
+import { untieGuide, twinFacts } from './coach.js';
+import { cardModel, drawCard, saveCard } from './card.js';
 import * as skin from './skin.js';
-import { getSecret, getRecord, addToRecord, getBest, offerBest } from './store.js';
+import { getSecret, getRecord, addToRecord, getBest, offerBest, playedTonight, getStreak } from './store.js';
 import { scoreCall, surprise, plainNote, holds, deposit, plainError, firedRule, shareText } from './score.js';
 
 const $ = (s) => document.querySelector(s);
 const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const FEATURED = { 1: 0, 2: 2, 3: 1, 4: 2, 5: 4, 6: 8, 7: 0 };
+const FEATURED = { 1: 0, 2: 2, 3: 1, 4: 2, 5: 0, 6: 8, 7: 0 };
 const fmt = (n) => Number(n).toLocaleString('en-US');
 
 const S = {
@@ -63,8 +65,10 @@ async function ensureToken() {
 }
 
 // what a tag says: the kind of thing and the chain's own object number
-const tagLabel = (t) => `${t.kind} #${oidNum(t.id)}`;
-const sceneLabel = (t) => (S.short ? `#${oidNum(t.id)}` : tagLabel(t));
+// two things of one kind (four bells) are told apart by name; a kind that is alone says kind and number
+const sameKind = (t) => !!S.rig && S.rig.things.filter((x) => x.kind === t.kind).length > 1;
+const tagLabel = (t) => `${sameKind(t) ? t.name : t.kind} #${oidNum(t.id)}`;
+const sceneLabel = (t) => (S.short ? (sameKind(t) ? shortName(t.name) : `#${oidNum(t.id)}`) : sameKind(t) ? t.name : tagLabel(t));
 
 function setPhase(p) {
   S.phase = p;
@@ -92,14 +96,14 @@ function tagSize(width) {
 
 // lay a shape out for the screen it is on: the tag size depends on how far the
 // scene is scaled down, and the scene width depends on the tag size
-function place(shape, ll) {
-  let L = layout(shape, S.narrow, 14.5, ll);
+function place(shape, ll, fallen = null) {
+  let L = layout(shape, S.narrow, 14.5, ll, fallen);
   let fs = tagSize(L.width);
-  L = layout(shape, S.narrow, fs, ll);
+  L = layout(shape, S.narrow, fs, ll, fallen);
   const fs2 = tagSize(L.width);
   if (fs2 !== fs) {
     fs = fs2;
-    L = layout(shape, S.narrow, fs, ll);
+    L = layout(shape, S.narrow, fs, ll, fallen);
   }
   return { L, fs };
 }
@@ -119,13 +123,15 @@ function draw() {
   // below a readable size, the tags on the scene keep to the number and the names stay in the lists
   const named = rig.things.filter((t) => t.kind !== 'hook');
   const longest = (f) => Math.max(4, ...named.map((t) => f(t).length));
-  let ll = longest(tagLabel);
-  let placed = place(rig, ll);
   S.short = false;
+  let ll = longest(sceneLabel);
+  // the floor grows with the things that have fallen, so no empty floor waits under the rigging
+  const nFallen = S.gone.size;
+  let placed = place(rig, ll, nFallen);
   if (S.narrow && placed.fs > 17) {
     S.short = true;
     ll = longest(sceneLabel);
-    placed = place(rig, ll);
+    placed = place(rig, ll, nFallen);
   }
   const { L, fs } = placed;
   S.layout = L;
@@ -228,7 +234,7 @@ function renderCopy() {
     $('#ask').textContent = 'Hang the rigging in the rafters. Then you call which things will fall, cut one rope, and the chain answers.';
     $('#calln').textContent = '';
   } else if (S.phase === 'call' && r) {
-    $('#ask').textContent = coachText(r) || ropeSentence(r) + ' Which things will the chain remove?';
+    $('#ask').textContent = coachText() || ropeSentence(r) + ' Which things will the chain remove?';
     $('#calln').textContent = S.narrow
       ? (S.called.size ? `${S.called.size} called` : 'None called yet')
       : S.called.size ? `${S.called.size} called. Tap a rope to cut a different one.` : 'Tap the things you think will fall. Tap a rope to pick another one to cut.';
@@ -297,7 +303,7 @@ async function showPreview(n) {
     return;
   }
   const label = S.narrow ? 'not hung' : 'not hung yet';
-  const { L, fs } = place(shape, label.length);
+  const { L, fs } = place(shape, label.length, 1);
   svg.setAttribute('viewBox', `0 0 ${L.width} ${L.height}`);
   const by = Object.fromEntries(shape.things.map((t) => [t.id, t]));
   const out = [skin.backdrop(L.width), skin.floor(L)];
@@ -350,9 +356,9 @@ async function startLevel(n) {
     S.chosen = nextRope(FEATURED[n]);
     if (S.coach) {
       // the guided untie: find the rope that ties one twin back to the other and the rope above the pair
-      const t = twinRopes(rig);
+      const t = twinFacts(rig);
       if (t) {
-        S.coach = { ...t, step: 1 };
+        S.coach = { loop: t.loop, above: t.above, step: 1 };
         S.chosen = t.loop;
       } else S.coach = null;
     }
@@ -379,22 +385,16 @@ function nextRope(prefer) {
   return (p || open[0]).rope;
 }
 
-// twinRopes finds the two ropes of a ghost pair's lesson: the one that closes
-// the loop (ties the second twin back to the first) and the one above the pair.
-function twinRopes(rig) {
-  const loop = rig.ropes.find((r) => rig.ropes.some((q) => q.from === r.to && q.to === r.from && q.rope < r.rope));
-  if (!loop) return null;
-  const pair = new Set([loop.from, loop.to]);
-  const above = rig.ropes.find((r) => pair.has(r.to) && !pair.has(r.from));
-  return above ? { loop: loop.rope, above: above.rope } : null;
+// what the guide says while the player unties a pair, written from the rig that is hung
+function guide() {
+  return S.rig ? untieGuide(S.rig) : null;
 }
 
-// what the guide says while the player unties a pair
-function coachText(r) {
+function coachText() {
   const c = S.coach;
-  if (!c) return '';
-  if (c.step === 1) return `Untie the twins. Cut rope ${c.loop}: it ties one twin back to the other. Nothing will fall yet, so there is nothing to call.`;
-  return `Now cut rope ${c.above}, the one above the twins. Neither twin holds the other now. What will the chain do with them?`;
+  const g = guide();
+  if (!c || !g) return '';
+  return c.step === 1 ? g.step1.text : g.step2.text;
 }
 
 async function chainHeight() {
@@ -464,6 +464,8 @@ async function cut() {
   } catch {
     /* the answers above are the chain's; this only adds the ghost halo */
   }
+  // the realm tells what its places list only once a rope is cut
+  S.rig = { ...S.rig, hidden: fresh.hidden || [] };
   // the realm's own flags say which ropes are cut; make sure this one is among them even if the read failed
   fresh = { ...fresh, ropes: fresh.ropes.map((r) => ({ ...r, cut: r.cut || S.cutRopes.has(r.rope) })) };
   await animateAnswer(before, goneNow, answers);
@@ -516,7 +518,8 @@ function finish({ before, calledNow, goneNow, tx, fresh, rope }) {
   sp.hidden = !sur;
   sp.textContent = sur ? sur.text : '';
   const twinsGone = S.coach && S.coach.step === 2 && goneNow.size > 0;
-  $('#note').textContent = sur ? '' : twinsGone ? 'Both twins are gone from the chain. You untied them first, so nothing held either one, and with nothing above them the chain swept them both.' : untying ? 'Each twin still holds the other, but nothing else holds either of them yet. Now cut the rope above them.' : plainNote(goneNow);
+  const g = guide();
+  $('#note').textContent = sur ? '' : twinsGone && g ? g.swept.text : untying && g ? g.afterStep1.text : plainNote(goneNow);
   // the rule of the level, now that the chain has answered; tonight's rigging says which rule fired
   const rule = S.level === 7 ? `${fired.title}. ${fired.text}` : fresh && fresh.title ? `${fresh.title}. ${fresh.lesson}` : '';
   $('#rule').textContent = rule ? (S.level === 7 ? `The rule that fired: ${rule}` : `The rule: ${rule}`) : '';
@@ -543,6 +546,7 @@ function finish({ before, calledNow, goneNow, tx, fresh, rope }) {
     right: sc.right, total: sc.total, rule: fired.title, rope, height: tx.height, link: tx.hash ? txLink(tx.hash) : '',
   };
   $('#share').hidden = !S.last;
+  showTonightCard(untying, sc, fired, rope, tx, before);
   $('#share').textContent = 'Copy your result';
   // a ghost pair that stayed can be untied: the guided retry
   const canUntie = !!(sur && sur.kind === 'ghost' && !S.coach);
@@ -563,6 +567,22 @@ function finish({ before, calledNow, goneNow, tx, fresh, rope }) {
   }, reduce() ? 0 : 1500);
   // on a phone keep the scene and the answer in view together; on a desktop the page stays where it is
   if (S.narrow) $('#stage').scrollIntoView({ block: 'start', behavior: reduce() ? 'auto' : 'smooth' });
+}
+
+// tonight's result: a streak kept in this browser and a card to save or share
+function showTonightCard(untying, sc, fired, rope, tx, before) {
+  const tonight = S.level === 7 && !untying && S.day;
+  $('#tonight').hidden = !tonight;
+  if (!tonight) return;
+  const streak = playedTonight(S.day);
+  const by = Object.fromEntries(S.rig.things.map((t) => [t.id, t]));
+  const calls = before.map((id) => ({ name: S.short || sameKind(by[id]) ? shortName(by[id].name) : by[id].name, ok: S.marks.get(id) }));
+  S.card = cardModel({
+    day: S.day, right: sc.right, total: sc.total, calls, rule: `${fired.title}. ${fired.text}`, rope, height: tx.height,
+    link: tx.hash ? txLink(tx.hash) : '', netLabel: NET.label, streak,
+  });
+  $('#streak').textContent = streak.count > 1 ? `${streak.count} nights in a row. Best: ${streak.best}.` : 'First night of a streak. Come back tomorrow for a new rigging.';
+  drawCard($('#card'), S.card);
 }
 
 // copy the result as one line to paste, with the link of the transaction
@@ -598,7 +618,7 @@ function moveFallen() {
 function runningText() {
   const r = S.rigTotal, v = S.visit;
   const left = S.rig ? S.rig.ropes.filter(cuttable).length : 0;
-  return `This rigging: ${r.right} of ${r.total} calls right over ${r.cuts} ${r.cuts === 1 ? 'cut' : 'cuts'}` + (left ? `, ${left} ${left === 1 ? 'rope' : 'ropes'} still to cut.` : '. Every rope is cut.') + ` This visit: ${v.right} right over ${v.cuts} ${v.cuts === 1 ? 'cut' : 'cuts'}.`;
+  return `This rigging: ${r.right} of ${r.total} calls right over ${r.cuts} ${r.cuts === 1 ? 'cut' : 'cuts'}` + (left ? `, ${left} ${left === 1 ? 'rope' : 'ropes'} still to cut.` : '. Every rope is cut.') + ` This visit: ${v.right} of ${v.total} right over ${v.cuts} ${v.cuts === 1 ? 'cut' : 'cuts'}.`;
 }
 
 function anotherRope() {
@@ -647,6 +667,7 @@ async function init() {
   $('#replay').addEventListener('click', () => startLevel(S.level));
   $('#start').addEventListener('click', () => startLevel(S.level || 1));
   $('#share').addEventListener('click', copyResult);
+  $('#savecard').addEventListener('click', () => saveCard($('#card')));
   $('#untie').addEventListener('click', () => {
     S.coach = { step: 0 };
     startLevel(S.level);

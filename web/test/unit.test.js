@@ -8,6 +8,11 @@ import { randomSecret, getSecret, getRecord, addToRecord, getBest, offerBest } f
 import { NET, NETWORKS, DEPLOY, netOf, txLink, recordLink, sourceLink, pathLink } from '../js/config.js';
 import { ruleCard, deployCard, runSection, runTitle } from '../js/receipts.js';
 import * as skin from '../js/skin.js';
+import { twinFacts, untieGuide, ropeHolds } from '../js/coach.js';
+import { cardModel } from '../js/card.js';
+import { playedTonight, getStreak } from '../js/store.js';
+import { strandedText } from '../js/receipts.js';
+import { shortName } from '../js/names.js';
 
 const memory = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) }; };
 
@@ -72,6 +77,7 @@ const CASES = [
   { name: 'desktop, named tags', narrow: false, fs: 14.5, ll: 17 },
   { name: '390 px, named tags', narrow: true, fs: 15, ll: 17 },
   { name: '320 px, named tags', narrow: true, fs: 19, ll: 17 },
+  { name: 'desktop, longest names', narrow: false, fs: 14.5, ll: 20 },
 ];
 
 test('on every level and three or more nightly riggings no thing, tag or rope number covers another', () => {
@@ -484,4 +490,83 @@ test('the predictor: plain fall, shared hold, ghost pair and hidden hold', async
   assert.deepEqual([...treeGuess(ghost, 0)].sort(), [1, 2, 3, 4], 'a tree-minded player calls them');
   const hidden = rig([[0, 'hook'], [1, 'keg']], [[0, 0, 1]], [{ thing: 1 }]);
   assert.deepEqual([...predictFall(hidden, 0)], []);
+});
+
+// ---- the untie guide says only what the rig makes true
+
+const named = (rig, names) => ({ ...rig, things: rig.things.map((t) => ({ ...t, name: names[t.id] || t.name || t.kind })) });
+const twinsShape = (shape) => shape.name === 'level 3' ? shape : null;
+
+test('the untie guide: every sentence matches the ropes of the rig it is written from', () => {
+  const lvl3 = SHAPES.find((x) => x.name === 'level 3');
+  const lvl6 = SHAPES.find((x) => x.name === 'level 6');
+  // the same twins hung under another holder, with the loop rope numbered the other way round
+  const moved = {
+    things: [{ id: 0, kind: 'hook', name: 'Hook' }, { id: 1, kind: 'bell', name: 'Gilded bell' }, { id: 2, kind: 'lantern', name: 'Twin lantern A' }, { id: 3, kind: 'lantern', name: 'Twin lantern B' }],
+    ropes: [{ rope: 0, from: 0, to: 1, slot: 0 }, { rope: 1, from: 1, to: 3, slot: 0 }, { rope: 2, from: 3, to: 2, slot: 0 }, { rope: 3, from: 2, to: 3, slot: 0 }],
+  };
+  for (const rig of [lvl3, lvl6, moved]) {
+    const g = untieGuide(rig);
+    assert.ok(g, 'a guide is made for a rig with twins');
+    for (const key of ['step1', 'afterStep1', 'step2', 'swept']) {
+      const step = g[key];
+      for (const [from, to] of step.holds) assert.ok(ropeHolds(rig, step.cut, from, to), `${key}: ${from} holds ${to} while ropes ${step.cut} are cut: ${step.text}`);
+      for (const [from, to] of step.notHolds) assert.ok(!ropeHolds(rig, step.cut, from, to), `${key}: ${from} must not hold ${to}: ${step.text}`);
+    }
+    // the text names the ropes and things that are really there
+    const f = g.facts;
+    assert.ok(g.step1.text.includes(`rope ${f.loop}`) && g.step2.text.includes(`rope ${f.above}`));
+    const nameOf = (id) => rig.things.find((t) => t.id === id).name.toLowerCase();
+    assert.ok(g.afterStep1.text.toLowerCase().includes('first twin lantern') || g.afterStep1.text.toLowerCase().includes('twin'), 'the twins are named');
+    assert.ok(g.afterStep1.text.toLowerCase().includes(nameOf(f.holder).replace(/^./, (c) => c)), 'the holder above the twins is named');
+    // the first step cuts a rope that really closes the loop, the second the rope that really holds the pair
+    const loop = rig.ropes.find((r) => r.rope === f.loop), above = rig.ropes.find((r) => r.rope === f.above);
+    assert.ok(rig.ropes.some((r) => r.from === loop.to && r.to === loop.from), 'the loop rope has a partner');
+    assert.ok(![loop.from, loop.to].includes(above.from) && [loop.from, loop.to].includes(above.to), 'the other rope comes from outside the pair');
+  }
+  const g3 = untieGuide(lvl3);
+  // on level 3 itself: A holds B, B holds A, the barrel holds A
+  assert.match(g3.afterStep1.text, /second twin lantern no longer holds the first twin lantern/);
+  assert.match(g3.afterStep1.text, /first twin lantern still holds the second twin lantern/);
+  assert.match(g3.afterStep1.text, /oak barrel still holds the first twin lantern/);
+  assert.equal(untieGuide(SHAPES.find((x) => x.name === 'level 1')), null);
+  assert.equal(twinFacts(SHAPES.find((x) => x.name === 'level 2')), null);
+});
+
+test('a place shows no thread until the realm says what it lists', () => {
+  const rig = { ...SHAPES.find((x) => x.name === 'level 4'), hidden: [{ where: 'ledger' }] };
+  const L = layout(rig);
+  assert.deepEqual(L.places, ['ledger']);
+  assert.equal(L.threads.length, 0);
+  const L2 = layout({ ...rig, hidden: [{ where: 'ledger', key: '', thing: 3 }] });
+  assert.equal(L2.threads.length, 1);
+});
+
+test('the nightly streak counts nights in a row in the browser', () => {
+  const m = memory();
+  assert.equal(getStreak(m).count, 0);
+  assert.equal(playedTonight(100, m).count, 1);
+  assert.equal(playedTonight(100, m).count, 1, 'the same night twice is one night');
+  assert.equal(playedTonight(101, m).count, 2);
+  assert.equal(playedTonight(102, m).best, 3);
+  assert.equal(playedTonight(105, m).count, 1, 'a missed night starts again');
+  assert.equal(getStreak(m).best, 3);
+});
+
+test('the result card says the score, each call, the rule, the block and the link', () => {
+  const m = cardModel({ day: 20800, right: 4, total: 6, calls: [{ name: 'Gilded', ok: true }, { name: 'Twin A', ok: false }], rule: 'Ghost pair. They hold each other.', rope: 2, height: 1900123, link: 'https://example.test/tx', netLabel: 'Test net', streak: { count: 3 } });
+  assert.equal(m.score, '4 of 6 right');
+  assert.equal(m.calls[1].ok, false);
+  assert.match(m.sub, /^Tonight, 2026-/);
+  assert.match(m.where, /Rope 2 was cut at block 1,900,123 on Test net/);
+  assert.equal(m.streak, '3 nights in a row');
+  assert.equal(m.link, 'https://example.test/tx');
+});
+
+test('short names and the stranded line', () => {
+  assert.equal(shortName('Twin lantern B'), 'Twin B');
+  assert.equal(shortName('Gilded bell'), 'Gilded');
+  assert.match(strandedText(3), /holds 3 ghost pairs on the chain for good/);
+  assert.match(strandedText(1), /1 ghost pair /);
+  assert.equal(strandedText(undefined), '');
 });

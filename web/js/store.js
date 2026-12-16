@@ -4,6 +4,7 @@
 const SECRET = 'cutloose.secret';
 const RECORD = 'cutloose.record';
 const BEST = 'cutloose.best';
+const STREAK = 'cutloose.streak';
 
 export function randomSecret(rand = (n) => crypto.getRandomValues(new Uint8Array(n))) {
   const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -57,6 +58,28 @@ export function offerBest(level, right, total, storage = safeStorage()) {
   const better = !b || right > b.right || (right === b.right && total < b.total);
   if (better && total > 0 && storage) storage.setItem(BEST, JSON.stringify({ level, right, total }));
   return better ? { level, right, total } : b;
+}
+
+// The nightly streak: how many nights in a row this browser played tonight's
+// rigging. `day` is the realm's day number. It is kept here only; the realm is not asked.
+export function getStreak(storage = safeStorage()) {
+  try {
+    const s = JSON.parse(storage.getItem(STREAK));
+    if (s && Number.isFinite(s.last) && Number.isFinite(s.count)) return { last: s.last, count: s.count, best: s.best || s.count };
+  } catch {
+    /* no streak yet */
+  }
+  return { last: -1, count: 0, best: 0 };
+}
+
+// playedTonight records that tonight's rigging was played on `day` and returns the streak.
+export function playedTonight(day, storage = safeStorage()) {
+  const s = getStreak(storage);
+  if (s.last === day) return s;
+  const count = s.last === day - 1 ? s.count + 1 : 1;
+  const next = { last: day, count, best: Math.max(s.best, count) };
+  if (storage) storage.setItem(STREAK, JSON.stringify(next));
+  return next;
 }
 
 function safeStorage() {

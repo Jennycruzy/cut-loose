@@ -111,9 +111,10 @@ pre.line, code.line { font-family: var(--mono); font-weight: 700; background: va
   .copy { display: contents; }
   .app-title { order: -3; font-size: clamp(26px, 7.5vw, 36px); margin: 0; }
   .levels { order: -2; }
-  .stage { order: -1; }
+  .stage { order: 0; }
   .card, .error { order: 1; }
-  .lede { order: 2; margin: 0; }
+  .lede { order: -1; margin: 0; font-size: 17px; }
+  body[data-phase]:not([data-phase="idle"]) .lede { display: none; }
   .record { order: 3; margin: 0; }
   .poster { margin: 6px 16px 14px; padding: 22px 18px 24px; box-shadow: 8px 8px 0 var(--ink); }
   .top { padding: 16px 20px; }
@@ -160,3 +161,9 @@ pre.line, code.line { font-family: var(--mono); font-weight: 700; background: va
 .untie p { margin: 0 0 8px; }
 .sharetext { font-weight: 400; overflow-wrap: anywhere; background: var(--paper); border: 2px dashed var(--ink); border-radius: 12px; padding: 8px 12px; }
 .stage figcaption[hidden] { display: none; }
+
+/* tonight's result card and streak */
+.tonight { margin: 12px 0; }
+.streak { margin: 0 0 8px; font-weight: 700; color: var(--red); }
+.tonight canvas { display: block; width: 100%; max-width: 360px; height: auto; border: 3px solid var(--ink); border-radius: 14px; margin: 0 0 10px; }
+.tonight[hidden] { display: none; }

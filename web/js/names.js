@@ -8,10 +8,10 @@ export const LEVELS = {
   1: { name: 'The brass lantern', blurb: 'A lantern, a barrel, a keg and an inn sign hang in the rafters. Call what falls.' },
   2: { name: 'The chandelier', blurb: 'A chandelier hangs between two lanterns. Call what falls.' },
   3: { name: 'The twins', blurb: 'Two lanterns hang one under the other, below an oak barrel. Call what falls.' },
-  4: { name: 'The ledger', blurb: 'A ledger board hangs on the wall beside the rafters. Look at what it is tied to, then call what falls.' },
-  5: { name: 'The pocket', blurb: 'A gnome’s pocket hangs on the wall. Look at what it is tied to, then call what falls.' },
-  6: { name: 'The key ring', blurb: 'A key ring hangs on the wall, and the rafters are busy. Look at the threads, then call what falls.' },
-  7: { name: 'Tonight’s rigging', blurb: 'A new rigging every night. Look at every rope and every thread, then call what falls.' },
+  4: { name: 'The ledger', blurb: 'A ledger board hangs on the wall beside the rafters. Call what falls.' },
+  5: { name: 'The pocket', blurb: 'A gnome’s pocket hangs on the wall beside two lanterns and a barrel. Call what falls.' },
+  6: { name: 'The key ring', blurb: 'A key ring hangs on the wall, and the rafters are busy. Call what falls.' },
+  7: { name: 'Tonight’s rigging', blurb: 'A new rigging every night, with more than one rule in it. Call what falls.' },
 };
 
 // adopt takes the list the realm's Levels() returns and uses its names.
@@ -33,4 +33,12 @@ export function spoken(name) {
   if (/^Twin lantern A$/i.test(name)) return 'first twin lantern';
   if (/^Twin lantern B$/i.test(name)) return 'second twin lantern';
   return name.charAt(0).toLowerCase() + name.slice(1);
+}
+
+// shortName is a thing's name cut down for a tag on a small screen: the first
+// word ("Gilded"), or "Twin A" and "Twin B" for the pair.
+export function shortName(name) {
+  const twin = name.match(/^Twin lantern ([AB])$/i);
+  if (twin) return `Twin ${twin[1].toUpperCase()}`;
+  return name.split(' ')[0];
 }
