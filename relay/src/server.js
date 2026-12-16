@@ -181,8 +181,13 @@ export function createApp(cfg, chain) {
     logTx(func, level, 'token=' + token.slice(0, 6) + (func === 'Cut' ? ' rope=' + body.rope : ''), tx);
     if (!tx.ok) return refuse(res, 422, 'chain_refused', tx.reason);
     stats.served++;
-    if (func === 'Reset') lastSeen.delete(token);
-    else lastSeen.set(token, now());
+    if (func === 'Reset') {
+      lastSeen.delete(token);
+      budget.release(token);
+    } else {
+      lastSeen.set(token, now());
+      budget.addStorage(token, tx.storageDelta);
+    }
     saveState();
     send(res, 200, txBody(func, tx, token));
   }
@@ -280,6 +285,7 @@ export function createApp(cfg, chain) {
         logTx('Reset', null, 'token=' + token.slice(0, 6) + ' sweep', tx);
         if (tx.ok || /no rig/i.test(tx.reason || '')) {
           lastSeen.delete(token);
+          budget.release(token);
           stats.swept++;
           done.push({ token, storageDelta: tx.storageDelta ?? null });
         } else {
@@ -298,6 +304,7 @@ export function createApp(cfg, chain) {
     server,
     sweep,
     lastSeen,
+    budget,
     stats,
     listen(port, host) {
       return new Promise((resolve) => {

@@ -92,8 +92,11 @@ export class SlidingWindow {
 }
 
 // Budget limits how much the house balance may fall in one UTC day. Deposits
-// and fees both count, because both come out of the same balance; refunds from
-// resets and swept rigs count back in.
+// and fees both count, because both come out of the same balance; storage deposits
+// that a rig still holds are not spent (they come back when it is reset or swept), so
+// only fees and deposits that did not come back are.
+export const STORAGE_UGNOT_PER_BYTE = 100;
+
 export class Budget {
   constructor(capUgnot, now = () => Date.now(), saved = null) {
     this.cap = capUgnot;
@@ -101,14 +104,34 @@ export class Budget {
     this.day = -1;
     this.start = 0;
     this.dirty = false;
+    // the storage deposit each rig holds right now, token by token: it left the balance but it
+    // comes back when the rig is reset or swept, so it is not spent
+    this.deposits = new Map();
     // a saved day carries over a restart, so a restart is not a fresh budget
     if (saved && Number.isInteger(saved.day) && Number.isFinite(saved.start)) {
       this.day = saved.day;
       this.start = saved.start;
+      for (const [t, v] of Object.entries(saved.deposits || {})) if (v > 0) this.deposits.set(t, v);
     }
   }
   snapshot() {
-    return { day: this.day, start: this.start };
+    return { day: this.day, start: this.start, deposits: Object.fromEntries(this.deposits) };
+  }
+  // a hang or a cut changed what the realm stores for this token by `bytes` (negative: some came back)
+  addStorage(token, bytes) {
+    if (!Number.isFinite(bytes) || !token) return;
+    const v = Math.max(0, (this.deposits.get(token) || 0) + bytes * STORAGE_UGNOT_PER_BYTE);
+    if (v > 0) this.deposits.set(token, v);
+    else this.deposits.delete(token);
+  }
+  // the rig is gone: its deposit is back in the balance
+  release(token) {
+    this.deposits.delete(token);
+  }
+  held() {
+    let n = 0;
+    for (const v of this.deposits.values()) n += v;
+    return n;
   }
   dayNumber() {
     return Math.floor(this.now() / 86400000);
@@ -119,9 +142,10 @@ export class Budget {
     if (d !== this.day) {
       this.day = d;
       this.start = balance;
+      this.deposits = new Map(); // deposits paid yesterday are already out of today's first balance
       this.dirty = true;
     }
-    const spent = Math.max(0, this.start - balance);
+    const spent = Math.max(0, this.start - balance - this.held());
     return { ok: spent < this.cap, spent, cap: this.cap, left: Math.max(0, this.cap - spent) };
   }
 }

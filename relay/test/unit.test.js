@@ -82,6 +82,54 @@ test('budget counts what the balance lost since the first look of the day', () =
   assert.equal(b.check(3000).spent, 0);
 });
 
+test('a deposit a rig still holds is not spent, and one that was never given back is', () => {
+  const t = Date.UTC(2026, 11, 14, 12);
+  const b = new Budget(1000000, () => t);
+  b.check(5000000);
+  // two visitors hang: 7,000 bytes each is 700,000 ugnot of deposit, plus a 30,000 fee each
+  b.addStorage('a', 7000);
+  b.addStorage('b', 7000);
+  assert.equal(b.check(5000000 - 2 * 730000).spent, 60000, 'only the fees count while the rigs are out');
+  // a cut frees 1,000 bytes: the deposit comes back at once
+  b.addStorage('a', -1000);
+  assert.equal(b.check(5000000 - 2 * 730000 + 100000 - 30000).spent, 90000);
+  // a reset gives the rest back and the balance rises by the same
+  b.release('a');
+  assert.equal(b.check(5000000 - 730000 - 30000 - 60000 + 0).spent, b.start - (5000000 - 730000 - 30000 - 60000) - 700000);
+  // never below zero, and a refund of more than was held cannot make room
+  b.release('b');
+  assert.ok(b.check(5000000).spent >= 0);
+});
+
+test('a busy hour of hangs does not use the budget up while the deposits are still out', () => {
+  const t = Date.UTC(2026, 11, 14, 12);
+  const b = new Budget(5000000, () => t);
+  let bal = 8000000;
+  b.check(bal);
+  for (let i = 0; i < 20; i++) { // 20 visitors hang 7.3 KB each: 0.73 GNOT deposit + 0.03 fee
+    bal -= 30000 + 730000;
+    b.addStorage('v' + i, 7300);
+  }
+  const c = b.check(bal);
+  assert.equal(c.ok, true, 'about 15 GNOT of deposits are out, but they come back');
+  assert.equal(c.spent, 20 * 30000);
+  for (let i = 0; i < 20; i++) { bal += 730000; b.release('v' + i); }
+  assert.equal(b.check(bal).spent, 20 * 30000, 'the sweep gives the deposits back and the spend stays the fees');
+});
+
+test('held deposits survive a restart and a new day forgets them', () => {
+  const t = Date.UTC(2026, 11, 14, 12);
+  const b = new Budget(1000000, () => t);
+  b.check(5000000);
+  b.addStorage('a', 1000);
+  const again = new Budget(1000000, () => t + 60000, JSON.parse(JSON.stringify(b.snapshot())));
+  assert.equal(again.held(), 100000);
+  assert.equal(again.check(5000000 - 100000 - 30000).spent, 30000);
+  const next = new Budget(1000000, () => t + 86400000, b.snapshot());
+  next.check(4000000);
+  assert.equal(next.held(), 0);
+});
+
 test('a saved budget day carries over a restart', () => {
   const t = Date.UTC(2026, 11, 14, 12);
   const b = new Budget(1000, () => t);
@@ -291,7 +339,7 @@ test('per-IP and per-token limits refuse with 429 and a wait time', async () => 
 test('the daily budget refuses a hang and a cut but never a reset', async () => {
   const { app, chain, post } = await start({ budgetUgnot: 1000 });
   assert.equal((await post('/api/hang', { secret: S1, level: 1 })).status, 200);
-  chain.setBalance(100000000 - 1500); // the house balance fell by 1500
+  chain.setBalance(100000000 - 50000 - 1500); // the hang's deposit (500 bytes, still held) and a fall of 1500 in fees
   const r = await post('/api/hang', { secret: S2, level: 1 });
   assert.equal(r.status, 429);
   assert.equal(r.body.code, 'budget_used');
@@ -301,17 +349,30 @@ test('the daily budget refuses a hang and a cut but never a reset', async () => 
   await app.close();
 });
 
+test('deposits that are still out do not use the budget; a reset or the sweeper takes them off', async () => {
+  const { app, chain, post } = await start({ budgetUgnot: 1000 });
+  assert.equal((await post('/api/hang', { secret: S1, level: 1 })).status, 200);
+  chain.setBalance(100000000 - 50000); // the deposit left the balance
+  assert.equal((await post('/api/hang', { secret: S2, level: 1 })).status, 200);
+  chain.setBalance(100000000 - 100000);
+  assert.equal((await post('/api/hang', { secret: S3, level: 1 })).status, 200, 'two deposits out is not spend');
+  assert.equal((await app.budget.snapshot().deposits[T1]), 50000);
+  await post('/api/reset', { secret: S1 });
+  assert.equal(app.budget.snapshot().deposits[T1], undefined, 'a reset takes the deposit off the books');
+  await app.close();
+});
+
 test('the budget day survives a restart of the relay', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'relay-'));
   const stateFile = join(dir, 'state.json');
   const t = Date.UTC(2026, 11, 14, 12);
   const one = await start({ budgetUgnot: 1000, stateFile, now: () => t });
   await one.post('/api/hang', { secret: S1, level: 1 }); // starts today's budget at the full balance
-  one.chain.setBalance(100000000 - 900);
+  one.chain.setBalance(100000000 - 50000 - 900); // 50,000 is the deposit the hang still holds
   await one.app.close();
   // a new relay, a later hour of the same day, a balance already 900 lower
   const two = await start({ budgetUgnot: 1000, stateFile, now: () => t + 3600000 });
-  two.chain.setBalance(100000000 - 1200);
+  two.chain.setBalance(100000000 - 50000 - 1200);
   const r = await two.post('/api/hang', { secret: S2, level: 1 });
   assert.equal(r.body.code, 'budget_used', 'the restart did not give a fresh day');
   assert.equal(two.app.lastSeen.has(T1), true, 'the idle timers carried over too');
