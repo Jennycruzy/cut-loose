@@ -51,6 +51,14 @@ export class Chain {
   constructor(cfg) {
     this.cfg = cfg;
     this.gasFee = cfg.gasFee || null; // replaced by a fee read from the chain's price
+    this.fees = {}; // the fee of each kind of call, once the price is read
+  }
+  // gasFor is the gas limit of one kind of call: a number for every call, or one
+  // limit for each of Hang, Cut and Reset, each about one and a half times the most that kind used.
+  gasFor(func) {
+    const g = this.cfg.gasWanted;
+    if (typeof g === 'object') return g[func] || Math.max(...Object.values(g));
+    return g;
   }
   password() {
     return readFileSync(this.cfg.passFile, 'utf8').replace(/\n+$/, '') + '\n';
@@ -91,7 +99,10 @@ export class Chain {
   // chain does not answer.
   async refreshFee() {
     const price = await this.gasPrice();
-    this.gasFee = feeFor(this.cfg.gasWanted, price, this.cfg.feeMargin || 2);
+    const margin = this.cfg.feeMargin || 2;
+    const kinds = typeof this.cfg.gasWanted === 'object' ? Object.keys(this.cfg.gasWanted) : [];
+    for (const k of kinds) this.fees[k] = feeFor(this.gasFor(k), price, margin);
+    this.gasFee = feeFor(this.gasFor(), price, margin); // the dearest call
     return this.gasFee;
   }
   async call(func, args) {
@@ -104,8 +115,8 @@ export class Chain {
       '-chainid', c.chainId,
       '-pkgpath', c.pkg,
       '-func', func,
-      '-gas-fee', this.gasFee || '30000ugnot',
-      '-gas-wanted', String(c.gasWanted),
+      '-gas-fee', this.fees[func] || this.gasFee || '30000ugnot',
+      '-gas-wanted', String(this.gasFor(func)),
       '-max-deposit', c.maxDeposit,
       '-broadcast',
     ];

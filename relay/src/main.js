@@ -24,7 +24,8 @@ const cfg = {
   siteOrigin: need('CUTLOOSE_SITE_ORIGIN'), // the only origin allowed by CORS
   explorer: env.CUTLOOSE_EXPLORER || 'https://gnoscan.io',
   gasFee: env.CUTLOOSE_GAS_FEE || '', // empty: read the price from the chain
-  gasWanted: Number(env.CUTLOOSE_GAS_WANTED || 15000000),
+  // one and a half times the most each call used when measured over every level and 60 nights
+  gasWanted: env.CUTLOOSE_GAS_WANTED ? Number(env.CUTLOOSE_GAS_WANTED) : { Hang: 26000000, Cut: 20000000, Reset: 18000000 },
   feeMargin: Number(env.CUTLOOSE_FEE_MARGIN || 2), // times the chain's lowest price
   timeoutMs: Number(env.CUTLOOSE_NODE_TIMEOUT_MS || 110000), // a node call longer than this is killed
   maxDeposit: env.CUTLOOSE_MAX_DEPOSIT || '1500000ugnot',
@@ -60,7 +61,7 @@ if (!cfg.gasFee) {
   }
   setInterval(refreshFee, 600000).unref();
 }
-console.log('fee per call: ' + chain.gasFee + ' for ' + cfg.gasWanted + ' gas; daily budget ' + cfg.budgetUgnot + ' ugnot');
+console.log('fee per call: ' + chain.gasFee + ' for ' + chain.gasFor() + ' gas at most; daily budget ' + cfg.budgetUgnot + ' ugnot');
 cfg.log = (line) => console.log(line);
 const app = createApp(cfg, chain);
 const addr = await app.listen(Number(env.PORT || 8787), env.HOST || '127.0.0.1');

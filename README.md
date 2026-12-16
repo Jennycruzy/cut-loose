@@ -1,16 +1,16 @@
 # Cut Loose
 
-Cut one rope, and gno.land decides what falls. This program has no delete code: the chain sweeps away whatever nothing holds any more.
+Cut one rope, and gno.land decides what falls. This program never deletes an object: a cut only lets go of a rope, and the chain sweeps away whatever nothing holds any more.
 
 ## What it is
 
-Lanterns, barrels and a chandelier hang in the rafters of a tavern, each on a rope from a hook or from another thing. `Cut` lets go of one rope. The only line in it that lets go of a hold is `*slot = nil`; the program has no delete code. When the transaction ends, the Gno VM deletes every stored object that nothing holds any more.
+Lanterns, barrels and a chandelier hang in the rafters of a tavern, each on a rope from a hook or from another thing. `Cut` lets go of one rope. The only line in it that lets go of a hold is `*slot = nil`; the program never deletes an object itself. When the transaction ends, the Gno VM deletes every stored object that nothing holds any more.
 
 You are asked to call the drop before you cut: which things will fall? Four things you can get wrong:
 
 - **Plain fall.** Cut a rope and everything that hung only from it falls.
 - **Shared hold.** A thing held by two ropes stays until both are cut.
-- **Ghost pair.** Two things tied only to each other are never removed, even with nothing above them. The chain follows holds, not gravity.
+- **Ghost pair.** Two things tied only to each other stay, even with nothing above them: the chain follows holds, not gravity. To let them fall, cut a rope between them while the rafters still reach them.
 - **Hidden hold.** A thing listed somewhere else (a slice, an avl tree, a map) is held even with no rope above it.
 
 ## Demo video
@@ -49,9 +49,9 @@ The networks (chain id, RPC, explorer, label) are one table in `web/js/config.js
 | Network | Chain | Realm | Package |
 |---|---|---|---|
 | gno.land mainnet | `gnoland-1` | {{mainnet realm path}} | {{mainnet package path}} |
-| Onyx testnet (the site plays here) | `onyx-1` | [`cutloose/v9`](https://onyx.testnets.gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v9) | [`rigging/v9`](https://onyx.testnets.gno.land/p/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/rigging/v9) |
+| Onyx testnet (the site plays here) | `onyx-1` | [`cutloose/v10`](https://onyx.testnets.gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v10) | [`rigging/v10`](https://onyx.testnets.gno.land/p/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/rigging/v10) |
 
-Earlier Onyx deploys (`v0`, `v1`, `v3`, `v4`, `v5`, `v6`, `v7`, `v8`) stay on the chain as they were, under the same namespace (`g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc`). The proof page has a fresh run of every rule on `v9` and the earlier runs, each with its transactions and the chain's answers.
+Earlier Onyx deploys (`v0`, `v1`, `v3`, `v4`, `v5`, `v6`, `v7`, `v8`, `v9`) stay on the chain as they were, under the same namespace (`g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc`). The proof page has a fresh run of every rule on `v10` and the earlier runs, each with its transactions and the chain's answers.
 
 ## Why this only works on gno.land
 
@@ -61,16 +61,16 @@ A Gno realm keeps its state as stored objects, and the chain collects them by ho
 
 Every thing in a rigging has an object number, shown on its tag as `#N`. The full object ID is the realm's ID, a colon and that number. Ask the node about it directly, with no help from this site. A thing that is still stored answers with its data; a thing the chain deleted answers `ObjectNotFoundError`.
 
-Still stored (the tin lantern from the ghost-pair run on `v9`, shown on the proof page; nothing has ever removed it):
+Still stored (the tin lantern from the ghost-pair run on `v10`, shown on the proof page; nothing has ever removed it):
 
 ```
-curl -s "https://rpc.onyx.testnets.gno.land/abci_query?path=%22vm/qobject_json%22&data=0x$(printf '%s' 015262fcc948f50dc57a05faa8dd02ee5522202d:64 | xxd -p -c 200)"
+curl -s "https://rpc.onyx.testnets.gno.land/abci_query?path=%22vm/qobject_json%22&data=0x$(printf '%s' 017a4fc73a1eb7c8cc391a6f668c11bbe0567cba:64 | xxd -p -c 200)"
 ```
 
-Deleted (the brass lantern of the plain-fall run on `v9`, which fell when its rope was cut):
+Deleted (the brass lantern of the plain-fall run on `v10`, which fell when its rope was cut):
 
 ```
-curl -s "https://rpc.onyx.testnets.gno.land/abci_query?path=%22vm/qobject_json%22&data=0x$(printf '%s' 015262fcc948f50dc57a05faa8dd02ee5522202d:46 | xxd -p -c 200)"
+curl -s "https://rpc.onyx.testnets.gno.land/abci_query?path=%22vm/qobject_json%22&data=0x$(printf '%s' 017a4fc73a1eb7c8cc391a6f668c11bbe0567cba:46 | xxd -p -c 200)"
 ```
 
 The first prints `"Error": null` and a `Data` field (the object, with `RefCount` 1 inside once decoded from base64). The second prints `"Error": { "@type": "/vm.ObjectNotFoundError" }`. To check one of your own cuts, hover a tag on the page to see its full object ID and put that in the same command. These two are on Onyx; the same pair for mainnet goes in the table above once it is live.
@@ -82,8 +82,8 @@ The site hangs and cuts through a house key, so a visitor needs no wallet. You c
 Three calls on the Onyx testnet (replace `<addr>` with your address, which is also the token, and `<key>` with the name of your key in `gnokey`):
 
 ```
-REALM=gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v9
-CALL="-remote https://rpc.onyx.testnets.gno.land:443 -chainid onyx-1 -gas-fee 30000ugnot -gas-wanted 15000000 -max-deposit 2000000ugnot -broadcast"
+REALM=gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v10
+CALL="-remote https://rpc.onyx.testnets.gno.land:443 -chainid onyx-1 -gas-fee 52000ugnot -gas-wanted 26000000 -max-deposit 2000000ugnot -broadcast"
 
 # hang level 1 under your address
 gnokey maketx call -pkgpath $REALM -func Hang -args <addr> -args 1 $CALL <key>
@@ -94,6 +94,8 @@ gnokey maketx call -pkgpath $REALM -func Cut -args <addr> -args 0 $CALL <key>
 # take the rig down and get the deposit back (all but the address's day-count entry, about 0.19 GNOT, kept after the first play)
 gnokey maketx call -pkgpath $REALM -func Reset -args <addr> $CALL <key>
 ```
+
+The gas limit is about one and a half times the most any call used when measured over levels 1 to 6 and sixty nights of tonight's rigging, each hung over the rig before it: `Hang` at most 17.1 million (11.6 million on the fixed levels), `Cut` at most 12.8 million (9.5 million), `Reset` at most 11.8 million (7.9 million). A `Cut` or `Reset` needs only 20 million or 18 million, and the site's relay asks for exactly those limits; the one number above is the largest. At the node's lowest price (1 ugnot for every 1,000 gas) the limit costs 0.026 GNOT, and the fee given above is twice that.
 
 The realm's page on gnoweb has an Actions tab that builds the same three calls in a form, with the same arguments. To read your rig, evaluate `Rig("<addr>")` there or with `gnokey query vm/qeval`.
 
@@ -116,7 +118,7 @@ The realm's page on gnoweb has an Actions tab that builds the same three calls i
 - Levels run from 1 to 7. Levels 1 to 6 teach in order; level 7 is tonight's rigging, drawn from the day number.
 - `Cut` refuses a rope that does not exist, a rope that is already cut, and a rope that nothing reaches any more (its holder fell, or sits out of reach in a ghost pair).
 - **Daily caps, and who they bind.** The tavern's caps are for the house key only, because it pays for the visitors it hangs for: at most 400 rigs a day over all its tokens, and at most 60 ghost levels (3, 6 and tonight's rigging) a day (the realm starts at 60 on its own, because every visitor plays through the house key and each pair of twins a cut leaves behind costs the house about 0.08 GNOT for good). A single house token hangs at most 30 rigs a day, counted in its rig, so a `Reset` starts that count again; the tavern cap is what bounds the house. Everyone else pays for their own rigs and has a limit of their own per address, 30 a day, kept apart from the rig, so a `Reset` does not clear it. What a stranger hangs never uses up the tavern's caps, so a stranger cannot block the house. The house key can change the caps with `SetLimits` (a day limit of 0 pauses the house).
-- **Ghost pairs stay until untied.** Two things that hold only each other are never removed. `Reset` and a new `Hang` over a rig untie everything the rig still reaches first, so twins that were never orphaned are swept with the rest and their deposit comes back. A pair that a cut has already orphaned is out of reach: nothing holds a way to it any more, so it stays in storage for good (about 0.08 GNOT of deposit each). To see twins go, cut the rope that ties one twin to the other first, then the rope above them; the game offers this after a ghost pair surprises you.
+- **Ghost pairs stay until untied.** Two things that hold only each other stay in storage while the rafters no longer reach them. `Reset` and a new `Hang` over a rig untie everything the rig still reaches first, so twins that were never orphaned are swept with the rest and their deposit comes back. A pair that a cut has already orphaned is out of reach: nothing holds a way to it any more, so it stays in storage for good (about 0.08 GNOT of deposit each). To see twins go, cut the rope that ties one twin to the other first, then the rope above them; the game offers this after a ghost pair surprises you.
 - **What the caller rule protects.** A short token is public: it is a call argument and it sits in every `Hang`, `Cut` and `Reset` event, and the house key acts on any valid one. The realm therefore cannot tell the visitors of a program that signs for the house apart. The relay does that instead: each browser keeps a random secret, and the relay turns it into the token with an HMAC under a key only it holds, so a token read from a block is no use to anyone else.
 - `Stranded()` reports, as JSON, how many ghost pairs this realm has left on the chain for good (a cut that took away the last way to reach a pair that still holds itself). It only counts up. The site reads it live.
 - The house hands over in two steps: `ProposeHouse` names the new address, and only that address can `AcceptHouse`, so a mistyped address cannot lock the house out.
@@ -139,11 +141,11 @@ The agreement test checks the predictor against the VM itself:
 ./agree-bin
 ```
 
-It writes filetests for 200 random riggings (with ghost pairs and hidden holds), for levels 1 to 6 and for a run of nightly riggings through the real realm. For every rope it hangs a fresh rig, cuts that rope, reads the object IDs the VM deleted from the store log, maps them to things, and requires the set to equal what the predictor said.
+It writes filetests for 200 random riggings (with ghost pairs and hidden holds), for levels 1 to 6 and for a run of nightly riggings through the real realm (14 by default; CI runs `-days 60`, which is the run the proof page reports). For every rope it hangs a fresh rig, cuts that rope, reads the object IDs the VM deleted from the store log, maps them to things, and requires the set to equal what the predictor said.
 
 ## Storage
 
-A rig is small on purpose, because the account that hangs it pays for the bytes it stores until the rig is reset. A thing carries no name and no kind: only its slots. Names come from the shape of the level. One hang stores about 4.0 to 7.3 KB depending on the level (4,026 to 7,278 bytes measured over the live runs, the top one on level 1 hung by a stranger's first play; at 100 ugnot a byte that is 0.40 to 0.73 GNOT), and `Reset` gives it back, except for a ghost pair a cut has already orphaned (about 0.075 to 0.08 GNOT, kept for good). The deposit comes from the house account that signs for the visitors, not from the visitor. An address that plays with its own key also keeps about 1.9 KB (about 0.19 GNOT) after `Reset`: its entry in the daily-count table, which outlives `Reset` on purpose (the first play by one address stored 7,278 bytes, `Cut` freed 1,716 and `Reset` freed 3,638; later plays balance to within about 20 bytes).
+A rig is small on purpose, because the account that hangs it pays for the bytes it stores until the rig is reset. A thing carries no name and no kind: only its slots. Names come from the shape of the level. One hang stores about 4.0 to 7.3 KB depending on the level (4,026 to 7,278 bytes measured over the live runs, the top one on level 1 hung by a stranger's first play; at 100 ugnot a byte that is 0.40 to 0.73 GNOT), and `Reset` gives it back, except for a ghost pair a cut has already orphaned (about 0.075 to 0.08 GNOT, kept for good). The deposit comes from the house account that signs for the visitors, not from the visitor. The ghost pair is the cost that is kept on purpose: the default first cut on level 3, a cut on level 6 and a cut on tonight's rigging can each leave a pair of twins that nothing reaches any more, and the chain keeps them for good. Each stranded pair costs the house about 0.075 to 0.08 GNOT, never returned, and the house hangs at most 60 ghost levels a day, so the most it can leave behind in a day is about 4.8 GNOT. `Stranded()` counts the pairs, and the game's ghost lesson depends on that cut, so it stays. An address that plays with its own key also keeps about 1.9 KB (about 0.19 GNOT) after `Reset`: its entry in the daily-count table, which outlives `Reset` on purpose (the first play by one address stored 7,278 bytes, `Cut` freed 1,716 and `Reset` freed 3,638; later plays balance to within about 20 bytes).
 
 ## Deploying under a namespace
 
@@ -151,15 +153,15 @@ The paths in the repository use a placeholder namespace. A chain only lets an ac
 
 ```
 (cd tools/ns && go build -o ../../ns-bin .)
-./ns-bin -to <namespace> -version v9 -out ../deploy-copy -verify
+./ns-bin -to <namespace> -version v10 -out ../deploy-copy -verify
 ```
 
-`-version` is required (there is no default): it sets the version suffix of the package and realm paths (`rigging/v9`, `cutloose/v9`), and the realm's own page links are rewritten along with the import paths. `-verify` runs the tests on the copy and requires every filetest output to match the source. The test-only realm is used for that and is removed from the output, and the tool prints the two paths to publish.
+`-version` is required (there is no default): it sets the version suffix of the package and realm paths (`rigging/v10`, `cutloose/v10`), and the realm's own page links are rewritten along with the import paths. `-verify` runs the tests on the copy and requires every filetest output to match the source. The test-only realm is used for that and is removed from the output, and the tool prints the two paths to publish.
 
 `tools/deploy.sh` does the whole deploy for one network from a table of chain ids and nodes:
 
 ```
-GNOKEY_HOME=... GNOKEY_NAME=... GNOKEY_PASS_FILE=... tools/deploy.sh -n onyx -v v9 -t <namespace address> --dry-run
+GNOKEY_HOME=... GNOKEY_NAME=... GNOKEY_PASS_FILE=... tools/deploy.sh -n onyx -v v10 -t <namespace address> --dry-run
 ```
 
 It builds and verifies the copy, publishes only the package and the realm, waits until the package is live (a network may park a package until an approver lets it go live, and the storage deposit is taken then), only then publishes the realm and waits again, and finally compares every deployed file with the build and checks that `House()` is the deploy key. `-n mainnet` uses `gnoland-1`; `--dry-run` prints every command and sends nothing.

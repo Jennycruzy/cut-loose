@@ -30,7 +30,7 @@ CUTLOOSE_KEY_HOME=/path/to/gnokey-home CUTLOOSE_KEY_NAME=... CUTLOOSE_PASS_FILE=
 CUTLOOSE_ADDRESS=g1... CUTLOOSE_SITE_ORIGIN=https://site.example node src/main.js
 ```
 
-It listens on `127.0.0.1:8787` (`HOST`, `PORT`). Optional: `CUTLOOSE_GAS_WANTED` (15000000), `CUTLOOSE_GAS_FEE`, `CUTLOOSE_FEE_MARGIN`, `CUTLOOSE_MAX_DEPOSIT` (1500000ugnot), `CUTLOOSE_BUDGET_UGNOT`, `CUTLOOSE_IP_PER_MIN`, `CUTLOOSE_TOKEN_PER_MIN`, `CUTLOOSE_SWEEP_SECONDS`, `CUTLOOSE_STATE_FILE` (keeps idle timers and the budget day across restarts), `CUTLOOSE_TOKEN_KEY`, `CUTLOOSE_TRUST_PROXY=1` (read the address from `X-Forwarded-For`), `CUTLOOSE_EXPLORER`.
+It listens on `127.0.0.1:8787` (`HOST`, `PORT`). Optional: `CUTLOOSE_GAS_WANTED` (one limit for every call; by default Hang 26000000, Cut 20000000, Reset 18000000), `CUTLOOSE_GAS_FEE`, `CUTLOOSE_FEE_MARGIN`, `CUTLOOSE_MAX_DEPOSIT` (1500000ugnot), `CUTLOOSE_BUDGET_UGNOT`, `CUTLOOSE_IP_PER_MIN`, `CUTLOOSE_TOKEN_PER_MIN`, `CUTLOOSE_SWEEP_SECONDS`, `CUTLOOSE_STATE_FILE` (keeps idle timers and the budget day across restarts), `CUTLOOSE_TOKEN_KEY`, `CUTLOOSE_TRUST_PROXY=1` (read the address from `X-Forwarded-For`), `CUTLOOSE_EXPLORER`.
 
 ## Tests
 

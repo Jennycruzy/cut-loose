@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createApp } from '../src/server.js';
 import { run } from '../src/chain.js';
 import { SlidingWindow, Budget, parseTx, explorerLink, validateSecret, validateLevel, validateRope, deriveToken, refuseHang, refuseCut } from '../src/limits.js';
-import { feeFor, unquote } from '../src/chain.js';
+import { feeFor, unquote, Chain } from '../src/chain.js';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -477,4 +477,17 @@ test('a node call that does not finish is killed and refused, not waited on for 
   await assert.rejects(() => run('/bin/sleep', ['5'], '', 200), /took too long/);
   assert.ok(Date.now() - t0 < 2000, 'refused soon after the limit');
   assert.equal(await run('/bin/echo', ['fine'], '', 2000), 'fine\n');
+});
+
+test('each kind of call has its own gas limit and fee, and one number still sets them all', () => {
+  const by = new Chain({ gasWanted: { Hang: 26000000, Cut: 20000000, Reset: 18000000 }, feeMargin: 2 });
+  assert.equal(by.gasFor('Hang'), 26000000);
+  assert.equal(by.gasFor('Cut'), 20000000);
+  assert.equal(by.gasFor('Reset'), 18000000);
+  assert.equal(by.gasFor(), 26000000, 'with no kind it is the dearest call');
+  const one = new Chain({ gasWanted: 15000000 });
+  assert.equal(one.gasFor('Cut'), 15000000);
+  assert.equal(one.gasFor('Hang'), 15000000);
+  assert.equal(feeFor(by.gasFor('Hang'), { gas: 1000, ugnot: 1 }, 2), '52000ugnot');
+  assert.equal(feeFor(by.gasFor('Cut'), { gas: 1000, ugnot: 1 }, 2), '40000ugnot');
 });
