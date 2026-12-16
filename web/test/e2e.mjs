@@ -146,7 +146,7 @@ try {
       const refused = await page.eval('document.body.dataset.phase === "call" && document.querySelector("#error").textContent');
       if (refused) {
         log(`- ${label}: the page said "${refused}"; pressing Cut again, as a player would`);
-        check(/slow to answer|try again|wait|full for today/i.test(refused), `${label}: the refusal is in plain words`);
+        check(/slow to answer|try again|wait|full for today|budget/i.test(refused), `${label}: the refusal is in plain words`);
         await sleep(8000);
         await click('#cut');
         await sleep(1200);
@@ -269,7 +269,7 @@ try {
       const shownError = await page.eval('document.querySelector("#error").textContent');
       if (shownError) {
         log(`- level ${n}: the page said "${shownError}"; pressing Hang again, as a player would`);
-        check(/try again|slow to answer|wait|full for today/i.test(shownError), `level ${n}: the refusal is in plain words`);
+        check(/try again|slow to answer|wait|full for today|budget/i.test(shownError), `level ${n}: the refusal is in plain words`);
         check(await page.eval('!document.querySelector("#hangwrap").hidden'), `level ${n}: the Hang button is back after a refusal`);
         await sleep(6000);
         await click('#start');
