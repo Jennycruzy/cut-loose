@@ -493,13 +493,13 @@ func unreached(j string) string {
 //     @@ -4,7 +4,7 @@
 //              "ID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:2",
 //              "IsEscaped": true,
-//              "LastObjectSize": "6620",
+//              "LastObjectSize": "6686",
 //     -        "ModTime": "54",
 //     +        "ModTime": "62",
 //              "RefCount": "3"
 //          },
 //          "Parent": null,
-//     @@ -133,6 +133,7 @@
+//     @@ -143,6 +143,7 @@
 //                  },
 //                  "V": {
 //                      "@type": "/gno.RefValue",

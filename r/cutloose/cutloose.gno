@@ -48,10 +48,15 @@ var stranded int
 // address, kept apart from the rig: a Reset does not clear it, and what they
 // hang never uses up the tavern's counters, so a stranger can not block the
 // house.
+// defaultGhostPerDay is the ghost-level cap a fresh realm starts with. Every visitor plays through the
+// house key, so the cap is shared by all of them; a pair of twins a cut leaves behind costs the house a
+// small deposit for good, and 60 a day keeps that inside a budget.
+const defaultGhostPerDay = 60
+
 var (
 	perToken    = 30  // rigs one key may hang per day
 	perDay      = 400 // rigs the house may hang per day, over all its tokens
-	ghostPerDay = 10  // ghost levels the house may hang per day
+	ghostPerDay = defaultGhostPerDay // ghost levels the house may hang per day
 
 	today     int64
 	usedTotal int

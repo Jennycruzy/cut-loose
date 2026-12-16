@@ -163,9 +163,11 @@ if [ "$house" != "$ns" ]; then say "the house is not the deploy key; this realm 
 [ "$bad" = 0 ] && say "deploy checks pass" || { say "deploy checks FAILED"; exit 1; }
 
 # Steps after a deploy (by hand, not run here):
-#   1. Raise the house ghost cap. Every visitor plays through the house key, so
-#      the default of 10 ghost levels a day is shared by all of them. A reset
-#      gives the whole deposit of a hang back, so a higher cap costs only fees:
+#   1. Check the daily caps with Limits(): the realm starts at 30 rigs a key, 400
+#      rigs a day and 60 ghost levels a day (every visitor plays through the
+#      house key, so the ghost cap is shared by all of them). A reset gives the
+#      whole deposit of a hang back, so only a pair of twins a cut leaves
+#      behind costs the house anything for good. To change them:
 #        gnokey maketx call ... -pkgpath "$rlmpath" -func SetLimits -args 30 -args 400 -args 60
 #   2. Give the relay the new realm path and a daily budget that fits the plays
 #      expected: about 0.09 of a coin per play in fees (hang, cut, reset).

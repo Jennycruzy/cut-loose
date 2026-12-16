@@ -521,7 +521,7 @@ func TestRenderPages(cur realm, t *testing.T) {
 			t.Fatalf("rig page for %q is wrong:\n%s", p, page)
 		}
 		if !strings.Contains(page, "- Oak barrel (barrel) holds Brass lantern on rope 1, Ale keg on rope 2. Not reached.") ||
-			!strings.Contains(page, "- Ale keg (keg); also kept in the ledger. Reached.") {
+			!strings.Contains(page, "- Ale keg (keg); the ledger also lists it. Reached.") {
 			t.Fatalf("rig page for %q lists the wrong state:\n%s", p, page)
 		}
 	}

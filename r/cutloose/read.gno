@@ -101,7 +101,7 @@ func renderHome() string {
 	day := time.Now().Unix() / 86400
 	out := "# Cut Loose\n\n" +
 		"Cut one rope, and gno.land decides what falls. This program has no delete code: the chain sweeps away whatever nothing holds any more.\n\n" +
-		"Things hang from hooks and from each other. `Cut` lets go of one rope with a single assignment, and there is no delete code anywhere. At the end of the transaction the chain removes every object that nothing holds, keeps one that still has a second hold, and keeps whatever is still held.\n\n" +
+		"Things hang from hooks and from each other. `Cut` lets go of one rope with a single assignment. At the end of the transaction the chain removes every object that nothing holds, and keeps every object that something still holds.\n\n" +
 		"## Levels\n\n"
 	for l := 1; l <= rigging.MaxLevel; l++ {
 		s := rigging.LevelShape(l, day)
@@ -139,11 +139,15 @@ func renderRig(token string) string {
 	}
 	head := "# " + s.Name + "\n\n"
 	if cuts > 0 {
-		head += "The rule it shows: " + s.Title + ". " + s.Lesson + "\n\n"
+		if rg.Level == rigging.NightlyLevel {
+			head += "Tonight mixes these rules: " + strings.Join(rigging.RuleNames(s), ", ") + ". " + s.Lesson + "\n\n"
+		} else {
+			head += "The rule it shows: " + s.Title + ". " + s.Lesson + "\n\n"
+		}
 	}
 	return head +
 		"Level " + strconv.Itoa(rg.Level) + ". Ropes cut: " + strconv.Itoa(cuts) + " of " + strconv.Itoa(len(s.Ropes)) + ".\n\n" +
 		"![rig](" + rigging.DataURI(rigging.Draw(s, rg.CutMask, reached)) + ")\n\n" +
 		"## What the realm still reaches\n\n" + rigging.Describe(s, rg.CutMask, reached) +
-		"\nA thing marked not reached has nothing above it any more. The chain removes it unless it holds, or is held by, another thing in a loop; only a lookup of its object number tells which.\n"
+		"\nA thing marked not reached has no rope above it and is listed in no place. The chain removes it unless it is held by another thing in a loop of things that hold each other; only a lookup of its object number tells which.\n"
 }

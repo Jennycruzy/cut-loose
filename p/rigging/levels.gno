@@ -41,8 +41,8 @@ func LevelShape(level int, seed int64) Shape {
 		s.Level = NightlyLevel
 		s.Name = "Tonight’s rigging"
 		s.Blurb = "A new rigging every night. " + Blurb(s)
-		s.Title = "Any rule, new each night"
-		s.Lesson = "Several of the rules can turn up in one rigging. Call the drop, then cut."
+		s.Title = "Tonight’s mix of rules"
+		s.Lesson = "Several rules can turn up in one rigging, and it is new each night."
 		return s
 	}
 	panic("unknown level: " + strconv.Itoa(level))
@@ -129,7 +129,7 @@ func levelGhostPair() Shape {
 		Level:  3,
 		Title:  "Ghost pair",
 		Name:   "The oak barrel",
-				Lesson: "Two things tied only to each other never fall, even with nothing above them.",
+				Lesson: "Two things tied only to each other stay, even with nothing above them, until a rope between them is cut.",
 		Things: []Def{
 			{KindHook, "Rafter hook"},       // 0
 			{KindBarrel, "Oak barrel"},      // 1
@@ -299,4 +299,42 @@ func Blurb(s Shape) string {
 // ambiguous.
 func ShortName(name string) string {
 	return firstWord(name)
+}
+
+// RuleNames lists, in the order the game teaches them, the rules a rigging shows: a
+// shared hold (a thing with two ropes above it), a ghost pair (two things that hold each
+// other) and a hidden hold (a place that lists a thing). A rigging with none of them
+// shows a plain fall.
+func RuleNames(s Shape) []string {
+	var out []string
+	// the two ropes of a ghost pair hold the twins to each other: they are not a second hold from above
+	loop := map[int]bool{}
+	for _, tp := range TwinPairs(s) {
+		loop[tp[2]], loop[tp[3]] = true, true
+	}
+	into := map[int]int{}
+	for i, r := range s.Ropes {
+		if !loop[i] {
+			into[r.To]++
+		}
+	}
+	shared := false
+	for _, n := range into {
+		if n > 1 {
+			shared = true
+		}
+	}
+	if shared {
+		out = append(out, "shared hold")
+	}
+	if len(TwinPairs(s)) > 0 {
+		out = append(out, "ghost pair")
+	}
+	if len(s.Hidden) > 0 {
+		out = append(out, "hidden hold")
+	}
+	if len(out) == 0 {
+		out = append(out, "plain fall")
+	}
+	return out
 }

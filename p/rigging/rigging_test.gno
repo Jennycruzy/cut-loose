@@ -592,19 +592,22 @@ func TestDescribe(t *testing.T) {
 	if !strings.Contains(d, "- Oak barrel (barrel) holds Brass lantern on rope 1, Ale keg on rope 2. Reached.") {
 		t.Fatalf("barrel line wrong:\n%s", d)
 	}
-	if strings.Contains(d, "also kept") {
+	if strings.Contains(d, "also lists") {
 		t.Fatalf("before a cut the realm does not say what a place lists:\n%s", d)
 	}
 	d = Describe(s, 1<<1, []bool{true, true, false, true})
-	if !strings.Contains(d, "- Ale keg (keg); also kept in the ledger. Reached.") {
+	if !strings.Contains(d, "- Ale keg (keg); the ledger also lists it. Reached.") {
 		t.Fatalf("keg line wrong:\n%s", d)
 	}
 	if !strings.Contains(d, "- Brass lantern (lantern). Not reached.") {
 		t.Fatalf("lantern line wrong:\n%s", d)
 	}
 	d = Describe(s, 1<<1, nil)
-	if !strings.Contains(d, "holds Brass lantern on rope 1 (cut), Ale keg on rope 2\n") {
-		t.Fatalf("a cut rope should say so:\n%s", d)
+	if !strings.Contains(d, "holds Ale keg on rope 2; it held Brass lantern on rope 1 until it was cut\n") {
+		t.Fatalf("a cut rope holds nothing and should be told in the past:\n%s", d)
+	}
+	if strings.Contains(d, "(cut)") {
+		t.Fatalf("no line may say a cut rope still holds:\n%s", d)
 	}
 }
 
@@ -792,5 +795,78 @@ func TestRigJSONSaysWhichRopesCanStillBeCut(t *testing.T) {
 	}
 	if !strings.Contains(j, `"short":"Copper"`) {
 		t.Fatal("each thing carries its short name")
+	}
+}
+
+// Every sentence of the rig page is true after any set of cuts: a rope that is cut holds nothing,
+// so a line says what a thing "holds" only through ropes that are not cut.
+func TestDescribeIsTrueAfterAnyCuts(t *testing.T) {
+	shapes := []Shape{}
+	for l := 1; l <= 6; l++ {
+		shapes = append(shapes, LevelShape(l, 0))
+	}
+	for d := int64(20800); d < 20830; d++ {
+		shapes = append(shapes, LevelShape(NightlyLevel, d))
+	}
+	for _, s := range shapes {
+		n := len(s.Ropes)
+		masks := []uint64{0, (uint64(1) << uint(n)) - 1}
+		for i := 0; i < n; i++ {
+			masks = append(masks, uint64(1)<<uint(i), (uint64(1)<<uint(i+1))-1)
+		}
+		for _, mask := range masks {
+			d := Describe(s, mask, nil)
+			if strings.Contains(d, "(cut)") {
+				t.Fatalf("%s: a line still says (cut):\n%s", s.Name, d)
+			}
+			lines := strings.Split(strings.TrimSpace(d), "\n")
+			for i, th := range s.Things {
+				line := lines[i]
+				live, gone := line, ""
+				if k := strings.Index(line, " held "); k >= 0 {
+					live, gone = line[:k], line[k:]
+				}
+				if k := strings.Index(live, "; "); k >= 0 {
+					live = live[:k]
+				}
+				for r, rp := range s.Ropes {
+					if rp.From != i {
+						continue
+					}
+					entry := s.Things[rp.To].Name + " on rope " + strconv.Itoa(r)
+					isCut := mask&(uint64(1)<<uint(r)) != 0
+					if isCut && strings.Contains(live, entry) {
+						t.Fatalf("%s: %q still holds a rope that is cut:\n%s", s.Name, th.Name, line)
+					}
+					if isCut && !strings.Contains(gone, entry) {
+						t.Fatalf("%s: %q does not say it held the cut rope %d:\n%s", s.Name, th.Name, r, line)
+					}
+					if !isCut && !strings.Contains(live, " holds ") {
+						t.Fatalf("%s: %q does not say it holds rope %d:\n%s", s.Name, th.Name, r, line)
+					}
+					if !isCut && !strings.Contains(live, entry) {
+						t.Fatalf("%s: %q does not name rope %d:\n%s", s.Name, th.Name, r, line)
+					}
+				}
+			}
+		}
+	}
+}
+
+func TestTonightNamesItsRules(t *testing.T) {
+	for d := int64(20800); d < 20860; d++ {
+		s := LevelShape(NightlyLevel, d)
+		names := RuleNames(s)
+		if len(names) == 0 {
+			t.Fatalf("day %d names no rule", d)
+		}
+		hasGhost := len(TwinPairs(s)) > 0
+		got := strings.Join(names, ",")
+		if hasGhost != strings.Contains(got, "ghost pair") || (len(s.Hidden) > 0) != strings.Contains(got, "hidden hold") {
+			t.Fatalf("day %d: rules %q do not match the rigging", d, got)
+		}
+	}
+	if strings.Contains(LevelShape(NightlyLevel, 0).Title, "Any rule") {
+		t.Fatal("tonight's title reads badly in the rule line")
 	}
 }

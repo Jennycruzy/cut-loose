@@ -24,7 +24,7 @@ export const NETWORKS = {
 
 // The namespace the packages are published under, and what the game plays on.
 export const NAMESPACE = 'g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc';
-export const DEPLOY = { network: 'onyx', version: 'v7' };
+export const DEPLOY = { network: 'onyx', version: 'v8' };
 
 export const NET = {
   ...NETWORKS[DEPLOY.network],

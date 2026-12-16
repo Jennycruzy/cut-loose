@@ -361,29 +361,41 @@ func DataURI(svg string) string {
 }
 
 // Describe lists the things of a shape as markdown, with what each one holds
-// and whether the rig still reaches it.
+// and whether the rig still reaches it. A rope that is cut holds nothing, so it is
+// written in the past: "held X on rope 0 until it was cut".
 func Describe(s Shape, cut uint64, reached []bool) string {
 	var b strings.Builder
 	for i, d := range s.Things {
 		b.WriteString("- " + d.Name + " (" + d.Kind + ")")
-		var holds []string
+		var holds, held []string
 		for _, rp := range s.Ropes {
 			if rp.From == i {
 				n := indexOfRope(s, rp)
 				entry := s.Things[rp.To].Name + " on rope " + strconv.Itoa(n)
 				if cut&(uint64(1)<<uint(n)) != 0 {
-					entry += " (cut)"
+					held = append(held, entry)
+				} else {
+					holds = append(holds, entry)
 				}
-				holds = append(holds, entry)
 			}
 		}
 		if len(holds) > 0 {
 			b.WriteString(" holds " + strings.Join(holds, ", "))
 		}
+		if len(held) > 0 {
+			if len(holds) > 0 {
+				b.WriteString("; it")
+			}
+			until := " until it was cut"
+			if len(held) > 1 {
+				until = " until they were cut"
+			}
+			b.WriteString(" held " + strings.Join(held, ", ") + until)
+		}
 		if cut != 0 {
 			for _, h := range s.Hidden {
 				if h.Thing == i {
-					b.WriteString("; also kept in the " + h.Where)
+					b.WriteString("; " + placeNoun(h.Where) + " also lists it")
 				}
 			}
 		}
@@ -397,6 +409,19 @@ func Describe(s Shape, cut uint64, reached []bool) string {
 		b.WriteString("\n")
 	}
 	return b.String()
+}
+
+// placeNoun names a place that lists a thing, as a phrase that starts a sentence part.
+func placeNoun(where string) string {
+	switch where {
+	case WhereLedger:
+		return "the ledger"
+	case WherePocket:
+		return "the gnome’s pocket"
+	case WhereRing:
+		return "the key ring"
+	}
+	return "a place on the wall"
 }
 
 func indexOfRope(s Shape, rp Rope) int {
