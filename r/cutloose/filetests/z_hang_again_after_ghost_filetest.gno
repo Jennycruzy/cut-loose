@@ -738,10 +738,10 @@ func unreached(j string) string {
 //                      "ObjectID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:6"
 //                  },
 //                  "Index": "0",
+// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:51](-245)
+// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:48](-451)
 // d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:44](-348)
 // d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:45](-738)
 // d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:46](-358)
 // d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:47](-619)
-// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:48](-451)
-// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:51](-245)
 // finalizerealm["gno.land/r/test/player"]

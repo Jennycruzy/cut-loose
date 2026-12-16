@@ -545,15 +545,15 @@ func unreached(j string) string {
 //                      "ObjectID": "057eb0c7132c8f489d2d31615779f7a6e9e5fa17:6"
 //                  },
 //                  "Index": "0",
+// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:49](-378)
+// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:51](-245)
+// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:50](-245)
+// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:48](-579)
+// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:52](-245)
 // d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:44](-343)
 // d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:45](-733)
 // d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:46](-353)
 // d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:47](-747)
-// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:48](-579)
-// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:49](-378)
-// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:50](-245)
-// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:51](-245)
-// d[057eb0c7132c8f489d2d31615779f7a6e9e5fa17:52](-245)
 // finalizerealm["gno.land/r/cutloose/cutloose/v0"]
 // finalizerealm["gno.land/r/cutloose/cutloose/v0"]
 // finalizerealm["gno.land/r/test/player"]

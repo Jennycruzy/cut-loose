@@ -66,7 +66,7 @@ func init(cur realm) {
 }
 
 // Hang builds the rig for a level under a key, replacing any rig that key
-// already had. Levels 1 to 6 teach; level 7 is tonight's rigging.
+// already had (the old one is untied, as Reset does). Levels 1 to 6 teach; level 7 is tonight's rigging.
 func Hang(cur realm, token string, level int) {
 	who := cur.Previous().Address()
 	authorize(who, token)
@@ -97,6 +97,12 @@ func Hang(cur realm, token string, level int) {
 			panic("this key has hung all its rigs for today")
 		}
 		c.N++
+	}
+	// a rig this one replaces is untied first, so a pair of twins still on its
+	// ropes does not stay behind holding each other
+	if v := rigs.Get(token); v != nil {
+		old := v.(*rigging.Rig)
+		old.Untie(old.Shape())
 	}
 	rg := rigging.Build(shape, day)
 	rg.Hung = hung + 1
