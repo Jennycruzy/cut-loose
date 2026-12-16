@@ -151,11 +151,11 @@ func TestPredictTeachingLevels(t *testing.T) {
 		{4, 1, "Brass lantern"},
 		{4, 2, ""},
 		// level 5: shared hold and a pocket
-		{5, 0, "Oak barrel"},
+		{5, 0, "Oak barrel,Ale keg"},
 		{5, 1, "Brass lantern"},
 		{5, 2, ""},
 		{5, 3, ""},
-		{5, 4, ""},
+		{5, 4, "Ale keg"},
 		// level 6: shared hold, ghost pair, key ring
 		{6, 0, "Oak barrel"},
 		{6, 1, "Brass lantern"},
@@ -277,8 +277,21 @@ func TestNightlyShapesAreValidAndLoopFree(t *testing.T) {
 	for day := int64(0); day < 400; day++ {
 		s := LevelShape(NightlyLevel, day)
 		checkShape(t, s)
-		if HasGhost(s) {
-			t.Fatalf("day %d: the nightly rigging must not hold a ghost pair", day)
+		if !HasGhost(s) {
+			t.Fatalf("day %d: the nightly rigging must hold a ghost pair", day)
+		}
+		shared := false
+		for _, a := range s.Ropes {
+			for _, b := range s.Ropes {
+				if a.Slot != b.Slot || a.From != b.From {
+					if a.To == b.To && a.From != b.From && !(a.From == b.To && b.From == a.To) {
+						shared = true
+					}
+				}
+			}
+		}
+		if !shared {
+			t.Fatalf("day %d: the nightly rigging must hold a thing on two ropes", day)
 		}
 		if len(s.Hidden) == 0 {
 			t.Fatalf("day %d: the nightly rigging has no hidden hold", day)
@@ -365,8 +378,8 @@ func TestBuildPlacesHiddenHolds(t *testing.T) {
 	if rg.Pocket() == nil || rg.Pocket().Size() != 1 || len(rg.Ledger()) != 0 || rg.Ring() != nil {
 		t.Fatal("level 5 keeps one thing in the pocket only")
 	}
-	if v := rg.Pocket().Get("p05"); v == nil || !Same(v.(Thing), rg.Live(s5)[s5.Hidden[0].Thing]) || s5.Things[s5.Hidden[0].Thing].Name != "Ale keg" {
-		t.Fatal("the pocket holds the ale keg under its key")
+	if v := rg.Pocket().Get("p04"); v == nil || !Same(v.(Thing), rg.Live(s5)[s5.Hidden[0].Thing]) || s5.Things[s5.Hidden[0].Thing].Name != "Chandelier" {
+		t.Fatal("the pocket holds the chandelier under its key")
 	}
 	s6 := LevelShape(6, 0)
 	rg = Build(s6, 0)
@@ -571,6 +584,10 @@ func TestDescribe(t *testing.T) {
 	if !strings.Contains(d, "- Oak barrel (barrel) holds Brass lantern on rope 1, Ale keg on rope 2. Reached.") {
 		t.Fatalf("barrel line wrong:\n%s", d)
 	}
+	if strings.Contains(d, "also kept") {
+		t.Fatalf("before a cut the realm does not say what a place lists:\n%s", d)
+	}
+	d = Describe(s, 1<<1, []bool{true, true, false, true})
 	if !strings.Contains(d, "- Ale keg (keg); also kept in the ledger. Reached.") {
 		t.Fatalf("keg line wrong:\n%s", d)
 	}

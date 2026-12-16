@@ -27,12 +27,12 @@ func LevelShape(level int, seed int64) Shape {
 	case 6:
 		return levelMixedTwo()
 	case NightlyLevel:
-		s := Generate(seed, Options{Hidden: true})
+		s := Generate(seed, Options{Ghost: true, Hidden: true, Shared: true})
 		s.Level = NightlyLevel
 		s.Name = "Tonight’s rigging"
-		s.Blurb = "A new rigging every night. Look at every rope and every thread, then call what falls."
+		s.Blurb = "A new rigging every night, with more than one rule in it. Call what falls."
 		s.Title = "Any rule, new each night"
-		s.Lesson = "Any of the rules can turn up. Call the drop, then cut."
+		s.Lesson = "Several of the rules can turn up in one rigging. Call the drop, then cut."
 		return s
 	}
 	panic("unknown level: " + strconv.Itoa(level))
@@ -131,7 +131,7 @@ func levelHiddenHold() Shape {
 		Level:  4,
 		Title:  "Hidden hold",
 		Name:   "The ledger",
-		Blurb:  "A ledger board hangs on the wall beside the rafters. Look at what it is tied to, then call what falls.",
+		Blurb:  "A ledger board hangs on the wall beside the rafters. Call what falls.",
 		Lesson: "A thing listed somewhere else in the tavern is held even with no rope.",
 		Things: []Def{
 			{KindHook, "Ceiling hook"},     // 0
@@ -155,7 +155,7 @@ func levelMixedOne() Shape {
 		Level:  5,
 		Title:  "Two hooks, one pocket",
 		Name:   "The pocket",
-		Blurb:  "A gnome’s pocket hangs on the wall. Look at what it is tied to, then call what falls.",
+		Blurb:  "A gnome’s pocket hangs on the wall beside two lanterns and a barrel. Call what falls.",
 		Lesson: "Shared holds and hidden holds in one rigging. Work out what holds what.",
 		Things: []Def{
 			{KindHook, "Left hook"},        // 0
@@ -173,7 +173,7 @@ func levelMixedOne() Shape {
 			{2, 1, 5}, // 4: oak barrel -> ale keg
 		},
 		Hidden: []Hidden{
-			{WherePocket, "p05", 5}, // the gnome's pocket holds the ale keg
+			{WherePocket, "p04", 4}, // the gnome's pocket holds the chandelier
 		},
 	}
 }
@@ -183,7 +183,7 @@ func levelMixedTwo() Shape {
 		Level:  6,
 		Title:  "The whole tavern",
 		Name:   "The key ring",
-		Blurb:  "A key ring hangs on the wall, and the rafters are busy. Look at the threads, then call what falls.",
+		Blurb:  "A key ring hangs on the wall, and the rafters are busy. Call what falls.",
 		Lesson: "A shared hold, a ghost pair and a hidden hold together.",
 		Things: []Def{
 			{KindHook, "Beam hook"},         // 0

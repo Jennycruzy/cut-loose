@@ -244,7 +244,7 @@ import (
 
 func main(cur realm) {
 	seed := int64(%d)
-	s := rigging.Generate(seed, rigging.Options{Ghost: true, Hidden: true})
+	s := rigging.Generate(seed, rigging.Options{Ghost: true, Hidden: true, Shared: true})
 	for rope := range s.Ropes {
 		key := "rig" + strconv.Itoa(rope)
 		fixture.Build(cross(cur), key, seed)

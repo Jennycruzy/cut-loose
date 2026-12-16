@@ -319,7 +319,7 @@ func TestGhostCap(cur realm, t *testing.T) {
 	Hang(cross(cur), "keynumber2", 6)
 	mustPanic(t, "the ghost levels are full for today", func() { Hang(cross(cur), "keynumber3", 3) })
 	Hang(cross(cur), "keynumber3", 1) // levels without a ghost pair are not capped
-	Hang(cross(cur), "keynumber4", 7)
+	mustPanic(t, "the ghost levels are full for today", func() { Hang(cross(cur), "keynumber4", 7) }) // tonight holds a pair too
 	setDay(dayOne + 1)
 	Hang(cross(cur), "keynumber3", 3)
 }

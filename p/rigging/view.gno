@@ -96,13 +96,19 @@ func (r *Rig) JSON(token string) string {
 		b.WriteString(`,"cut":` + strconv.FormatBool(r.IsCut(i)) + "}")
 	}
 	b.WriteString(`],"hidden":[`)
-	for i, h := range s.Hidden {
-		if i > 0 {
-			b.WriteString(",")
+	// which things a place lists is told only once a rope has been cut; before
+	// that the rig shows the places and nothing about what they hold
+	if cuts > 0 {
+		for i, h := range s.Hidden {
+			if i > 0 {
+				b.WriteString(",")
+			}
+			b.WriteString(`{"where":` + strconv.Quote(h.Where))
+			b.WriteString(`,"key":` + strconv.Quote(h.Key))
+			b.WriteString(`,"thing":` + strconv.Itoa(h.Thing) + "}")
 		}
-		b.WriteString(`{"where":` + strconv.Quote(h.Where))
-		b.WriteString(`,"key":` + strconv.Quote(h.Key))
-		b.WriteString(`,"thing":` + strconv.Itoa(h.Thing) + "}")
+	} else if len(s.Hidden) > 0 {
+		b.WriteString(`{"where":` + strconv.Quote(s.Hidden[0].Where) + "}")
 	}
 	b.WriteString("]}")
 	return b.String()
@@ -226,9 +232,11 @@ func Describe(s Shape, cut uint64, reached []bool) string {
 		if len(holds) > 0 {
 			b.WriteString(" holds " + strings.Join(holds, ", "))
 		}
-		for _, h := range s.Hidden {
-			if h.Thing == i {
-				b.WriteString("; also kept in the " + h.Where)
+		if cut != 0 {
+			for _, h := range s.Hidden {
+				if h.Thing == i {
+					b.WriteString("; also kept in the " + h.Where)
+				}
 			}
 		}
 		if i < len(reached) {

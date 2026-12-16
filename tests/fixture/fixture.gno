@@ -18,7 +18,7 @@ var entries = avl.NewTree()
 
 // Build hangs the random rigging for a seed under a key.
 func Build(cur realm, key string, seed int64) {
-	shape := rigging.Generate(seed, rigging.Options{Ghost: true, Hidden: true})
+	shape := rigging.Generate(seed, rigging.Options{Ghost: true, Hidden: true, Shared: true})
 	entries.Set(key, &entry{rig: rigging.Build(shape, seed), shape: shape})
 }
 

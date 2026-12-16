@@ -6,6 +6,7 @@ import "strconv"
 type Options struct {
 	Ghost  bool // add one ghost pair
 	Hidden bool // add one or two hidden holds
+	Shared bool // make sure at least one thing hangs from two ropes
 }
 
 // rng is a small deterministic generator, so the same seed always gives the
@@ -108,7 +109,11 @@ func Generate(seed int64, opts Options) Shape {
 
 	// Shared holds: a second rope into a thing from an earlier one. Parents
 	// always come before children, so this never makes a loop.
-	for extra := r.n(3); extra > 0; extra-- {
+	extra := r.n(3)
+	if opts.Shared && extra == 0 {
+		extra = 1
+	}
+	for ; extra > 0; extra-- {
 		child := hooks + 1 + r.n(bodies-1)
 		var c []int
 		for _, p := range freeHolders(child) {
