@@ -1,11 +1,54 @@
 // Small pieces of policy, kept apart from the server so each can be tested alone.
 
+import { createHmac } from 'node:crypto';
+
 export const TOKEN_RE = /^[a-z0-9]{8,32}$/;
 
 // validateToken returns an error text, or null when the token is acceptable.
 export function validateToken(token) {
   if (typeof token !== 'string') return 'token must be a string';
   if (!TOKEN_RE.test(token)) return 'token must be 8 to 32 characters of a-z and 0-9';
+  return null;
+}
+
+// A secret is what a visitor's browser keeps. The relay turns it into the token
+// the chain sees, so the token on the chain tells nobody the secret.
+export const SECRET_RE = /^[A-Za-z0-9_-]{16,64}$/;
+
+export function validateSecret(secret) {
+  if (typeof secret !== 'string') return 'secret must be a string';
+  if (!SECRET_RE.test(secret)) return 'secret must be 16 to 64 characters of letters, digits, - and _';
+  return null;
+}
+
+// deriveToken is the on-chain token for a secret: 24 hex characters of an HMAC
+// under a key only the relay knows. Without the key nobody can go from a token
+// they read on the chain to the secret, or from a secret to a token.
+export function deriveToken(key, secret) {
+  return createHmac('sha256', key).update(secret).digest('hex').slice(0, 24);
+}
+
+// The levels whose rigging holds a ghost pair. The realm no longer says which
+// they are, so the relay keeps its own list.
+export const GHOST_LEVELS = [3, 6];
+
+// refuseHang says why the realm would refuse a hang today, or null. It reads
+// what Limits() reports, so the relay never pays a fee for a refusal it can see.
+export function refuseHang(limits, level) {
+  if (!limits || typeof limits.leftToday !== 'number') return null;
+  if (limits.leftToday <= 0) return 'the tavern has hung all its rigs for today';
+  if (GHOST_LEVELS.includes(level) && limits.ghostLeftToday <= 0) return 'the ghost levels are full for today';
+  return null;
+}
+
+// refuseCut says why the realm would refuse a cut of this rope on this rig, or
+// null. The rig is what the realm's Rig() reports.
+export function refuseCut(rig, rope) {
+  const r = rig.ropes && rig.ropes[rope];
+  if (!r) return 'there is no rope ' + rope + ' in this rigging';
+  if (r.cut) return 'that rope is already cut';
+  const holder = rig.things && rig.things[r.from];
+  if (holder && holder.reached === false) return 'that rope is gone: what held it has already fallen';
   return null;
 }
 
@@ -52,11 +95,20 @@ export class SlidingWindow {
 // and fees both count, because both come out of the same balance; refunds from
 // resets and swept rigs count back in.
 export class Budget {
-  constructor(capUgnot, now = () => Date.now()) {
+  constructor(capUgnot, now = () => Date.now(), saved = null) {
     this.cap = capUgnot;
     this.now = now;
     this.day = -1;
     this.start = 0;
+    this.dirty = false;
+    // a saved day carries over a restart, so a restart is not a fresh budget
+    if (saved && Number.isInteger(saved.day) && Number.isFinite(saved.start)) {
+      this.day = saved.day;
+      this.start = saved.start;
+    }
+  }
+  snapshot() {
+    return { day: this.day, start: this.start };
   }
   dayNumber() {
     return Math.floor(this.now() / 86400000);
@@ -67,6 +119,7 @@ export class Budget {
     if (d !== this.day) {
       this.day = d;
       this.start = balance;
+      this.dirty = true;
     }
     const spent = Math.max(0, this.start - balance);
     return { ok: spent < this.cap, spent, cap: this.cap, left: Math.max(0, this.cap - spent) };
