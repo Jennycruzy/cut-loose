@@ -366,6 +366,8 @@ try {
     if (w < 600) {
       const cn = await page.eval(`(() => { const e = document.querySelector('#calln'); return { shown: e.getBoundingClientRect().height > 0, text: e.textContent }; })()`);
       check(cn.shown && /called/.test(cn.text), `level ${n}: the counter shows on a phone: "${cn.text}"`);
+      const cap = await page.eval(`getComputedStyle(document.querySelector('#stagecap')).display`);
+      check(cap === 'none' && cn.text.length > 20, `level ${n}: on a phone the sticky panel carries the hint and no line is left under it to be covered ("${cn.text.slice(0, 90)}")`);
     }
     const first = await playCut(n, `level ${n}`, w);
     if (n === 3 && first.res.surprise) await playUntie(w);
