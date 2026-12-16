@@ -14,10 +14,16 @@
 // "Output:" section is unchanged from the source: the rules still behave the
 // same under the new names.
 //
+// -version has no default: a deploy that forgets it would publish under the
+// wrong paths for good. The test-only realm under tests/ is copied only to run
+// the tests on the copy, and is removed again, so a deploy directory never
+// holds it. At the end ns prints the two package paths and the directory of
+// each, the only two things a deploy publishes.
+//
 // Usage, from the repository root:
 //
 //	go build -o ns ./tools/ns   (from inside tools/ns)
-//	ns -to g1... -out /tmp/deploy -verify
+//	ns -to g1... -version v1 -out /tmp/deploy -verify
 package main
 
 import (
@@ -38,7 +44,7 @@ var (
 	out    = flag.String("out", "", "directory to write the rewritten copy to (must not exist)")
 	verify = flag.Bool("verify", false, "run gno test on the copy and compare filetest outputs with the source")
 	gnoBin = flag.String("gno", "gno", "gno command")
-	ver    = flag.String("version", "v0", "version suffix of the deployed paths (rigging/v1, cutloose/v1, ...)")
+	ver    = flag.String("version", "", "version suffix of the deployed paths (rigging/v1, cutloose/v1, ...); required")
 )
 
 var namespace = regexp.MustCompile(`^[a-z0-9_]+$`)
@@ -56,8 +62,8 @@ func main() {
 }
 
 func run() error {
-	if *to == "" || *out == "" {
-		return fmt.Errorf("both -to and -out are required")
+	if *to == "" || *out == "" || *ver == "" {
+		return fmt.Errorf("-to, -out and -version are all required (there is no default version)")
 	}
 	if !namespace.MatchString(*to) || !namespace.MatchString(*from) {
 		return fmt.Errorf("a namespace is lowercase letters, digits and underscores")
@@ -84,7 +90,11 @@ func run() error {
 		return text
 	}
 	files, changed := 0, 0
-	for _, top := range []string{"p", "r", "tests"} {
+	tops := []string{"p", "r"}
+	if *verify {
+		tops = append(tops, "tests") // only to run the tests on the copy
+	}
+	for _, top := range tops {
 		root := filepath.Join(*src, top)
 		err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 			if err != nil || d.IsDir() {
@@ -133,7 +143,7 @@ func run() error {
 		return fmt.Errorf("placeholder paths remain in: %s", strings.Join(left, ", "))
 	}
 	if !*verify {
-		return nil
+		return finish()
 	}
 	cmd := exec.Command(*gnoBin, "test", "-update-golden-tests", "./...")
 	cmd.Dir = *out
@@ -146,7 +156,7 @@ func run() error {
 		return fmt.Errorf("gno test on the copy after refreshing: %v\n%s", err, tail(string(b), 3000))
 	}
 	n := 0
-	for _, top := range []string{"p", "r", "tests"} {
+	for _, top := range tops {
 		err := filepath.WalkDir(filepath.Join(*src, top), func(path string, d fs.DirEntry, err error) error {
 			if err != nil || d.IsDir() || !strings.HasSuffix(path, "_filetest.gno") {
 				return err
@@ -170,6 +180,28 @@ func run() error {
 		}
 	}
 	fmt.Printf("tests pass on the copy; %d filetest outputs identical to the source\n", n)
+	return finish()
+}
+
+// finish removes the test-only realm from the output, refuses to go on if
+// anything of it is left, and prints what a deploy publishes.
+func finish() error {
+	if err := os.RemoveAll(filepath.Join(*out, "tests")); err != nil {
+		return err
+	}
+	var found []string
+	filepath.WalkDir(*out, func(path string, d fs.DirEntry, err error) error {
+		if err == nil && strings.Contains(path, "fixture") {
+			found = append(found, path)
+		}
+		return nil
+	})
+	if len(found) > 0 {
+		return fmt.Errorf("the test fixture is still in the output: %s", strings.Join(found, ", "))
+	}
+	fmt.Println("deploy these two, the package first:")
+	fmt.Printf("  package  gno.land/p/%s/rigging/%s   %s\n", *to, *ver, filepath.Join(*out, "p", "rigging"))
+	fmt.Printf("  realm    gno.land/r/%s/cutloose/%s   %s\n", *to, *ver, filepath.Join(*out, "r", "cutloose"))
 	return nil
 }
 
