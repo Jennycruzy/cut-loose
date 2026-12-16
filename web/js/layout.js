@@ -29,6 +29,62 @@ const SIZE = {
 const sizeOf = (kind) => SIZE[kind] || SIZE.sign;
 
 // tag text size in scene units (14.5 is the base), and the tag box for a label
+// A thread is a straight line unless it would run through a tag or a thing; then it bends
+// the least that clears them (a quadratic curve with its middle pushed sideways).
+function bendClear(th, shape, nodes, kind, ll, fs, width) {
+  const boxes = [];
+  for (const t of shape.things) {
+    if (t.kind === 'hook' || !nodes[t.id]) continue;
+    const tb = tagBox(nodes[t.id], ll, fs);
+    boxes.push({ x0: tb.x - 6, x1: tb.x + tb.w + 6, y0: tb.y - 6, y1: tb.y + tb.h + 6 });
+    if (t.id !== th.thing) {
+      const n = nodes[t.id];
+      boxes.push({ x0: n.x - 34, x1: n.x + 34, y0: n.y - 34, y1: n.y + 34 });
+    }
+  }
+  const at = (u, cx, cy) => ({
+    x: (1 - u) * (1 - u) * th.x1 + 2 * (1 - u) * u * cx + u * u * th.x2,
+    y: (1 - u) * (1 - u) * th.y1 + 2 * (1 - u) * u * cy + u * u * th.y2,
+  });
+  const clear = (cx, cy) => {
+    for (let k = 1; k < 28; k++) {
+      const p = at(k / 28, cx, cy);
+      if (p.x < 8 || p.x > width - 8) return false;
+      if (boxes.some((b) => p.x > b.x0 && p.x < b.x1 && p.y > b.y0 && p.y < b.y1)) return false;
+    }
+    return true;
+  };
+  const mx = (th.x1 + th.x2) / 2, my = (th.y1 + th.y2) / 2;
+  if (clear(mx, my)) return th;
+  for (const d of [40, 80, 120, 160, 220, 300, 400, 520, 700]) {
+    for (const dy of [0, -80, 80, -160, 160, -260, 260, 360]) {
+      for (const sign of [1, -1]) {
+        if (clear(mx + sign * d, my + dy)) return { ...th, cx: Math.round(mx + sign * d), cy: Math.round(my + dy) };
+      }
+    }
+  }
+  // no single bend clears them: a curve with two bends, steered round each side of the rows
+  const cubicClear = (c) => {
+    for (let k = 1; k < 28; k++) {
+      const u = k / 28, v = 1 - u;
+      const x = v * v * v * th.x1 + 3 * v * v * u * c[0] + 3 * v * u * u * c[2] + u * u * u * th.x2;
+      const y = v * v * v * th.y1 + 3 * v * v * u * c[1] + 3 * v * u * u * c[3] + u * u * u * th.y2;
+      if (x < 8 || x > width - 8) return false;
+      if (boxes.some((b) => x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1)) return false;
+    }
+    return true;
+  };
+  for (const s1 of [0, 120, 240, 360, 480]) {
+    for (const s2 of [-360, -240, -120, 0, 120, 240, 360]) {
+      for (const dy of [60, 160, 260]) {
+        const c = [th.x1 + s1, th.y1 + dy, th.x2 + s2, th.y2 - dy];
+        if (cubicClear(c)) return { ...th, c: c.map(Math.round) };
+      }
+    }
+  }
+  return th;
+}
+
 export function tagBox(n, labelLength = 4, fs = 14.5) {
   const k = fs / 14.5;
   const w = Math.round((labelLength * 9 + 24) * k);
@@ -288,7 +344,8 @@ export function layout(shape, narrow = false, fs = 14.5, ll = 5, fallen = null) 
   // threads from a place to each thing it holds
   const threads = (shape.hidden || []).filter((h) => Number.isInteger(h.thing)).map((h, i) => {
     const a = nodes[placeId(h.where)], b = nodes[h.thing];
-    return { i, where: h.where, thing: h.thing, x1: a.x, y1: a.y + CONTAINER_DOWN - 4, x2: b.x, y2: b.y - sizeOf(kind[h.thing]).up - SELECT_PAD };
+    const th = { i, where: h.where, thing: h.thing, x1: a.x, y1: a.y + CONTAINER_DOWN - 4, x2: b.x, y2: b.y - sizeOf(kind[h.thing]).up - SELECT_PAD };
+    return bendClear(th, shape, nodes, kind, ll, fs, width);
   });
   const rigBottom = Math.max(HOOK_Y + 70, wheres.length ? CONTAINER_Y + 80 : 0, ...Object.values(nodes).filter((n) => n.depth).map((n) => tagBox(n, ll, fs).y + tagBox(n, ll, fs).h));
   const floorTop = Math.round(rigBottom + 12);

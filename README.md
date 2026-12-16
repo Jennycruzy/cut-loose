@@ -21,16 +21,18 @@ You are asked to call the drop before you cut: which things will fall? Four thin
 
 Play it at https://cutloose.38-49-216-59.sslip.io with no wallet and no account. Pick a level, hang the rigging, call which things will fall, and cut a rope. Every hang and cut is a real transaction on the network the site plays on (the table under "Where it is deployed" says which). Nothing falls on the page until the chain has answered "found" or "not found" for each thing, and the scorecard then says how many of your calls were right. You can keep cutting the other ropes of the same rigging; the page adds up your calls for the rigging and for the visit, and keeps your best rigging on your device. The proof page lists every rule with its transaction, block and the chain's answers, and each run opens the pages of its own network.
 
-![The twins, with two things called and a rope picked, before the cut](docs/play-called.png)
+![Level 3, with two things called and a rope picked, before the cut](docs/play-called.png)
 ![The same rigging after the chain answered: ticks and crosses on every tag](docs/play-answered.png)
 
-Tags name each thing and give its object number on the chain (`lantern #834`); when a rigging has two things of one kind, the tag carries the name (`Gilded bell`) and the number shows on hover and in the lists. The levels are named for what hangs in them, so the name never gives the answer away. The names and the one-line blurbs are written in the rigging package itself (`p/rigging/levels.gno`), and the realm's `Render` and `Levels()` show only those until a rope has been cut, and never say which levels hold a ghost pair. After the chain has answered, `Rig()` and the rig page also tell the rule (the level's `Title` and `Lesson`), and the scorecard shows it.
+Each thing has one name, given by the rigging package, and every tag, prompt, list and the result card uses it: a tag reads the name and the chain's object number (`Brass lantern #834`), and on a small screen the name is cut to its first word (`Brass #834`), which the package keeps different for every thing in a rigging. The levels are named for what hangs in them, and each level's one-line blurb is written by the package from the things that hang there (a test checks every blurb against its things), so neither gives the answer away. The realm's `Render` and `Levels()` show only the name and blurb until a rope has been cut; after the chain has answered, `Rig()` and the rig page also tell the rule (the level's `Title` and `Lesson`), and the scorecard shows it. `Rig()` also says, for each rope, whether it can still be cut (`live`): a rope inside a pair that nothing above holds any more is not live, and `Cut` refuses it.
+
+Scoring is simple: a point for each thing you called that fell. A thing that fell without your call, and a thing you called that stayed, are in the total with no point; a thing you left alone that stayed does not count, so calling nothing cannot score. If something stays with no rope above it, the page says so whether or not you called it. A reload picks the rigging up again from the chain.
 
 | Level | Name | Rule it shows |
 |---|---|---|
 | 1 | The brass lantern | Plain fall |
 | 2 | The chandelier | Shared hold |
-| 3 | The twins | Ghost pair |
+| 3 | The oak barrel | Ghost pair |
 | 4 | The ledger | Hidden hold |
 | 5 | The pocket | Two hooks, one pocket (a shared hold, kept alive past its last rope by a hidden hold in an avl tree) |
 | 6 | The key ring | The whole tavern (a shared hold, a ghost pair and a hidden hold kept in a map) |
@@ -47,9 +49,9 @@ The networks (chain id, RPC, explorer, label) are one table in `web/js/config.js
 | Network | Chain | Realm | Package |
 |---|---|---|---|
 | gno.land mainnet | `gnoland-1` | {{mainnet realm path}} | {{mainnet package path}} |
-| Onyx testnet (the site plays here) | `onyx-1` | [`cutloose/v6`](https://onyx.testnets.gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v6) | [`rigging/v6`](https://onyx.testnets.gno.land/p/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/rigging/v6) |
+| Onyx testnet (the site plays here) | `onyx-1` | [`cutloose/v7`](https://onyx.testnets.gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v7) | [`rigging/v7`](https://onyx.testnets.gno.land/p/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/rigging/v7) |
 
-Earlier Onyx deploys (`v0`, `v1`, `v3`, `v4`, `v5`) stay on the chain as they were, under the same namespace (`g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc`). The proof page has a fresh run of every rule on `v6` and the earlier runs, each with its transactions and the chain's answers.
+Earlier Onyx deploys (`v0`, `v1`, `v3`, `v4`, `v5`, `v6`) stay on the chain as they were, under the same namespace (`g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc`). The proof page has a fresh run of every rule on `v7` and the earlier runs, each with its transactions and the chain's answers.
 
 ## Why this only works on gno.land
 
@@ -59,16 +61,16 @@ A Gno realm keeps its state as stored objects, and the chain collects them by ho
 
 Every thing in a rigging has an object number, shown on its tag as `#N`. The full object ID is the realm's ID, a colon and that number. Ask the node about it directly, with no help from this site. A thing that is still stored answers with its data; a thing the chain deleted answers `ObjectNotFoundError`.
 
-Still stored (twin lantern A from the ghost-pair run on `v6`, shown on the proof page; nothing has ever removed it):
+Still stored (the tin lantern from the ghost-pair run on `v7`, shown on the proof page; nothing has ever removed it):
 
 ```
-curl -s "https://rpc.onyx.testnets.gno.land/abci_query?path=%22vm/qobject_json%22&data=0x$(printf '%s' 0e1839529e13339b2d4aecd20a5b4462401f5bf5:64 | xxd -p -c 200)"
+curl -s "https://rpc.onyx.testnets.gno.land/abci_query?path=%22vm/qobject_json%22&data=0x$(printf '%s' 04564313d31d4a8d260d85f091145238fd86a042:64 | xxd -p -c 200)"
 ```
 
-Deleted (the brass lantern of the plain-fall run on `v6`, which fell when its rope was cut):
+Deleted (the brass lantern of the plain-fall run on `v7`, which fell when its rope was cut):
 
 ```
-curl -s "https://rpc.onyx.testnets.gno.land/abci_query?path=%22vm/qobject_json%22&data=0x$(printf '%s' 0e1839529e13339b2d4aecd20a5b4462401f5bf5:46 | xxd -p -c 200)"
+curl -s "https://rpc.onyx.testnets.gno.land/abci_query?path=%22vm/qobject_json%22&data=0x$(printf '%s' 04564313d31d4a8d260d85f091145238fd86a042:46 | xxd -p -c 200)"
 ```
 
 The first prints `"Error": null` and a `Data` field (the object, with `RefCount` 1 inside once decoded from base64). The second prints `"Error": { "@type": "/vm.ObjectNotFoundError" }`. To check one of your own cuts, hover a tag on the page to see its full object ID and put that in the same command. These two are on Onyx; the same pair for mainnet goes in the table above once it is live.
@@ -90,7 +92,7 @@ The first prints `"Error": null` and a `Data` field (the object, with `RefCount`
 
 - A rig is kept under a key. The house key (the account that deployed the realm) acts on short tokens of 8 to 32 characters, `a-z` and `0-9`. Anyone else acts only on the key that is their own address, so no other address can cut, reset or replace a rig it does not own.
 - Levels run from 1 to 7. Levels 1 to 6 teach in order; level 7 is tonight's rigging, drawn from the day number.
-- `Cut` refuses a rope that does not exist, a rope that is already cut, and a rope whose holder has already fallen.
+- `Cut` refuses a rope that does not exist, a rope that is already cut, and a rope that nothing reaches any more (its holder fell, or sits out of reach in a ghost pair).
 - **Daily caps, and who they bind.** The tavern's caps are for the house key only, because it pays for the visitors it hangs for: at most 400 rigs a day over all its tokens, and at most 10 ghost levels (3, 6 and tonight's rigging) a day (the realm starts at 10 and the deploy steps raise it to 40, because every visitor plays through the house key). A single house token hangs at most 30 rigs a day, counted in its rig, so a `Reset` starts that count again; the tavern cap is what bounds the house. Everyone else pays for their own rigs and has a limit of their own per address, 30 a day, kept apart from the rig, so a `Reset` does not clear it. What a stranger hangs never uses up the tavern's caps, so a stranger cannot block the house. The house key can change the caps with `SetLimits` (a day limit of 0 pauses the house).
 - **Ghost pairs stay until untied.** Two things that hold only each other are never removed. `Reset` and a new `Hang` over a rig untie everything the rig still reaches first, so twins that were never orphaned are swept with the rest and their deposit comes back. A pair that a cut has already orphaned is out of reach: nothing holds a way to it any more, so it stays in storage for good (about 0.08 GNOT of deposit each). To see twins go, cut the rope that ties one twin to the other first, then the rope above them; the game offers this after a ghost pair surprises you.
 - **What the caller rule protects.** A short token is public: it is a call argument and it sits in every `Hang`, `Cut` and `Reset` event, and the house key acts on any valid one. The realm therefore cannot tell the visitors of a program that signs for the house apart. The relay does that instead: each browser keeps a random secret, and the relay turns it into the token with an HMAC under a key only it holds, so a token read from a block is no use to anyone else.
@@ -127,15 +129,15 @@ The paths in the repository use a placeholder namespace. A chain only lets an ac
 
 ```
 (cd tools/ns && go build -o ../../ns-bin .)
-./ns-bin -to <namespace> -version v6 -out ../deploy-copy -verify
+./ns-bin -to <namespace> -version v7 -out ../deploy-copy -verify
 ```
 
-`-version` is required (there is no default): it sets the version suffix of the package and realm paths (`rigging/v6`, `cutloose/v6`), and the realm's own page links are rewritten along with the import paths. `-verify` runs the tests on the copy and requires every filetest output to match the source. The test-only realm is used for that and is removed from the output, and the tool prints the two paths to publish.
+`-version` is required (there is no default): it sets the version suffix of the package and realm paths (`rigging/v7`, `cutloose/v7`), and the realm's own page links are rewritten along with the import paths. `-verify` runs the tests on the copy and requires every filetest output to match the source. The test-only realm is used for that and is removed from the output, and the tool prints the two paths to publish.
 
 `tools/deploy.sh` does the whole deploy for one network from a table of chain ids and nodes:
 
 ```
-GNOKEY_HOME=... GNOKEY_NAME=... GNOKEY_PASS_FILE=... tools/deploy.sh -n onyx -v v6 -t <namespace address> --dry-run
+GNOKEY_HOME=... GNOKEY_NAME=... GNOKEY_PASS_FILE=... tools/deploy.sh -n onyx -v v7 -t <namespace address> --dry-run
 ```
 
 It builds and verifies the copy, publishes only the package and the realm, waits until the package is live (a network may park a package until an approver lets it go live, and the storage deposit is taken then), only then publishes the realm and waits again, and finally compares every deployed file with the build and checks that `House()` is the deploy key. `-n mainnet` uses `gnoland-1`; `--dry-run` prints every command and sends nothing.

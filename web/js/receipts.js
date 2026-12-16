@@ -73,5 +73,5 @@ export { explorerName };
 export function strandedText(pairs) {
   if (!Number.isInteger(pairs) || pairs < 0) return '';
   if (pairs === 0) return 'No ghost pair is stranded on this realm right now. Each one a cut leaves behind stays on the chain for good.';
-  return `Right now this realm holds ${pairs} ${pairs === 1 ? 'ghost pair' : 'ghost pairs'} on the chain for good: twin lanterns that a cut left with nothing above them. The count is read live from the realm.`;
+  return `Right now this realm holds ${pairs} ${pairs === 1 ? 'ghost pair' : 'ghost pairs'} on the chain for good: things that hold only each other, left with nothing above them by a cut. The count is read live from the realm.`;
 }

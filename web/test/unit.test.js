@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { layout, boxes, overlap, floorSlots, places, placeId, tagBox } from '../js/layout.js';
 import { LEVELS, levelName, levelBlurb, heading, adopt, spoken } from '../js/names.js';
-import { scoreCall, surprise, plainNote, holds, deposit, plainError, firedRule, shareText } from '../js/score.js';
+import { firedRules, scoreCall, atStake, SCORING, surprise, plainNote, holds, deposit, plainError, firedRule, shareText } from '../js/score.js';
 import { unquote, abci, objectFound, evalJSON, walkRig } from '../js/chain.js';
 import { randomSecret, getSecret, getRecord, addToRecord, getBest, offerBest } from '../js/store.js';
 import { NET, NETWORKS, DEPLOY, netOf, txLink, recordLink, sourceLink, pathLink } from '../js/config.js';
@@ -10,6 +10,7 @@ import { ruleCard, deployCard, runSection, runTitle } from '../js/receipts.js';
 import * as skin from '../js/skin.js';
 import { twinFacts, untieGuide, ropeHolds } from '../js/coach.js';
 import { cardModel, wrapLines } from '../js/card.js';
+import { saveRun, loadRun } from '../js/store.js';
 import { playedTonight, getStreak } from '../js/store.js';
 import { strandedText } from '../js/receipts.js';
 import { shortName } from '../js/names.js';
@@ -150,26 +151,23 @@ test('levels are named for what hangs in them, not for the rule', () => {
     assert.ok(!/ghost|hidden|shared|plain fall|hold/i.test(levelName(Number(n))), `level ${n} name: ${levelName(Number(n))}`);
     assert.ok(!rules.test(levelBlurb(Number(n))), `level ${n} blurb gives nothing away`);
   }
-  assert.equal(heading(3), 'Level 3: The twins');
+  assert.equal(heading(3), 'Level 3: The oak barrel');
   assert.equal(heading(7), 'Tonight\u2019s rigging');
   assert.equal(levelName(4), 'The ledger');
   assert.equal(levelName(5), 'The pocket');
   assert.equal(levelName(6), 'The key ring');
 });
 
-test('the names on the page are the ones in the rigging package', () => {
-  const src = readFileSync(new URL('../../p/rigging/levels.gno', import.meta.url), 'utf8');
-  const names = [...src.matchAll(/\b(?:Name:\s+|s\.Name = )"([^"]*)"/g)].map((m) => m[1]);
-  const blurbs = [...src.matchAll(/\b(?:Blurb:\s+|s\.Blurb = )"([^"]*)"/g)].map((m) => m[1]);
-  assert.equal(names.length, 7);
-  assert.equal(blurbs.length, 7);
-  // the six fixed levels are written in order, and the nightly one is set in LevelShape ahead of them
-  const order = names;
-  const order2 = blurbs;
-  const wantN = Object.keys(LEVELS).map((n) => LEVELS[n].name);
-  const wantB = Object.keys(LEVELS).map((n) => LEVELS[n].blurb);
-  assert.deepEqual([...wantN.slice(6), ...wantN.slice(0, 6)], order);
-  assert.deepEqual([...wantB.slice(6), ...wantB.slice(0, 6)], order2);
+test('the names and blurbs on the page are the ones the rigging package gives', () => {
+  for (let n = 1; n <= 6; n++) {
+    const row = SHAPES.find((x) => x.name === `level ${n}`);
+    assert.equal(LEVELS[n].name, row.levelName, `level ${n} name`);
+    assert.equal(LEVELS[n].blurb, row.blurb, `level ${n} blurb`);
+  }
+  for (const row of SHAPES.filter((x) => x.name.startsWith('nightly'))) {
+    assert.equal(row.levelName, LEVELS[7].name);
+    assert.ok(row.blurb.startsWith(LEVELS[7].blurb.replace(' Call what falls.', '')), row.blurb);
+  }
 });
 
 test('the page takes the names the realm lists', () => {
@@ -177,7 +175,7 @@ test('the page takes the names the realm lists', () => {
   adopt([{ level: 2, name: 'A new name', blurb: 'A new line.' }, { level: 3 }]);
   assert.equal(levelName(2), 'A new name');
   assert.equal(levelBlurb(2), 'A new line.');
-  assert.equal(levelName(3), 'The twins');
+  assert.equal(levelName(3), 'The oak barrel');
   adopt(undefined);
   Object.assign(LEVELS, JSON.parse(keep));
 });
@@ -257,12 +255,16 @@ test('a rope number sits on its rope, clear of both ends', () => {
   }
 });
 
-test('scoring counts a thing right when the call matches what the chain did', () => {
+test('scoring: a point for each called thing that fell; only what was at stake counts', () => {
   const standing = [2, 3, 4, 5, 6];
   const gone = new Set([2, 3, 4, 5]);
-  assert.deepEqual(scoreCall(standing, new Set([2, 3, 4, 5]), gone), { right: 5, total: 5 });
-  assert.deepEqual(scoreCall(standing, new Set([2]), gone), { right: 2, total: 5 });
-  assert.deepEqual(scoreCall(standing, new Set(), new Set()), { right: 5, total: 5 });
+  assert.deepEqual(scoreCall(standing, new Set([2, 3, 4, 5]), gone), { right: 4, total: 4 });
+  assert.deepEqual(scoreCall(standing, new Set([2]), gone), { right: 1, total: 4 }, 'things that fell without a call are in the total');
+  assert.deepEqual(scoreCall(standing, new Set(), gone), { right: 0, total: 4 }, 'calling nothing cannot score');
+  assert.deepEqual(scoreCall(standing, new Set([2, 6]), new Set([2])), { right: 1, total: 2 }, 'a called thing that stayed is in the total with no point');
+  assert.deepEqual(scoreCall(standing, new Set(), new Set()), { right: 0, total: 0 }, 'nothing at stake');
+  assert.deepEqual(atStake(standing, new Set([6]), new Set([2])), [2, 6]);
+  assert.match(SCORING, /one point for each thing you called that fell/);
 });
 
 const rigOf = (things, ropes, hidden = [], cut = []) => ({
@@ -271,16 +273,25 @@ const rigOf = (things, ropes, hidden = [], cut = []) => ({
   hidden,
 });
 
-test('the chain surprised you: a ghost pair that stayed, or a hold on the wall that kept a thing', () => {
-  // a barrel with twin lanterns and a keg; rope 0 (hook to barrel) is cut and the barrel and keg fell
+test('the chain kept a thing with no rope above it: a ghost pair or a hold on the wall, called or not', () => {
+  // a barrel with a pair of lanterns and a keg; rope 0 (hook to barrel) is cut and the barrel and keg fell
   const ghost = rigOf([[0, 'hook'], [1, 'barrel'], [2, 'lantern'], [3, 'lantern'], [4, 'keg']], [[0, 0, 1], [1, 1, 2], [2, 2, 3], [3, 3, 2], [4, 1, 4]], [], [0]);
+  ghost.things[2].name = 'Tin lantern';
+  ghost.things[3].name = 'Copper lantern';
   const gone = new Set([1, 4]);
-  assert.equal(surprise([1, 2, 3, 4], new Set([2, 3]), gone, ghost).kind, 'ghost');
-  assert.equal(surprise([1, 2, 3, 4], new Set(), gone, ghost), null, 'no surprise if the player did not call the twins');
-  assert.equal(surprise([1, 2, 3, 4], new Set([1]), gone, ghost), null, 'a thing that did fall is no surprise');
+  const said = surprise([1, 2, 3, 4], new Set([2, 3]), gone, ghost);
+  assert.equal(said.kind, 'ghost');
+  assert.match(said.text, /^The chain surprised you\. The tin lantern and the copper lantern hold each other/);
+  const quiet = surprise([1, 2, 3, 4], new Set(), gone, ghost);
+  assert.equal(quiet.kind, 'ghost', 'the surprise shows even when the player did not call the pair');
+  assert.ok(!/surprised you/.test(quiet.text) && /Gravity says they fall\. The chain kept them\./.test(quiet.text));
+  assert.equal(surprise([1, 2, 3, 4], new Set([1]), gone, ghost, new Set([1, 4])), null, 'only what this cut left behind is told when the held set is given');
+  assert.equal(surprise([1, 2, 3, 4], new Set([1]), gone, ghost).kind, 'ghost');
+  assert.equal(surprise([1], new Set([1]), gone, ghost), null, 'a thing that did fall is no surprise');
   // a keg listed on the ledger stays with no rope above it
   const ledger = rigOf([[0, 'hook'], [1, 'barrel'], [2, 'keg']], [[0, 0, 1], [1, 1, 2]], [{ where: 'ledger', key: '', thing: 2 }], [1]);
   assert.equal(surprise([2], new Set([2]), new Set(), ledger).kind, 'hidden');
+  assert.equal(surprise([2], new Set(), new Set(), ledger).kind, 'hidden');
 });
 
 test('no surprise when a rope from a hook still holds the thing, even if a place also lists it (the Tonight case)', () => {
@@ -304,12 +315,9 @@ test('on every level and several nightly riggings the surprise text is true to w
       const called = treeGuess(base, r.rope);
       const h = holds(rig, gone);
       const sur = surprise(standing, called, gone, rig);
-      const wrongGhost = [...called].some((id) => !gone.has(id) && h.ghosts.has(id));
-      const wrongPlace = [...called].some((id) => !gone.has(id) && !h.byRope.has(id) && h.byPlace.has(id));
-      const expected = wrongGhost ? 'ghost' : wrongPlace ? 'hidden' : null;
+      const stayed = standing.filter((id) => !gone.has(id) && !h.byRope.has(id));
+      const expected = stayed.some((id) => h.ghosts.has(id)) ? 'ghost' : stayed.some((id) => h.byPlace.has(id)) ? 'hidden' : null;
       assert.equal(sur ? sur.kind : null, expected, `${s.name}, rope ${r.rope}`);
-      // never speaks about a thing an uncut rope chain from a hook still holds
-      for (const id of called) if (!gone.has(id) && h.byRope.has(id)) assert.ok(!(sur && [...called].every((x) => gone.has(x) || h.byRope.has(x))), `${s.name} rope ${r.rope}: spoke about a roped thing`);
       said[sur ? sur.kind : 'none']++;
     }
   }
@@ -428,12 +436,12 @@ test('links carry the chain id and the realm path', () => {
 });
 
 test('tonight names the rule that fired, with the things it fired on', () => {
-  const things = [{ id: 0, kind: 'hook', name: 'Hook' }, { id: 1, kind: 'barrel', name: 'Oak barrel' }, { id: 2, kind: 'lantern', name: 'Twin lantern A' }, { id: 3, kind: 'lantern', name: 'Twin lantern B' }, { id: 4, kind: 'keg', name: 'Ale keg' }];
+  const things = [{ id: 0, kind: 'hook', name: 'Hook' }, { id: 1, kind: 'barrel', name: 'Oak barrel' }, { id: 2, kind: 'lantern', name: 'Tin lantern' }, { id: 3, kind: 'lantern', name: 'Copper lantern' }, { id: 4, kind: 'keg', name: 'Ale keg' }];
   const rope = (n, from, to, cut = false) => ({ rope: n, from, to, cut });
   // ghost: rope 1 above the twins is cut, both stay
   const g = { things, ropes: [rope(0, 0, 1), rope(1, 1, 2, true), rope(2, 2, 3), rope(3, 3, 2), rope(4, 1, 4)], hidden: [] };
   assert.deepEqual(firedRule([1, 2, 3, 4], new Set([]), g, 1).title, 'Ghost pair');
-  assert.match(firedRule([1, 2, 3, 4], new Set([]), g, 1).text, /first twin lantern and the second twin lantern hold only each other/);
+  assert.match(firedRule([1, 2, 3, 4], new Set([]), g, 1).text, /tin lantern and the copper lantern hold only each other/);
   // hidden: the keg is kept by the ledger with its rope cut
   const h = { things, ropes: [rope(0, 0, 1), rope(1, 1, 4, true)], hidden: [{ where: 'pocket', key: 'k', thing: 4 }] };
   const hf = firedRule([1, 4], new Set([]), h, 1);
@@ -457,10 +465,9 @@ test('the share line is short: the night, the score, a square for each call, the
   assert.ok(!plain.includes('undefined'));
 });
 
-test('the twins are spoken as the first and the second', () => {
-  assert.equal(spoken('Twin lantern A'), 'first twin lantern');
-  assert.equal(spoken('Twin lantern B'), 'second twin lantern');
-  assert.equal(spoken('Brass lantern'), 'brass lantern');
+test('a thing is spoken by its own name inside a sentence', () => {
+  assert.equal(spoken('Tin lantern'), 'tin lantern');
+  assert.equal(spoken('Chandelier'), 'chandelier');
 });
 
 test('every kind of thing has a drawing and every drawing is misregistered', () => {
@@ -504,7 +511,7 @@ test('the untie guide: every sentence matches the ropes of the rig it is written
   const lvl6 = SHAPES.find((x) => x.name === 'level 6');
   // the same twins hung under another holder, with the loop rope numbered the other way round
   const moved = {
-    things: [{ id: 0, kind: 'hook', name: 'Hook' }, { id: 1, kind: 'bell', name: 'Gilded bell' }, { id: 2, kind: 'lantern', name: 'Twin lantern A' }, { id: 3, kind: 'lantern', name: 'Twin lantern B' }],
+    things: [{ id: 0, kind: 'hook', name: 'Hook' }, { id: 1, kind: 'bell', name: 'Gilded bell' }, { id: 2, kind: 'lantern', name: 'Tin lantern' }, { id: 3, kind: 'lantern', name: 'Copper lantern' }],
     ropes: [{ rope: 0, from: 0, to: 1, slot: 0 }, { rope: 1, from: 1, to: 3, slot: 0 }, { rope: 2, from: 3, to: 2, slot: 0 }, { rope: 3, from: 2, to: 3, slot: 0 }],
   };
   for (const rig of [lvl3, lvl6, moved]) {
@@ -519,7 +526,7 @@ test('the untie guide: every sentence matches the ropes of the rig it is written
     const f = g.facts;
     assert.ok(g.step1.text.includes(`rope ${f.loop}`) && g.step2.text.includes(`rope ${f.above}`));
     const nameOf = (id) => rig.things.find((t) => t.id === id).name.toLowerCase();
-    assert.ok(g.afterStep1.text.toLowerCase().includes('first twin lantern') || g.afterStep1.text.toLowerCase().includes('twin'), 'the twins are named');
+    assert.ok(g.afterStep1.text.toLowerCase().includes(nameOf(f.a)) && g.afterStep1.text.toLowerCase().includes(nameOf(f.b)), 'the pair is named');
     assert.ok(g.afterStep1.text.toLowerCase().includes(nameOf(f.holder).replace(/^./, (c) => c)), 'the holder above the twins is named');
     // the first step cuts a rope that really closes the loop, the second the rope that really holds the pair
     const loop = rig.ropes.find((r) => r.rope === f.loop), above = rig.ropes.find((r) => r.rope === f.above);
@@ -528,15 +535,15 @@ test('the untie guide: every sentence matches the ropes of the rig it is written
   }
   const g3 = untieGuide(lvl3);
   // on level 3 itself: A holds B, B holds A, the barrel holds A
-  assert.match(g3.afterStep1.text, /second twin lantern no longer holds the first twin lantern/);
-  assert.match(g3.afterStep1.text, /The first twin lantern still holds the second twin lantern/);
+  assert.match(g3.afterStep1.text, /copper lantern no longer holds the tin lantern/);
+  assert.match(g3.afterStep1.text, /The tin lantern still holds the copper lantern/);
   for (const rig of [lvl3, lvl6]) {
     const g = untieGuide(rig);
     for (const key of ['step1', 'afterStep1', 'step2', 'swept']) {
       for (const sentence of g[key].text.split(/(?<=[.?]) /)) assert.match(sentence, /^[A-Z0-9]/, `${key}: "${sentence}" starts with a capital`);
     }
   }
-  assert.match(g3.afterStep1.text, /oak barrel still holds the first twin lantern/);
+  assert.match(g3.afterStep1.text, /oak barrel still holds the tin lantern/);
   assert.equal(untieGuide(SHAPES.find((x) => x.name === 'level 1')), null);
   assert.equal(twinFacts(SHAPES.find((x) => x.name === 'level 2')), null);
 });
@@ -572,7 +579,7 @@ test('the result card says the score, each call, the rule, the block and the lin
 });
 
 test('short names and the stranded line', () => {
-  assert.equal(shortName('Twin lantern B'), 'Twin B');
+  assert.equal(shortName('Copper lantern'), 'Copper');
   assert.equal(shortName('Gilded bell'), 'Gilded');
   assert.match(strandedText(3), /holds 3 ghost pairs on the chain for good/);
   assert.match(strandedText(1), /1 ghost pair /);
@@ -587,4 +594,65 @@ test('card text wraps at spaces and inside a word too long for the line, so noth
   const long = wrapLines(measure, 'https://gnoscan.io/transactions/details?txhash=abcdefghijklmnopqrstuvwxyz', 120);
   assert.ok(long.length > 1 && long.every((l) => measure(l) <= 120));
   assert.equal(long.join(''), 'https://gnoscan.io/transactions/details?txhash=abcdefghijklmnopqrstuvwxyz');
+});
+
+test('when a ghost pair and a hold on the wall both kept things, both rules are named', () => {
+  const things = [{ id: 0, kind: 'hook', name: 'Hook' }, { id: 1, kind: 'barrel', name: 'Oak barrel' }, { id: 2, kind: 'lantern', name: 'Tin lantern' }, { id: 3, kind: 'lantern', name: 'Copper lantern' }, { id: 4, kind: 'keg', name: 'Ale keg' }];
+  const rope = (n, from, to, cut = false) => ({ rope: n, from, to, cut });
+  // the rope above the pair and the rope to the keg are cut; a key ring lists the keg
+  const rig = { things, ropes: [rope(0, 0, 1), rope(1, 1, 2, true), rope(2, 2, 3), rope(3, 3, 2), rope(4, 1, 4, true)], hidden: [{ where: 'ring', key: 'k', thing: 4 }] };
+  const fired = firedRules([1, 2, 3, 4], new Set(), rig, 4);
+  assert.deepEqual(fired.map((f) => f.title), ['Ghost pair', 'Hidden hold']);
+  const sur = surprise([1, 2, 3, 4], new Set(), new Set(), rig);
+  assert.deepEqual(sur.kinds, ['ghost', 'hidden']);
+  assert.match(sur.text, /hold each other.*key ring lists the ale keg/);
+});
+
+test('the rig being played is kept on this device, so a reload can pick it up', () => {
+  const mem = new Map();
+  const storage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)) };
+  assert.equal(loadRun(storage), null);
+  saveRun({ token: 'abc12345', level: 4, seed: 0, ids: { 1: 'aa:46' } }, storage);
+  assert.deepEqual(loadRun(storage), { token: 'abc12345', level: 4, seed: 0, ids: { 1: 'aa:46' } });
+  mem.set('cutloose.run', 'not json');
+  assert.equal(loadRun(storage), null);
+});
+
+test('the card carries the drawing of the rigging after the cut and says it when nothing was at stake', () => {
+  const pic = { nodes: [{ x: 1, y: 2, hook: true, fell: false }], ropes: [] };
+  const m = cardModel({ day: 20800, right: 0, total: 0, calls: [], rule: 'Nothing fell. Everything still has a hold.', rope: 0, height: 5, hash: 'abcdefghijkl', netLabel: 'n', streak: { count: 1 }, pic });
+  assert.equal(m.pic, pic);
+  assert.equal(m.score, 'Nothing fell, nothing called');
+});
+
+test('a dotted thread from a place never runs through a tag on the fixed levels, and almost never on a night', () => {
+  let nightly = 0;
+  for (const shape of SHAPES.filter((x) => x.hidden.length)) {
+    for (const narrow of [false, true]) {
+      const ll = narrow ? 11 : 19;
+      const L = layout(shape, narrow, 14.5, ll, null);
+      const boxes = shape.things.filter((t) => t.kind !== 'hook').map((t) => ({ id: t.id, ...tagBox(L.nodes[t.id], ll, 14.5) }));
+      for (const th of L.threads) {
+        let through = null;
+        for (let k = 1; k < 40; k++) {
+          const u = k / 40;
+          const v = 1 - u;
+          let x, y;
+          if (th.c) {
+            x = v * v * v * th.x1 + 3 * v * v * u * th.c[0] + 3 * v * u * u * th.c[2] + u * u * u * th.x2;
+            y = v * v * v * th.y1 + 3 * v * v * u * th.c[1] + 3 * v * u * u * th.c[3] + u * u * u * th.y2;
+          } else {
+            const cx = th.cx === undefined ? (th.x1 + th.x2) / 2 : th.cx, cy = th.cy === undefined ? (th.y1 + th.y2) / 2 : th.cy;
+            x = v * v * th.x1 + 2 * v * u * cx + u * u * th.x2;
+            y = v * v * th.y1 + 2 * v * u * cy + u * u * th.y2;
+          }
+          for (const b of boxes) if (x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h) through = b.id;
+        }
+        if (through === null) continue;
+        if (shape.name.startsWith('nightly')) nightly++;
+        else assert.fail(`${shape.name} ${narrow ? 'phone' : 'desktop'}: the thread to ${th.thing} runs through the tag of ${through}`);
+      }
+    }
+  }
+  assert.ok(nightly <= 2, `${nightly} nightly threads still pass behind a tag`);
 });

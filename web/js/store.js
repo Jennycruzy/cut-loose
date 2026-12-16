@@ -5,6 +5,7 @@ const SECRET = 'cutloose.secret';
 const RECORD = 'cutloose.record';
 const BEST = 'cutloose.best';
 const STREAK = 'cutloose.streak';
+const RUN = 'cutloose.run';
 
 export function randomSecret(rand = (n) => crypto.getRandomValues(new Uint8Array(n))) {
   const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -88,4 +89,24 @@ function safeStorage() {
   } catch {
     return null;
   }
+}
+
+// the rig being played: its key, level and the chain's object number for each thing, so a
+// reloaded page can pick the game up from the rig the chain still holds
+export function saveRun(run, storage = safeStorage()) {
+  try {
+    storage.setItem(RUN, JSON.stringify(run));
+  } catch {
+    /* no storage: a reload starts fresh */
+  }
+}
+
+export function loadRun(storage = safeStorage()) {
+  try {
+    const r = JSON.parse(storage.getItem(RUN));
+    if (r && typeof r.token === 'string' && Number.isFinite(r.level) && r.ids && typeof r.ids === 'object') return r;
+  } catch {
+    /* nothing saved */
+  }
+  return null;
 }

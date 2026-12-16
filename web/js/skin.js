@@ -101,6 +101,8 @@ export function place(where, n, fs, ll) {
 
 // threads are the dotted gold lines from a place to each thing it holds
 export function thread(t) {
+  if (t.c) return `<path class="thread" data-thing="${t.thing}" d="M${t.x1} ${t.y1} C${t.c[0]} ${t.c[1]} ${t.c[2]} ${t.c[3]} ${t.x2} ${t.y2}" fill="none"/>`;
+  if (t.cx !== undefined) return `<path class="thread" data-thing="${t.thing}" d="M${t.x1} ${t.y1} Q${t.cx} ${t.cy} ${t.x2} ${t.y2}" fill="none"/>`;
   return `<line class="thread" data-thing="${t.thing}" x1="${t.x1}" y1="${t.y1}" x2="${t.x2}" y2="${t.y2}"/>`;
 }
 

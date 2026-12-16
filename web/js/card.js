@@ -6,11 +6,12 @@
 const dayText = (day) => new Date(day * 86400000).toISOString().slice(0, 10);
 
 // cardModel gathers what the card says. `calls` is one entry per thing that was standing: its name and whether the call was right.
-export function cardModel({ day, right, total, calls, rule, rope, height, hash, netLabel, streak }) {
+export function cardModel({ day, right, total, calls, rule, rope, height, hash, netLabel, streak, pic }) {
   return {
+    pic: pic || null,
     title: 'Cut Loose',
     sub: `Tonight, ${dayText(day)}`,
-    score: `${right} of ${total} right`,
+    score: total ? `${right} of ${total} right` : 'Nothing fell, nothing called',
     calls: calls.map((c) => ({ name: c.name, ok: !!c.ok })),
     rule: rule || '',
     where: `Rope ${rope} was cut${height ? ' at block ' + Number(height).toLocaleString('en-US') : ''} on ${netLabel}`,
@@ -113,9 +114,63 @@ export async function drawCard(canvas, m) {
     ctx.font = `700 36px ${FONTS.sans}`;
     ctx.fillText(m.streak, left, H - 110);
   }
-  if (y > H - 150) over++;
+  // the rigging after the cut, small: ropes, what fell (hollow, red) and what stayed (green)
+  if (m.pic && m.pic.nodes.length) {
+    const top = y + 26, bottom = H - 190;
+    if (bottom - top >= 100) drawPic(ctx, m.pic, left, top, span, bottom - top);
+    ctx.fillStyle = '#2a0f0a';
+    ctx.font = `600 24px ${FONTS.sans}`;
+    ctx.fillText('Green: still stored. Red, hollow: not found. Dashed: cut.', left, H - 148);
+  } else if (y > H - 150) over++;
   canvas.dataset.overflow = String(over);
   return over;
+}
+
+// drawPic paints the rigging into a box, scaled to fit and centred
+function drawPic(ctx, pic, bx, by, bw, bh) {
+  const xs = pic.nodes.map((n) => n.x), ys = pic.nodes.map((n) => n.y);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const pad = 22;
+  const k = Math.min((bw - 2 * pad) / Math.max(1, x1 - x0), (bh - 2 * pad) / Math.max(1, y1 - y0), 1.6);
+  const ox = bx + (bw - (x1 - x0) * k) / 2 - x0 * k, oy = by + (bh - (y1 - y0) * k) / 2 - y0 * k;
+  const at = (n) => [ox + n.x * k, oy + n.y * k];
+  ctx.lineWidth = 4;
+  for (const r of pic.ropes) {
+    const [ax, ay] = at(pic.nodes[r.a]), [cx, cy] = at(pic.nodes[r.b]);
+    ctx.strokeStyle = r.cut ? '#c23a22' : '#2a0f0a';
+    ctx.setLineDash(r.cut ? [10, 8] : []);
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(cx, cy);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  for (const n of pic.nodes) {
+    const [x, y] = at(n);
+    ctx.beginPath();
+    if (n.hook) {
+      ctx.fillStyle = '#2a0f0a';
+      ctx.arc(x, y, 7, 0, Math.PI * 2);
+      ctx.fill();
+      continue;
+    }
+    ctx.arc(x, y, 15, 0, Math.PI * 2);
+    if (n.fell) {
+      ctx.fillStyle = '#faeacf';
+      ctx.fill();
+      ctx.strokeStyle = '#c23a22';
+      ctx.lineWidth = 4;
+      ctx.setLineDash([5, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else {
+      ctx.fillStyle = '#3c7464';
+      ctx.fill();
+      ctx.strokeStyle = '#2a0f0a';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+  }
 }
 
 function roundRect(ctx, x, y, w, h, r) {

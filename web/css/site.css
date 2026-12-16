@@ -95,6 +95,7 @@ pre.line, code.line { font-family: var(--mono); font-weight: 700; background: va
 .error { background: var(--ink); color: var(--cream); border-radius: 14px; padding: 12px 16px; margin: 12px 0 0; font-weight: 600; }
 .score { font-family: var(--display); font-size: 30px; line-height: 1.15; color: var(--red); margin: 6px 0; }
 .surprise { background: var(--gold); border: 2.5px solid var(--ink); border-radius: 14px; padding: 10px 14px; margin: 10px 0; font-weight: 600; }
+.howscored { font-size: 14px; line-height: 1.4; margin: 0 0 10px; color: var(--ink); opacity: .8; }
 .rmeta { font-family: var(--mono); font-weight: 700; font-size: 15px; margin: 6px 0; }
 .rmeta a { color: var(--red); }
 .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
@@ -116,7 +117,7 @@ pre.line, code.line { font-family: var(--mono); font-weight: 700; background: va
   .card, .error { order: 1; }
   body[data-phase] .lede { order: -1; margin: 0; font-size: 17px; }
   .lede { order: 2; margin: 0; }
-  body[data-phase]:not([data-phase="idle"]) .lede { display: none; }
+  body[data-phase]:not([data-phase="idle"]) .lede { font-size: 14px; line-height: 1.35; }
   .record { order: 3; margin: 0; }
   .poster { margin: 6px 16px 14px; padding: 22px 18px 24px; box-shadow: 8px 8px 0 var(--ink); }
   .top { padding: 16px 20px; }

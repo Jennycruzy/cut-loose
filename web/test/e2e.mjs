@@ -121,7 +121,7 @@ try {
   log('\n## Every level played live through the public URL, 390 px\n');
   const { evalJSON } = await import('../js/chain.js');
   const { predictFall, treeGuess } = await import('./predict.mjs');
-  const { holds, surprise: surpriseOf } = await import('../js/score.js');
+  const { holds, surprise: surpriseOf, scoreCall } = await import('../js/score.js');
   const { heading, levelName } = await import('../js/names.js');
   const click = (sel) => page.eval(`document.querySelector(${JSON.stringify(sel)}).click()`);
   // the key the chain sees for this browser's secret, as the relay tells it
@@ -185,6 +185,8 @@ try {
       streak: document.querySelector('#streak').textContent,
       overflow: document.querySelector('#card').dataset.overflow,
       cardPng: document.querySelector('#tonight').hidden ? '' : document.querySelector('#card').toDataURL('image/png').split(',')[1],
+      how: document.querySelector('#howscored').textContent,
+      ropesOpen: document.querySelectorAll('#scene .rope[role=button]').length,
       calln: document.querySelector('#calln').hidden,
       gap: Math.round(document.querySelector('#score').getBoundingClientRect().top - document.querySelector('#ltitle').getBoundingClientRect().bottom),
       cardInk: (() => { const c = document.querySelector('#card'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4 * 997) if (d[i] !== d[0] || d[i + 1] !== d[1]) n++; return n; })(),
@@ -203,17 +205,23 @@ try {
     const predictedGone = new Set([...want].map((id) => objOf[id]));
     const same = notFound.size === predictedGone.size && [...notFound].every((x) => predictedGone.has(x));
     check(same, `${label} (rope ${rope}): chain says not found ${[...notFound].join(' ') || 'none'}; predictor says ${[...predictedGone].join(' ') || 'none'}`);
-    const rightCalls = standingIds.filter((id) => guess.has(id) === want.has(id)).length;
-    check(res.score === `Your call: ${rightCalls} of ${standingIds.length} right`, `${label}: scorecard "${res.score}" matches the calls made (${rightCalls} of ${standingIds.length})`);
-    check(res.right === rightCalls && res.right + res.wrong === standingIds.length, `${label}: ${res.right} ticks and ${res.wrong} crosses on the tags agree with the scorecard`);
+    const sc = scoreCall(standingIds, guess, want);
+    const stake = standingIds.filter((id) => guess.has(id) || want.has(id));
+    check(res.score === (sc.total ? `Your call: ${sc.right} of ${sc.total} right` : 'Nothing fell and you called nothing.'), `${label}: scorecard "${res.score}" matches the calls made (${sc.right} of ${sc.total})`);
+    check(/one point for each thing you called that fell/.test(res.how), `${label}: the page says how it scored`);
+    check(res.right === sc.right && res.right + res.wrong === stake.length, `${label}: ${res.right} ticks and ${res.wrong} crosses on the tags agree with the scorecard`);
+    const ropesOpen = rigAfter.ropes.filter((r) => r.live && !wantAll.has(r.from) && !wantAll.has(r.to)).length;
+    check(res.ropesOpen === ropesOpen, `${label}: the page offers exactly the ${ropesOpen} ropes the realm says can still be cut (${res.ropesOpen})`);
     // what the surprise should say: worked out from the chain's own flags and the independent predictor
     const cumGone = wantAll;
     const after = { ...rigFull, ropes: rig.ropes.map((r) => ({ ...r, cut: r.cut || r.rope === rope })) };
-    const expected = surpriseOf(standingIds, guess, cumGone, after);
+    const prevGone = new Set(rig.things.filter((t) => t.kind !== 'hook' && !standingIds.includes(t.id)).map((t) => t.id));
+    const wasHeld = holds({ ...rigFull, ropes: rig.ropes }, prevGone).byRope;
+    const expected = surpriseOf(standingIds, guess, cumGone, after, wasHeld);
     check((res.surprise ? 1 : 0) === (expected ? 1 : 0), `${label}: "the chain surprised you" ${expected ? 'shown' : 'not shown'}${res.surprise ? ': ' + res.surprise.slice(0, 90) : ''}`);
-    if (expected) check(res.surprise.includes(expected.kind === 'ghost' ? 'hold each other' : 'dotted gold thread'), `${label}: the surprise names the right cause (${expected.kind})`);
+    if (expected) check(expected.kinds.every((k) => res.surprise.includes(k === 'ghost' ? 'hold each other' : 'dotted gold line')), `${label}: the surprise names every cause (${expected.kinds.join(' + ')})`);
     check(/^The rule/.test(res.rule), `${label}: the rule is revealed after the answer: ${res.rule.slice(0, 70)}`);
-    if (n === 7) check(/^The rule that fired: (Ghost pair|Hidden hold|Shared hold|Plain fall|Nothing fell)\./.test(res.rule), `${label}: tonight's result names the rule that fired: ${res.rule.slice(0, 90)}`);
+    if (n === 7) check(/^The rules? that fired: (Ghost pair|Hidden hold|Shared hold|Plain fall|Nothing fell)\./.test(res.rule), `${label}: tonight's result names the rule that fired: ${res.rule.slice(0, 90)}`);
     const standingHidden = rigFull.hidden.filter((h) => !wantAll.has(h.thing)).length;
     check(res.threads === standingHidden, `${label}: after the answer the dotted threads show what the places list (${res.threads} of ${rigFull.hidden.length}, ${standingHidden} still held)`);
     if (n === 7) {
@@ -265,14 +273,14 @@ try {
     await click('#again');
     const ask2 = await page.eval('document.querySelector("#ask").textContent');
     check(/^Now cut rope \d+, the one that holds the /.test(ask2), `level 3: then the rope above them: ${ask2.slice(0, 70)}`);
-    await page.eval(`[...document.querySelectorAll('#scene .thing[role=button]')].filter((g) => /twin/i.test(g.getAttribute('aria-label'))).forEach((g) => g.dispatchEvent(new MouseEvent('click', {bubbles: true})))`);
+    await page.eval(`[...document.querySelectorAll('#scene .thing[role=button]')].filter((g) => /(Tin|Copper) lantern/.test(g.getAttribute('aria-label'))).forEach((g) => g.dispatchEvent(new MouseEvent('click', {bubbles: true})))`);
     await sleep(2000);
     await click('#cut');
     await waitDone();
     const r2 = await page.eval('({ score: document.querySelector("#score").textContent, lists: document.querySelector("#lists").textContent, note: document.querySelector("#note").textContent, surprise: document.querySelector("#surprise").hidden })');
-    check((r2.lists.match(/Twin lantern [AB] #\d+/g) || []).length === 2 && /Not found: [^·]*Twin lantern A #\d+, Twin lantern B #\d+/.test(r2.lists), `level 3: both twins are not found after the untie: ${r2.lists.slice(0, 120)}`);
+    check(/Not found: [^·]*Tin lantern #\d+, Copper lantern #\d+/.test(r2.lists), `level 3: both lanterns of the pair are not found after the untie: ${r2.lists.slice(0, 120)}`);
     check(r2.surprise && /swept them both/.test(r2.note), `level 3: the page says why: ${r2.note.slice(0, 60)}`);
-    check(/Your call: 4 of 4 right|Your call: \d of \d right/.test(r2.score), `level 3: the second cut is scored as a call: ${r2.score}`);
+    check(/Your call: \d of \d right/.test(r2.score), `level 3: the second cut is scored as a call: ${r2.score}`);
     await page.shot(`untied-${w}`);
   }
 
@@ -324,7 +332,10 @@ try {
     check(tap >= 44, `level ${n}: the smallest thing is ${tap}px across to tap`);
     log(`- level ${n} (${levelName(n)}) hung in ${hungIn} s`);
     const tags = await page.eval(`[...document.querySelectorAll('#scene .thing[role=button] .tag text')].map((t) => t.textContent)`);
-    check(tags.every((t) => /^([a-z]+ #\d+|#\d+|[A-Z][A-Za-z]+( [A-Za-z]+)*)$/.test(t)), `level ${n}: every tag names its thing (kind and number, or the name where kinds repeat, or the number alone on a small screen): ${tags.slice(0, 4).join(', ')}`);
+    check(tags.every((t) => /^[A-Z][A-Za-z]*( [A-Za-z]+)* #\d+$/.test(t)), `level ${n}: every tag is the thing's name and its object number (the first word of the name on a small screen): ${tags.slice(0, 4).join(', ')}`);
+    const askName = await page.eval(`(document.querySelector('#ask').textContent.match(/down to the ([a-z ]+)\\./) || [])[1] || ''`);
+    const fullNames = await page.eval(`[...document.querySelectorAll('#scene .thing[role=button]')].map((g) => g.getAttribute('aria-label').replace(/, object \\d+$/, '').toLowerCase())`);
+    check(!askName || fullNames.includes(askName), `level ${n}: the prompt names the thing as the page does ("${askName}" among ${fullNames.join(', ')})`);
     if (n === 7) check(new Set(tags).size === tags.length, `level ${n}: no two tags read the same: ${tags.join(', ')}`);
     if (w < 600) {
       const cn = await page.eval(`(() => { const e = document.querySelector('#calln'); return { shown: e.getBoundingClientRect().height > 0, text: e.textContent }; })()`);
@@ -345,9 +356,41 @@ try {
       const second = await playCut(n, `level ${n} second cut`, w);
       check(/over 2 cuts/.test(second.res.running), `level ${n}: the total counts both cuts: ${second.res.running.slice(0, 70)}`);
       check(/Best rigging:/.test(second.res.record), `level ${n}: the personal best is shown: ${second.res.record.slice(-60)}`);
+      // a reload picks the rigging up again from the chain, with what already fell on the floor
+      const goneCount = await page.eval('document.querySelectorAll("#scene .thing.remains").length');
+      const ropesBefore = await page.eval('document.querySelectorAll("#scene .rope[role=button]").length');
+      if (await page.eval('!document.querySelector("#again").hidden')) {
+        await sleep(6000);
+        await page.open(base + '/app/', w, h, mobile);
+        await page.until('document.body.dataset.phase === "call" && document.querySelectorAll("#scene .thing").length > 0', 90000);
+        const back = await page.eval(`({ remains: document.querySelectorAll('#scene .thing.remains').length, ropes: document.querySelectorAll('#scene .rope[role=button]').length, wait: document.querySelector('#wait').textContent, h1: document.querySelector('h1').textContent })`);
+        check(back.remains === goneCount && /Picked up your rigging/.test(back.wait) && back.h1 === heading(n), `level ${n}: after a reload the rigging is back (${back.remains} fallen of ${goneCount}; "${back.wait}")`);
+        check(back.ropes === ropesBefore, `level ${n}: the same ${ropesBefore} ropes can be cut after the reload (${back.ropes})`);
+        await page.shot(`reloaded-level ${n}-${w}`);
+      }
     }
     await page.eval(`fetch('/api/reset', {method: 'POST', body: JSON.stringify({secret: localStorage.getItem('cutloose.secret')})}).then(r => r.status)`);
     return first;
+  }
+
+  // calling nothing: nothing scores, and the pair that stayed is told and can be untied
+  async function playQuiet(w, h, mobile) {
+    await sleep(14000);
+    await page.open(base + '/app/', w, h, mobile);
+    await page.eval(`document.querySelector('[data-level="3"]').click()`);
+    await page.until(`document.querySelector('#scene').classList.contains('preview') && document.querySelectorAll('#scene .thing').length > 0`, 20000);
+    await click('#start');
+    await page.until('document.querySelectorAll("#scene .thing[role=button]").length > 0', 150000);
+    await sleep(1500);
+    await click('#cut');
+    await waitDone();
+    const q = await page.eval(`({ score: document.querySelector('#score').textContent, sur: document.querySelector('#surprise').hidden ? '' : document.querySelector('#surprise').textContent, untie: !document.querySelector('#untiebox').hidden, open: document.querySelectorAll('#scene .rope[role=button]').length })`);
+    check(q.score === 'Nothing fell and you called nothing.', `calling nothing on level 3: no score is given: "${q.score}"`);
+    check(/hold each other/.test(q.sur) && !/surprised you/.test(q.sur), `level 3, nothing called: the page still says the pair was kept: ${q.sur.slice(0, 100)}`);
+    check(q.untie, 'level 3, nothing called: the untie is still offered');
+    check(q.open === 2, `level 3: after the pair is cut off only the two ropes that can still be cut are offered (${q.open})`);
+    await page.shot(`quiet-${w}`);
+    await page.eval(`fetch('/api/reset', {method: 'POST', body: JSON.stringify({secret: localStorage.getItem('cutloose.secret')})}).then(r => r.status)`);
   }
 
   await page.open(base + '/app/', 390, 844, true);
@@ -355,6 +398,7 @@ try {
   for (const n of (process.env.LEVELS || '1,2,3,4,5,6,7').split(',').map(Number)) {
     await playLevel(n, 390, 844, true, [1, 4, 7].includes(n));
   }
+  if (!process.env.LEVELS) await playQuiet(390, 844, true);
 
   log('\n## Every level played live on a desktop, 1440 x 900\n');
   if (process.env.DESKTOP !== '0') {

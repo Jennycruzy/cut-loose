@@ -17,8 +17,8 @@ const SHAPE = {
   things: [
     { id: 0, kind: 'hook', name: 'Rafter hook' },
     { id: 1, kind: 'barrel', name: 'Oak barrel' },
-    { id: 2, kind: 'lantern', name: 'Twin lantern A' },
-    { id: 3, kind: 'lantern', name: 'Twin lantern B' },
+    { id: 2, kind: 'lantern', name: 'Tin lantern' },
+    { id: 3, kind: 'lantern', name: 'Copper lantern' },
     { id: 4, kind: 'keg', name: 'Spare keg' },
   ],
   ropes: [
@@ -80,7 +80,7 @@ async function main() {
   let L = layout(SHAPE, narrow);
   svg.setAttribute('viewBox', `0 0 ${L.width} ${L.height}`);
   const cap = $('#replaycap');
-  const label = (extra) => `This is a recording of a real cut on the ${recNet.label} (block ${fmt(cut.height)}, tx <a href="${txLink(cut.tx, recNet)}" target="_blank" rel="noopener">${cut.tx.slice(0, 8)}…</a>)${extra ? '. ' + extra : ''}`;
+  const label = (extra) => `A recording of a real cut on the ${recNet.label} (block ${fmt(cut.height)}, tx <a href="${txLink(cut.tx, recNet)}" target="_blank" rel="noopener">${cut.tx.slice(0, 8)}…</a>).${extra ? ' ' + extra : ''}`;
   const base = { chosen: null, cut: null, called: new Set(), found: new Set(), ghosty: false, oids };
   const fs = Math.round(Math.max(14.5, 13 / ((svg.getBoundingClientRect().width || L.width) / L.width)) * 10) / 10;
   L = layout(SHAPE, narrow, fs, 12);
@@ -88,21 +88,21 @@ async function main() {
   const draw = (st) => { svg.innerHTML = render(L, { ...base, fs, ...st }); };
   if (reduce()) {
     draw({ cut: 1, found: new Set([1, 2, 3, 4]), ghosty: true });
-    cap.innerHTML = label('the recorded answer: both twins are still found');
+    cap.innerHTML = label('The recorded answer: both lanterns are still found.');
     return;
   }
   for (;;) {
     draw({});
-    cap.innerHTML = label('someone calls: the twins fall');
+    cap.innerHTML = label('Someone calls: both lanterns fall.');
     await sleep(1400);
     draw({ chosen: 1, called: new Set([2, 3]) });
     await sleep(1500);
     draw({ cut: 1, called: new Set([2, 3]) });
     for (const h of [cut.height - 2, cut.height - 1]) {
-      cap.innerHTML = label(`block ${fmt(h)}, then the block that holds the cut`);
+      cap.innerHTML = label(`Block ${fmt(h)}, then the block that holds the cut.`);
       await sleep(700);
     }
-    cap.innerHTML = label(`block ${fmt(cut.height)}: the chain is asked about each object`);
+    cap.innerHTML = label(`Block ${fmt(cut.height)}: the chain is asked about each object.`);
     const found = new Set();
     for (const id of [1, 2, 3, 4]) {
       found.add(id);
@@ -110,7 +110,7 @@ async function main() {
       await sleep(550);
     }
     draw({ cut: 1, found, ghosty: true });
-    cap.innerHTML = label('the chain kept both twins: each is still found');
+    cap.innerHTML = label('The chain kept both lanterns: each is still found.');
     await sleep(4200);
   }
 }

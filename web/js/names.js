@@ -5,13 +5,13 @@
 // the realm for them (Levels()) and adopts them, and this copy is what shows
 // until the realm answers. A unit test keeps the copy equal to the package.
 export const LEVELS = {
-  1: { name: 'The brass lantern', blurb: 'A lantern, a barrel, a keg and an inn sign hang in the rafters. Call what falls.' },
-  2: { name: 'The chandelier', blurb: 'A chandelier hangs between two lanterns. Call what falls.' },
-  3: { name: 'The twins', blurb: 'Two lanterns hang one under the other, below an oak barrel. Call what falls.' },
-  4: { name: 'The ledger', blurb: 'A ledger board hangs on the wall beside the rafters. Call what falls.' },
-  5: { name: 'The pocket', blurb: 'A gnome’s pocket hangs on the wall beside two lanterns and a barrel. Call what falls.' },
-  6: { name: 'The key ring', blurb: 'A key ring hangs on the wall, and the rafters are busy. Call what falls.' },
-  7: { name: 'Tonight’s rigging', blurb: 'A new rigging every night, with more than one rule in it. Call what falls.' },
+  1: { name: 'The brass lantern', blurb: 'Two lanterns, a barrel, a keg and an inn sign hang in the rafters. Call what falls.' },
+  2: { name: 'The chandelier', blurb: 'Two lanterns, a barrel and a chandelier hang in the rafters. Call what falls.' },
+  3: { name: 'The oak barrel', blurb: 'Two lanterns, a barrel and a keg hang in the rafters. Call what falls.' },
+  4: { name: 'The ledger', blurb: 'A lantern, a barrel and a keg hang in the rafters, and a ledger board hangs on the wall. Call what falls.' },
+  5: { name: 'The pocket', blurb: 'A lantern, a barrel, a keg and a chandelier hang in the rafters, and a gnome’s pocket hangs on the wall. Call what falls.' },
+  6: { name: 'The key ring', blurb: 'Three lanterns, a barrel, a keg, a chandelier and a bell hang in the rafters, and a key ring hangs on the wall. Call what falls.' },
+  7: { name: 'Tonight’s rigging', blurb: 'A new rigging every night. Call what falls.' },
 };
 
 // adopt takes the list the realm's Levels() returns and uses its names.
@@ -28,17 +28,9 @@ export const levelBlurb = (n) => (LEVELS[n] || {}).blurb || '';
 export const heading = (n) => (n === 7 ? levelName(7) : `Level ${n}: ${levelName(n)}`);
 
 // spoken is a thing's name as it reads inside a sentence: "the brass lantern".
-// The two twins, named A and B on the chain, read as the first and second twin.
-export function spoken(name) {
-  if (/^Twin lantern A$/i.test(name)) return 'first twin lantern';
-  if (/^Twin lantern B$/i.test(name)) return 'second twin lantern';
-  return name.charAt(0).toLowerCase() + name.slice(1);
-}
+export const spoken = (name) => name.charAt(0).toLowerCase() + name.slice(1);
 
-// shortName is a thing's name cut down for a tag on a small screen: the first
-// word ("Gilded"), or "Twin A" and "Twin B" for the pair.
-export function shortName(name) {
-  const twin = name.match(/^Twin lantern ([AB])$/i);
-  if (twin) return `Twin ${twin[1].toUpperCase()}`;
-  return name.split(' ')[0];
-}
+// shortName is a thing's name cut down for a tag on a small screen and on the card:
+// its first word ("Gilded"). The rigging package gives the same word (ShortName) and
+// keeps it different for every thing in a rigging.
+export const shortName = (name) => name.split(' ')[0];

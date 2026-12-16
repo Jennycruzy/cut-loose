@@ -4,10 +4,26 @@
 import { spoken } from './names.js';
 
 export function scoreCall(standing, called, gone) {
+  // Only what was at stake counts: a thing that fell or a thing you called. A thing
+  // you did not call that stayed was never in question, so it earns nothing.
+  // A point for each thing you called that fell; each thing that fell without
+  // your call, and each thing you called that stayed, is in the total without a point.
   let right = 0;
-  for (const id of standing) if (called.has(id) === gone.has(id)) right++;
-  return { right, total: standing.length };
+  let total = 0;
+  for (const id of standing) {
+    const fell = gone.has(id);
+    const said = called.has(id);
+    if (!fell && !said) continue;
+    total++;
+    if (fell && said) right++;
+  }
+  return { right, total };
 }
+
+// atStake lists the things the score is about: those that fell and those that were called.
+export const atStake = (standing, called, gone) => standing.filter((id) => gone.has(id) || called.has(id));
+
+export const SCORING = 'Scoring: one point for each thing you called that fell. A thing that fell without your call, or that you called and stayed, is counted but earns no point. Things you left alone that stayed are not counted.';
 
 // What holds what, after a cut, from the rig as the realm describes it (things,
 // ropes with their cut flag, hidden holds). `gone` is what the chain deleted.
@@ -35,19 +51,32 @@ export function holds(rig, gone = new Set()) {
 }
 
 // surprise says what the chain did that gravity would not have: a ghost pair
-// that stayed, or a hold in a ledger, pocket or key ring that kept a thing the
-// player called. It only speaks about a thing no uncut rope from a hook still
-// holds, and only when the player called it.
-export function surprise(standing, called, gone, rig) {
+// that stayed, or a hold in a ledger, pocket or key ring that kept a thing, with
+// no rope above it. It speaks whether or not the player called the thing; when
+// they did, it says the chain surprised them. `wasHeld`, when given, is the set of
+// things a rope still held before this cut, so only what this cut left behind is told.
+export function surprise(standing, called, gone, rig, wasHeld = null) {
   const h = holds(rig, gone);
-  const stayed = standing.filter((id) => called.has(id) && !gone.has(id) && !h.byRope.has(id));
-  if (stayed.some((id) => h.ghosts.has(id))) {
-    return { kind: 'ghost', text: 'The chain surprised you. Two of the things hold each other, so nothing ever lets go of them. Gravity says they fall. The chain says something still holds them.' };
+  const by = Object.fromEntries(rig.things.map((t) => [t.id, t]));
+  const nm = (id) => spoken((by[id] && by[id].name) || 'thing');
+  const stayed = standing.filter((id) => !gone.has(id) && !h.byRope.has(id) && (!wasHeld || wasHeld.has(id)));
+  const ghosts = stayed.filter((id) => h.ghosts.has(id));
+  const placed = stayed.filter((id) => !h.ghosts.has(id) && h.byPlace.has(id));
+  if (!ghosts.length && !placed.length) return null;
+  const you = (ids) => (ids.some((id) => called.has(id)) ? 'The chain surprised you. ' : '');
+  const list = (ids) => 'the ' + ids.map(nm).join(' and the ');
+  const kinds = [];
+  const parts = [];
+  if (ghosts.length) {
+    kinds.push('ghost');
+    parts.push(`${you(ghosts)}${list(ghosts).replace(/^t/, 'T')} hold${ghosts.length > 1 ? '' : 's'} each other, so nothing lets go of ${ghosts.length > 1 ? 'them' : 'it'} even with no rope above. Gravity says they fall. The chain kept them.`);
   }
-  if (stayed.some((id) => h.byPlace.has(id))) {
-    return { kind: 'hidden', text: 'The chain surprised you. A place on the wall lists that thing (the dotted gold thread shows it now), so it stays held with no rope above it.' };
+  if (placed.length) {
+    kinds.push('hidden');
+    const hid = (rig.hidden || []).find((x) => x.thing === placed[0]);
+    parts.push(`${you(placed)}The ${WHERE[hid && hid.where] || 'place on the wall'} lists ${list(placed)}, so ${placed.length > 1 ? 'they stay' : 'it stays'} held with no rope above (the dotted gold line shows it now).`);
   }
-  return null;
+  return { kind: kinds[0], kinds, text: parts.join(' ') };
 }
 
 // plainNote is the line under the score when nothing surprised the player.
@@ -63,35 +92,43 @@ const WHERE = { ledger: 'ledger', pocket: 'gnome\u2019s pocket', ring: 'key ring
 // another rope still holds, a plain fall. `gone` is everything the chain has
 // deleted so far, `before` the things standing before this cut, `rope` the rope
 // that was cut and `rig` the realm's rig after it.
-export function firedRule(before, gone, rig, rope) {
+export function firedRules(before, gone, rig, rope) {
   const h = holds(rig, gone);
   const by = Object.fromEntries(rig.things.map((t) => [t.id, t]));
   const nm = (id) => spoken(by[id].name);
   const left = before.filter((id) => !gone.has(id));
   const stayed = left.filter((id) => !h.byRope.has(id));
+  const out = [];
   const ghosts = stayed.filter((id) => h.ghosts.has(id));
   if (ghosts.length) {
-    return { title: 'Ghost pair', text: `The ${ghosts.map(nm).join(' and the ')} hold only each other, so the chain keeps them with nothing above.` };
+    out.push({ title: 'Ghost pair', text: `The ${ghosts.map(nm).join(' and the ')} hold only each other, so the chain keeps them with nothing above.` });
   }
-  const placed = stayed.filter((id) => h.byPlace.has(id));
+  const placed = stayed.filter((id) => !h.ghosts.has(id) && h.byPlace.has(id));
   if (placed.length) {
     const id = placed[0];
     const hid = (rig.hidden || []).find((x) => x.thing === id);
-    return { title: 'Hidden hold', text: `The ${WHERE[hid && hid.where] || 'place on the wall'} still lists the ${nm(id)}, so it stays with no rope above it.` };
+    out.push({ title: 'Hidden hold', text: `The ${WHERE[hid && hid.where] || 'place on the wall'} still lists the ${nm(id)}, so it stays with no rope above it.` });
   }
   const cut = rig.ropes.find((r) => r.rope === rope);
   if (cut && left.includes(cut.to) && h.byRope.has(cut.to)) {
-    return { title: 'Shared hold', text: `The ${nm(cut.to)} lost one rope, but another rope still holds it, so it stays.` };
+    out.push({ title: 'Shared hold', text: `The ${nm(cut.to)} lost one rope, but another rope still holds it, so it stays.` });
   }
-  const fell = before.filter((id) => gone.has(id));
-  if (fell.length) return { title: 'Plain fall', text: `Everything that hung only from rope ${rope} fell: ${fell.map(nm).join(', ')}.` };
-  return { title: 'Nothing fell', text: 'Everything still has a hold.' };
+  if (!out.length) {
+    const fell = before.filter((id) => gone.has(id));
+    if (fell.length) return [{ title: 'Plain fall', text: `Everything that hung only from rope ${rope} fell: ${fell.map(nm).join(', ')}.` }];
+    return [{ title: 'Nothing fell', text: 'Everything still has a hold.' }];
+  }
+  return out;
 }
+
+// firedRule is the first rule that fired, for places that name one.
+export const firedRule = (before, gone, rig, rope) => firedRules(before, gone, rig, rope)[0];
 
 // shareText is what a player pastes: a short line with a square for each call,
 // green when it was right and red when it was wrong, then the transaction link and the game.
 //   Cut Loose #20803 5/8 🟩🟩🟥🟩🟩🟥🟩🟩 Ghost pair
 export function shareText({ day, level, right, total, calls, rule, link, play }) {
+  // `calls` holds one entry for each thing the score is about
   const squares = (calls || []).map((ok) => (ok ? '\u{1F7E9}' : '\u{1F7E5}')).join('');
   const head = `Cut Loose ${day ? '#' + day : 'level ' + level} ${right}/${total}${squares ? ' ' + squares : ''}${rule ? ' ' + rule : ''}`;
   return [head, link, play].filter(Boolean).join('\n');
