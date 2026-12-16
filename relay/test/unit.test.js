@@ -103,7 +103,7 @@ test('parseTx reads a success and a refusal', () => {
 
 test('explorer link encodes the hash', () => {
   assert.equal(explorerLink('https://gnoscan.io', 'a+b/c=', 'gnoland-1'), 'https://gnoscan.io/transactions/details?txhash=a%2Bb%2Fc%3D');
-  assert.match(explorerLink('https://gnoscan.io', 'h', 'onyx-1'), /&chainId=onyx-1$/);
+  assert.match(explorerLink('https://gnoscan.io', 'h', 'testchain-1'), /&chainId=testchain-1$/);
 });
 
 // ---- the server, with a fake chain
@@ -139,7 +139,7 @@ function fakeChain(over = {}) {
   };
 }
 const baseCfg = {
-  siteOrigin: 'https://site.example', explorer: 'https://gnoscan.io', chainId: 'onyx-1', tokenKey: 'test-key',
+  siteOrigin: 'https://site.example', explorer: 'https://gnoscan.io', chainId: 'testchain-1', tokenKey: 'test-key',
   budgetUgnot: 1000000, ipPerMinute: 100, tokenPerMinute: 100, idleMs: 1000, sweepEveryMs: 0, trustProxy: false,
 };
 async function start(cfgOver = {}, chainOver = {}) {
@@ -165,7 +165,7 @@ test('hang, cut and reset sign one call each, under the derived token, and retur
   assert.equal(a.status, 200);
   assert.equal(a.body.hash, 'hash1');
   assert.equal(a.body.token, T1);
-  assert.match(a.body.explorer, /txhash=hash1&chainId=onyx-1/);
+  assert.match(a.body.explorer, /txhash=hash1&chainId=testchain-1/);
   assert.equal((await post('/api/cut', { secret: S1, rope: 1 })).status, 200);
   assert.equal((await post('/api/reset', { secret: S1 })).status, 200);
   assert.deepEqual(chain.calls, [['Hang', T1, 3], ['Cut', T1, 1], ['Reset', T1]]);

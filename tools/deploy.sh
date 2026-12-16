@@ -44,8 +44,8 @@ case "$net" in
     chain=gnoland-1; rpc=https://rpc.gno.land:443 ;;
   *) echo "-n must be onyx or mainnet" >&2; exit 2 ;;
 esac
-# gas wanted, fee and the most deposit one send may take (twice the price
-# floor of 1 ugnot per 1000 gas, with room above what a deploy used)
+# gas wanted, fee and the most deposit one send may take (twice the lowest
+# price of 1 ugnot per 1000 gas, with room above what a deploy used)
 pkg_gas=80000000;   pkg_fee=160000ugnot;  pkg_dep=8000000ugnot
 rlm_gas=40000000;   rlm_fee=80000ugnot;   rlm_dep=5000000ugnot
 
