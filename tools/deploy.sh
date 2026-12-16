@@ -161,3 +161,11 @@ house=$(query vm/qeval -data "$rlmpath.House()" 2>&1 | grep -o 'g1[a-z0-9]\{38\}
 say "House() = $house"
 if [ "$house" != "$ns" ]; then say "the house is not the deploy key; this realm is unusable and needs a new version"; bad=1; fi
 [ "$bad" = 0 ] && say "deploy checks pass" || { say "deploy checks FAILED"; exit 1; }
+
+# Steps after a deploy (by hand, not run here):
+#   1. Raise the house ghost cap. Every visitor plays through the house key, so
+#      the default of 10 ghost levels a day is shared by all of them. A reset
+#      gives the whole deposit of a hang back, so a higher cap costs only fees:
+#        gnokey maketx call ... -pkgpath "$rlmpath" -func SetLimits -args 30 -args 400 -args 40
+#   2. Give the relay the new realm path and a daily budget that fits the plays
+#      expected: about 0.09 of a coin per play in fees (hang, cut, reset).
