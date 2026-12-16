@@ -146,12 +146,15 @@ if [ "$dry" = 1 ]; then
   say "+ gnokey query vm/qeval -data '$rlmpath.House()'   (must be $ns)"
   exit 0
 fi
+# norm drops what the network adds to a file: the [addpkg] block of the module
+# file, and blank lines at the end.
+norm() { awk '/^\[addpkg\]/{exit} {a[NR]=$0} END{n=NR; while(n>0 && a[n]==""){n--}; for(i=1;i<=n;i++) print a[i]}'; }
 bad=0
 for pair in "$pkgpath:$work/stage/package" "$rlmpath:$work/stage/realm"; do
   p=${pair%%:*}; d=${pair#*:}
   for f in "$d"/*; do
     n=$(basename "$f")
-    if diff <(query vm/qfile -data "$p/$n" 2>&1 | sed '1d;s/^data: //') "$f" >/dev/null; then say "same: $p/$n"; else say "DIFFERENT: $p/$n"; bad=1; fi
+    if diff <(query vm/qfile -data "$p/$n" 2>&1 | sed '1d;s/^data: //' | norm) <(norm < "$f") >/dev/null; then say "same: $p/$n"; else say "DIFFERENT: $p/$n"; bad=1; fi
   done
 done
 house=$(query vm/qeval -data "$rlmpath.House()" 2>&1 | grep -o 'g1[a-z0-9]\{38\}' | head -1 || true)
