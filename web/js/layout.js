@@ -236,26 +236,43 @@ export function layout(shape, narrow = false, fs = 14.5, ll = 5, fallen = null) 
   wheres.forEach((where, k) => {
     const taken = wheres.slice(0, k).map((w) => nodes[placeId(w)].x);
     const band = [CONTAINER_Y - CONTAINER_UP - 8, CONTAINER_Y + 70];
-    const clearAt = (x) => {
+    // what a place may not touch, nearest first: a hook (with the start of its rope), a rope on its way
+    // down, another place. `parts` gives each distance so a spot can be required to clear all of them.
+    const clearAt = (x, parts = null) => {
       let c = Infinity;
+      let rope = Infinity, hook = Infinity, other = Infinity;
       for (const r of shape.ropes) {
         const a = nodes[r.from], b = nodes[r.to];
         if (!a || !b || a.depth !== 0 || a.place || !hooks.some((h) => h.id === r.from)) continue;
         for (let y = band[0]; y <= band[1]; y += 8) {
           const t = (y - a.y) / (b.y - a.y || 1);
-          c = Math.min(c, Math.abs(x - (a.x + (b.x - a.x) * t)));
+          const d = Math.abs(x - (a.x + (b.x - a.x) * t));
+          c = Math.min(c, d);
+          rope = Math.min(rope, d);
         }
       }
-      for (const h of hooks) c = Math.min(c, Math.abs(x - nodes[h.id].x) + 20);
-      for (const x2 of taken) c = Math.min(c, Math.abs(x - x2) / 1.5);
+      for (const h of hooks) { c = Math.min(c, Math.abs(x - nodes[h.id].x) + 20); hook = Math.min(hook, Math.abs(x - nodes[h.id].x)); }
+      for (const x2 of taken) { c = Math.min(c, Math.abs(x - x2) / 1.5); other = Math.min(other, Math.abs(x - x2)); }
+      if (parts) Object.assign(parts, { rope, hook, other });
       return c;
     };
     let best = null;
     const half = Math.max(CONTAINER_HW, tagBox({ x: 0, y: 0 }, (PLACE_LABEL[where] || where).length, fs).w / 2) + 8;
     const lo = half, hi = width - half;
-    for (let x = lo; x <= hi; x += 6) {
-      const c = clearAt(x);
-      if (!best || c > best.c + 0.5) best = { x, c };
+    // a spot must clear every hook and the first stretch of its rope by the width of the place and the
+    // hook's own drawing, and any other place; among those the one furthest from the ropes wins. Only
+    // when no spot does (a narrow scene) does the nearest miss win.
+    const need = { hook: half + 18 + 6, rope: CONTAINER_HW + 6, other: 2 * CONTAINER_HW + 10 };
+    for (const level of [3, 2, 1, 0]) {
+      for (let x = lo; x <= hi; x += 6) {
+        const parts = {};
+        const c = clearAt(x, parts);
+        const ok = parts.hook >= need.hook && (level < 3 || parts.rope >= need.rope) && (level < 2 || parts.other >= need.other);
+        if (level === 3 ? ok : level === 2 ? ok : level === 1 ? parts.hook >= need.hook : true) {
+          if (!best || c > best.c + 0.5) best = { x, c };
+        }
+      }
+      if (best) break;
     }
     nodes[placeId(where)] = { x: Math.round(best.x), y: CONTAINER_Y, depth: 0, place: true };
   });

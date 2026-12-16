@@ -1,7 +1,7 @@
 import test from 'node:test';
 import { readFileSync as readSource } from 'node:fs';
 import assert from 'node:assert/strict';
-import { layout, boxes, overlap, floorSlots, places, placeId, tagBox } from '../js/layout.js';
+import { layout, boxes, overlap, floorSlots, places, placeId, tagBox, CONTAINER_HW, CONTAINER_UP, CONTAINER_DOWN, HOOK_Y, TAG_DROP } from '../js/layout.js';
 import { LEVELS, levelName, levelBlurb, heading, adopt, spoken } from '../js/names.js';
 import { ruleLines, firedRules, scoreCall, atStake, SCORING, surprise, plainNote, holds, deposit, plainError, firedRule, shareText } from '../js/score.js';
 import { unquote, abci, objectFound, evalJSON, walkRig } from '../js/chain.js';
@@ -739,4 +739,65 @@ test('hanging a rig and switching level both forget everything about the old rig
   assert.ok(src.slice(src.indexOf('async function showPreview'), src.indexOf('async function showPreview') + 400).includes('clearRigState()'));
   assert.ok(src.slice(src.indexOf('async function startLevel'), src.indexOf('async function startLevel') + 400).includes('clearRigState()'));
   assert.ok(src.includes("addEventListener('hashchange'"), 'a link followed on the open page is handled');
+});
+
+// the layout as the page makes it on a screen of a given width (scene width on screen, tag size from the scale)
+function laidOutFor(shape, viewport) {
+  const narrow = viewport < 600;
+  const onScreen = narrow ? viewport - 24 : 640;
+  const tagSize = (width) => Math.round(Math.max(14.5, 13 / (onScreen / width)) * 10) / 10;
+  const named = shape.things.filter((t) => t.kind !== 'hook');
+  let ll = Math.max(4, ...named.map((t) => `${t.name} #1234`.length));
+  const place = () => {
+    let L = layout(shape, narrow, 14.5, ll, 0);
+    let fs = tagSize(L.width);
+    L = layout(shape, narrow, fs, ll, 0);
+    const fs2 = tagSize(L.width);
+    if (fs2 !== fs) { fs = fs2; L = layout(shape, narrow, fs, ll, 0); }
+    return { L, fs };
+  };
+  let got = place();
+  if (narrow && got.fs > 17) {
+    ll = Math.max(4, ...named.map((t) => shortName(t.name).length));
+    got = place();
+  }
+  return { ...got, ll };
+}
+
+test('every rope starts at its real holder and no place sits over a hook or the start of a rope, on every width', () => {
+  for (const shape of SHAPES) {
+    for (const viewport of [1440, 390, 320]) {
+      const { L, fs } = laidOutFor(shape, viewport);
+      const label = `${shape.name} at ${viewport}`;
+      const hooks = shape.things.filter((t) => t.kind === 'hook');
+      for (const r of shape.ropes) {
+        const a = L.nodes[r.from];
+        assert.ok(a, `${label}: rope ${r.rope} has no holder drawn`);
+        // the rope is drawn from its holder's own spot (the ropes of hooks from the hook)
+        if (hooks.some((h) => h.id === r.from)) assert.equal(a.y, HOOK_Y, `${label}: rope ${r.rope} does not start at its hook`);
+        assert.ok(!a.place, `${label}: rope ${r.rope} starts at a place`);
+      }
+      for (const where of L.places) {
+        const c = L.nodes[placeId(where)];
+        const box = { x: c.x - CONTAINER_HW, y: c.y - CONTAINER_UP, w: 2 * CONTAINER_HW, h: CONTAINER_UP + CONTAINER_DOWN };
+        const lb = tagBox({ x: c.x, y: c.y - TAG_DROP + CONTAINER_DOWN + 8 }, where.length + 6, fs);
+        for (const h of hooks) {
+          const n = L.nodes[h.id];
+          // the hook, and the first stretch of rope below it
+          const hookBox = { x: n.x - 18, y: n.y - 8, w: 36, h: 80 };
+          assert.ok(!overlap(box, hookBox), `${label}: the ${where} is drawn over the ${h.name}`);
+          assert.ok(!overlap(lb, hookBox), `${label}: the label of the ${where} is drawn over the ${h.name}`);
+        }
+        for (const r of shape.ropes.filter((q) => hooks.some((h) => h.id === q.from))) {
+          const a = L.nodes[r.from], b = L.nodes[r.to];
+          for (let y = box.y; y <= box.y + box.h; y += 6) {
+            const t = (y - a.y) / (b.y - a.y || 1);
+            if (t < 0 || t > 1) continue;
+            const x = a.x + (b.x - a.x) * t;
+            assert.ok(x < box.x - 4 || x > box.x + box.w + 4, `${label}: the ${where} sits on rope ${r.rope}`);
+          }
+        }
+      }
+    }
+  }
 });
