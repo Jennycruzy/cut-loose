@@ -40,7 +40,7 @@ h2 { font-family: var(--display); font-weight: 400; font-size: clamp(26px, 3vw, 
 .stage { position: relative; margin: 0; background-color: var(--teal); background-image: radial-gradient(var(--teal-dots) 1.4px, transparent 1.5px); background-size: 10px 10px; border: 3px solid var(--ink); border-radius: 22px; padding: 8px; box-shadow: 6px 6px 0 var(--ink); }
 .stage svg { width: 100%; height: auto; display: block; }
 .stage figcaption { color: #FFF6E6; background: #1F4136; font-size: 15px; font-weight: 600; line-height: 1.4; margin: 8px -8px -8px; padding: 10px 14px; border-top: 3px solid var(--ink); border-radius: 0 0 18px 18px; }
-.hangwrap { display: flex; justify-content: center; margin: 12px 0 6px; }
+.hangwrap { display: flex; justify-content: flex-start; margin: 8px 0 4px; }
 .hangwrap .btn { box-shadow: 6px 6px 0 var(--ink); }
 .stage svg.preview .body, .stage svg.preview .rope .line { opacity: .5; }
 .stage svg.preview .thing { cursor: default; }
@@ -121,8 +121,14 @@ pre.line, code.line { font-family: var(--mono); font-weight: 700; background: va
 }
 @media (max-width: 560px) {
   body[data-phase="call"] #play { position: sticky; bottom: 8px; z-index: 5; box-shadow: 0 -4px 0 var(--ink), 6px 6px 0 var(--ink); padding: 10px 12px; }
-  body[data-phase="call"] #ltitle, body[data-phase="call"] #calln { display: none; }
-  body[data-phase="call"] #ask { font-size: 16px; margin: 0 0 8px; }
+  body[data-phase="call"] #ltitle { display: none; }
+  body[data-phase="call"] #calln { font-size: 14px; margin: 0 0 8px; font-weight: 600; }
+  body[data-phase="call"] #ask { font-size: 16px; margin: 0 0 4px; }
+  /* before anything is hung, the Hang button stays on screen under the picture */
+  body[data-phase="idle"] #play { position: sticky; bottom: 8px; z-index: 5; box-shadow: 0 -4px 0 var(--ink), 6px 6px 0 var(--ink); padding: 10px 12px; }
+  body[data-phase="idle"] #ltitle, body[data-phase="idle"] #ask { display: none; }
+  body[data-phase="idle"] .hangwrap { margin: 0; }
+  body[data-phase="idle"] #wait { display: none; }
   body[data-phase="call"] #cut { width: 100%; }
   .poster { margin: 4px 10px 12px; padding: 16px 12px 20px; border-radius: 22px; box-shadow: 6px 6px 0 var(--ink); }
   .mark { font-size: 26px; }
@@ -149,3 +155,8 @@ pre.line, code.line { font-family: var(--mono); font-weight: 700; background: va
 .rule { background: var(--paper); border: 2px dashed var(--ink); border-radius: 12px; padding: 8px 12px; margin: 8px 0; font-weight: 600; }
 .running { font-weight: 600; color: var(--teal); margin: 8px 0; }
 .rule:empty { display: none; }
+
+.untie { background: var(--gold); border: 2.5px solid var(--ink); border-radius: 14px; padding: 10px 14px; margin: 10px 0; }
+.untie p { margin: 0 0 8px; }
+.sharetext { font-weight: 400; overflow-wrap: anywhere; background: var(--paper); border: 2px dashed var(--ink); border-radius: 12px; padding: 8px 12px; }
+.stage figcaption[hidden] { display: none; }

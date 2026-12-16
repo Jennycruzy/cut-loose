@@ -25,6 +25,7 @@
         <p class="ltitle" id="ltitle"></p>
         <p class="ask" id="ask"></p>
         <p class="calln" id="calln" aria-live="polite"></p>
+        <div class="hangwrap" id="hangwrap"><button class="btn big" id="start" type="button">Hang level 1</button></div>
         <button class="btn" id="cut" type="button">Cut</button>
         <p class="wait" id="wait" aria-live="polite"></p>
         <div id="result" hidden>
@@ -33,14 +34,17 @@
           <p id="note"></p>
           <p class="rule" id="rule"></p>
           <p class="rmeta" id="lists"></p>
-          <p class="rmeta">Block <b id="block"></b> · tx <a id="tx" target="_blank" rel="noopener" title="The chain's own record of this transaction"></a> · <a id="txscan" target="_blank" rel="noopener" title="The same transaction on the gnoscan explorer, which can take a few minutes to catch up">gnoscan</a></p>
+          <p class="rmeta">Block <b id="block"></b> · tx <a id="tx" target="_blank" rel="noopener" title="This transaction on the gnoscan explorer (a new block can take a few minutes to show up there)"></a> · <a id="txscan" target="_blank" rel="noopener" title="The node's own record of this transaction, as raw JSON; it is there at once">raw node record</a></p>
           <p id="bytes"></p>
           <p class="running" id="running"></p>
+          <div class="untie" id="untiebox" hidden><p><b>See them go.</b> Hang the twins again. Cut the rope that ties one twin back to the other first, then the rope above them. With nothing holding either twin, the chain sweeps both.</p><button class="btn small" id="untie" type="button">Untie the twins</button></div>
           <div class="row">
+            <button class="btn small alt" id="share" type="button">Copy your result</button>
             <button class="btn small" id="again" type="button">Cut another rope</button>
             <button class="btn small alt" id="next" type="button">Next rigging</button>
             <button class="btn small alt" id="replay" type="button">Hang this level again</button>
           </div>
+          <p class="rmeta sharetext" id="sharetext" hidden></p>
         </div>
       </div>
       <p class="error" id="error" role="alert" hidden></p>
@@ -48,9 +52,8 @@
     </section>
     <figure class="stage sticky" id="stage">
       <svg id="scene" viewBox="0 0 600 520" role="group" aria-label="The rafters, with things hanging on ropes"></svg>
-      <div class="hangwrap" id="hangwrap"><button class="btn big" id="start" type="button">Hang level 1</button></div>
       <div class="overlay" id="overlay" hidden><div class="spinner" aria-hidden="true"></div><p id="overlayText" role="status"></p></div>
-      <figcaption>Live on gno.land. Tags show the chain's own object numbers: tap things you think will fall, tap a rope to pick which one to cut.</figcaption>
+      <figcaption id="stagecap">Live on gno.land.</figcaption>
     </figure>
   </div>
 </main>

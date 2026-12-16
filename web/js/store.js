@@ -1,21 +1,22 @@
-// What the page remembers on this device: a random visitor key and a record of
+// What the page remembers on this device: a random secret that stands for this
+// visitor (only the relay can turn it into the key on the chain) and a record of
 // right calls. Storage can be missing (private mode), so every call is guarded.
-const TOKEN = 'cutloose.token';
+const SECRET = 'cutloose.secret';
 const RECORD = 'cutloose.record';
 const BEST = 'cutloose.best';
 
-export function randomToken(rand = (n) => crypto.getRandomValues(new Uint8Array(n))) {
+export function randomSecret(rand = (n) => crypto.getRandomValues(new Uint8Array(n))) {
   const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
   let out = '';
-  for (const b of rand(16)) out += alphabet[b % alphabet.length];
+  for (const b of rand(32)) out += alphabet[b % alphabet.length];
   return out;
 }
 
-export function getToken(storage = safeStorage()) {
-  let t = storage && storage.getItem(TOKEN);
-  if (!t || !/^[a-z0-9]{8,32}$/.test(t)) {
-    t = randomToken();
-    if (storage) storage.setItem(TOKEN, t);
+export function getSecret(storage = safeStorage()) {
+  let t = storage && storage.getItem(SECRET);
+  if (!t || !/^[A-Za-z0-9_-]{16,64}$/.test(t)) {
+    t = randomSecret();
+    if (storage) storage.setItem(SECRET, t);
   }
   return t;
 }

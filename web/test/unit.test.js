@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { layout, boxes, overlap, floorSlots, places, placeId, tagBox } from '../js/layout.js';
-import { LEVELS, levelName, levelBlurb, heading, adopt } from '../js/names.js';
-import { scoreCall, surprise, plainNote, holds, deposit, plainError } from '../js/score.js';
+import { LEVELS, levelName, levelBlurb, heading, adopt, spoken } from '../js/names.js';
+import { scoreCall, surprise, plainNote, holds, deposit, plainError, firedRule, shareText } from '../js/score.js';
 import { unquote, abci, objectFound, evalJSON, walkRig } from '../js/chain.js';
-import { randomToken, getToken, getRecord, addToRecord, getBest, offerBest } from '../js/store.js';
-import { txLink, recordLink, sourceLink } from '../js/config.js';
+import { randomSecret, getSecret, getRecord, addToRecord, getBest, offerBest } from '../js/store.js';
+import { NET, NETWORKS, DEPLOY, netOf, txLink, recordLink, sourceLink, pathLink } from '../js/config.js';
+import { ruleCard, deployCard, runSection, runTitle } from '../js/receipts.js';
 import * as skin from '../js/skin.js';
 
 const memory = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) }; };
@@ -67,6 +68,10 @@ const CASES = [
   { name: '390 px', narrow: true, fs: 15, ll: 5 },
   { name: '320 px', narrow: true, fs: 19, ll: 5 },
   { name: '320 px preview', narrow: true, fs: 19, ll: 8 },
+  // tags that name the thing: "chandelier #12345" is the longest
+  { name: 'desktop, named tags', narrow: false, fs: 14.5, ll: 17 },
+  { name: '390 px, named tags', narrow: true, fs: 15, ll: 17 },
+  { name: '320 px, named tags', narrow: true, fs: 19, ll: 17 },
 ];
 
 test('on every level and three or more nightly riggings no thing, tag or rope number covers another', () => {
@@ -173,12 +178,53 @@ test('the page takes the names the realm lists', () => {
 
 test('the proof page has a fresh run of every rule on the current realm, named as the game names the levels', () => {
   const d = JSON.parse(readFileSync(new URL('../data/receipts.json', import.meta.url), 'utf8'));
-  assert.deepEqual(d.v1.rules.map((r) => r.id), ['plain', 'shared', 'ghost', 'hidden', 'pocket', 'ring']);
-  for (const r of d.v1.rules) {
+  const cur = d.runs.filter((r) => r.current);
+  assert.equal(cur.length, 1, 'exactly one run is the current one');
+  assert.equal(cur[0].version, DEPLOY.version);
+  assert.equal(cur[0].network, DEPLOY.network);
+  assert.deepEqual(cur[0].rules.map((r) => r.id), ['plain', 'shared', 'ghost', 'untie', 'hidden', 'pocket', 'ring']);
+  for (const r of cur[0].rules) {
     assert.equal(r.name, levelName(r.level), `receipt ${r.id}`);
     assert.ok(r.title && r.lesson && r.steps.length >= 2 && r.answers.length >= 1);
   }
-  assert.ok(d.v1.deploys.every((x) => x.path.endsWith('/v1')) && d.deploys.every((x) => x.path.endsWith('/v0')));
+  for (const run of d.runs) {
+    assert.ok(NETWORKS[run.network], `run ${run.id} names a known network`);
+    assert.ok(run.deploys.every((x) => x.path.endsWith('/' + run.version)), `run ${run.id}: the deploy paths end in its version`);
+  }
+  assert.ok(d.runs.some((r) => r.version === 'v1') && d.runs.some((r) => r.version === 'v0'), 'the earlier deploys stay on the page');
+});
+
+test('every receipt builds its links from its own network, whatever network the game plays on', () => {
+  const run = (network) => ({ id: network, network, version: 'v9', deploys: [], rules: [] });
+  const hash = 'nlKrqvbg1k4FgXm+Xgj5TlWRVqCZjzxTE8I2JpOnCW4=';
+  const rule = { id: 'ghost', level: 3, title: 'Ghost pair', lesson: 'x', note: 'y', steps: [{ call: 'Cut', arg: 1, height: 5, tx: hash, storage: -83 }], things: { 'Oak barrel': 'abc:70' }, answers: [] };
+  const onyx = ruleCard(rule, run('onyx'));
+  assert.match(onyx, /gnoscan\.io\/transactions\/details\?txhash=[^"]+&amp;?chainId=onyx-1|chainId=onyx-1/);
+  assert.ok(onyx.includes('https://rpc.onyx.testnets.gno.land/tx?hash=0x'), 'the raw record is the Onyx node');
+  const main = ruleCard(rule, run('mainnet'));
+  assert.ok(main.includes('https://rpc.gno.land/tx?hash=0x'), 'the raw record is the mainnet node');
+  assert.ok(!main.includes('onyx'), 'a mainnet receipt has no Onyx link in it');
+  assert.ok(!main.includes('chainId=onyx-1'));
+  // and the same hash links differently per network, whichever one is the game's
+  assert.match(txLink(hash, NETWORKS.onyx), /chainId=onyx-1$/);
+  assert.equal(txLink(hash, NETWORKS.mainnet), 'https://gnoscan.io/transactions/details?txhash=nlKrqvbg1k4FgXm%2BXgj5TlWRVqCZjzxTE8I2JpOnCW4%3D');
+  assert.equal(pathLink('gno.land/r/g1abc/cutloose/v1', NETWORKS.onyx), 'https://onyx.testnets.gno.land/r/g1abc/cutloose/v1');
+  assert.equal(pathLink('gno.land/r/g1abc/cutloose/v1', NETWORKS.mainnet), 'https://gno.land/r/g1abc/cutloose/v1');
+  assert.equal(runTitle(run('mainnet')), 'gno.land mainnet, v9');
+  assert.throws(() => netOf('nowhere'));
+  const sec = runSection({ ...run('onyx'), current: true, deploys: [{ name: 'Realm', path: 'gno.land/r/g1abc/cutloose/v9', height: 1, tx: hash }], rules: [rule] }, true);
+  assert.match(sec.title, /Onyx testnet, v9: the one the game plays on/);
+  assert.ok(sec.body.includes('onyx.testnets.gno.land/r/g1abc/cutloose/v9'));
+});
+
+test('no page, error text or test hard-codes a network name: the label comes from the config', () => {
+  const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
+  const files = ['../index.html', '../app/index.html', '../proof/index.html', '../js/game.js', '../js/score.js', '../js/landing.js', '../js/proof.js', '../js/receipts.js', '../js/layout.js', '../../relay/src/chain.js', '../../relay/src/server.js'];
+  for (const f of files) {
+    const text = read(f);
+    assert.ok(!/onyx|test ?network|testnet|onyx-1/i.test(text), `${f} names a network`);
+  }
+  assert.ok(NET.label && NET.chainId, 'the network label is in the config');
 });
 
 test('the best rigging is kept on this device', () => {
@@ -280,7 +326,9 @@ test('relay refusals are put in plain words', () => {
   assert.match(plainError({ ok: false, code: 'chain_refused', error: 'no rig for this key' }, 422), /taken down/);
   assert.match(plainError({ ok: false, code: 'chain_unreachable', error: 'x' }, 502), /did not answer/);
   assert.match(plainError({ ok: false, code: 'chain_refused', error: 'RPC error -32603 - Internal error: request timeout' }, 422), /slow to answer/);
-  assert.match(plainError({ ok: false, code: 'chain_unreachable', error: 'The test network took too long to answer.' }, 502), /slow to answer/);
+  assert.match(plainError({ ok: false, code: 'chain_unreachable', error: 'The network took too long to answer.' }, 502), /slow to answer/);
+  assert.match(plainError({ ok: false, code: 'no_rig', error: 'x' }, 422), /taken down/);
+  assert.doesNotMatch(plainError({ ok: false, code: 'chain_unreachable', error: 'x' }, 502), /test/i);
   assert.match(plainError(null, 500), /Something went wrong/);
   assert.doesNotMatch(plainError({ ok: false, code: 'budget_used', error: '9999 ugnot balance' }, 429), /ugnot|balance/, 'no money figures in visitor messages');
 });
@@ -345,14 +393,16 @@ test('walkRig finds every thing by following stored objects', async () => {
   assert.deepEqual(ids, { 2: 'p:t2', 6: 'p:t9', 3: 'p:t3', 4: 'p:t4', 5: 'p:t5' });
 });
 
-test('the visitor key is random, lasts, and is 8 to 32 characters of a-z and 0-9', () => {
+test('the visitor secret is random, lasts, and is 16 to 64 characters the relay accepts', () => {
   const s = memory();
-  const t = getToken(s);
-  assert.match(t, /^[a-z0-9]{16}$/);
-  assert.equal(getToken(s), t);
-  assert.notEqual(randomToken(), randomToken());
-  s.setItem('cutloose.token', 'BAD!');
-  assert.notEqual(getToken(s), 'BAD!');
+  const t = getSecret(s);
+  assert.match(t, /^[a-z0-9]{32}$/);
+  assert.equal(getSecret(s), t);
+  assert.notEqual(randomSecret(), randomSecret());
+  s.setItem('cutloose.secret', 'BAD!');
+  assert.notEqual(getSecret(s), 'BAD!');
+  s.setItem('cutloose.secret', 'short');
+  assert.match(getSecret(s), /^[a-z0-9]{32}$/);
 });
 
 test('the record adds up right calls and survives a missing store', () => {
@@ -364,10 +414,45 @@ test('the record adds up right calls and survives a missing store', () => {
 });
 
 test('links carry the chain id and the realm path', () => {
-  assert.equal(recordLink('nlKrqvbg1k4FgXm+Xgj5TlWRVqCZjzxTE8I2JpOnCW4='), 'https://rpc.onyx.testnets.gno.land/tx?hash=0x9e52abaaf6e0d64e058179be5e08f94e559156a0998f3c5313c2362693a7096e');
-  assert.match(txLink('a+b/c='), /gnoscan\.io\/transactions\/details\?txhash=a%2Bb%2Fc%3D&chainId=onyx-1$/);
-  assert.match(sourceLink('realm'), /\/r\/g1[a-z0-9]+\/cutloose\/v1$/);
-  assert.match(sourceLink('package'), /\/p\/g1[a-z0-9]+\/rigging\/v1$/);
+  assert.equal(recordLink('nlKrqvbg1k4FgXm+Xgj5TlWRVqCZjzxTE8I2JpOnCW4=', NETWORKS.onyx), 'https://rpc.onyx.testnets.gno.land/tx?hash=0x9e52abaaf6e0d64e058179be5e08f94e559156a0998f3c5313c2362693a7096e');
+  assert.match(txLink('a+b/c=', NETWORKS.onyx), /gnoscan\.io\/transactions\/details\?txhash=a%2Bb%2Fc%3D&chainId=onyx-1$/);
+  assert.equal(recordLink('nlKrqvbg1k4FgXm+Xgj5TlWRVqCZjzxTE8I2JpOnCW4=').startsWith(NET.rpc + '/tx?hash=0x'), true, 'by default, the game network');
+  assert.match(sourceLink('realm'), new RegExp('/r/g1[a-z0-9]+/cutloose/' + DEPLOY.version + '$'));
+  assert.match(sourceLink('package'), new RegExp('/p/g1[a-z0-9]+/rigging/' + DEPLOY.version + '$'));
+});
+
+test('tonight names the rule that fired, with the things it fired on', () => {
+  const things = [{ id: 0, kind: 'hook', name: 'Hook' }, { id: 1, kind: 'barrel', name: 'Oak barrel' }, { id: 2, kind: 'lantern', name: 'Twin lantern A' }, { id: 3, kind: 'lantern', name: 'Twin lantern B' }, { id: 4, kind: 'keg', name: 'Ale keg' }];
+  const rope = (n, from, to, cut = false) => ({ rope: n, from, to, cut });
+  // ghost: rope 1 above the twins is cut, both stay
+  const g = { things, ropes: [rope(0, 0, 1), rope(1, 1, 2, true), rope(2, 2, 3), rope(3, 3, 2), rope(4, 1, 4)], hidden: [] };
+  assert.deepEqual(firedRule([1, 2, 3, 4], new Set([]), g, 1).title, 'Ghost pair');
+  assert.match(firedRule([1, 2, 3, 4], new Set([]), g, 1).text, /first twin lantern and the second twin lantern hold only each other/);
+  // hidden: the keg is kept by the ledger with its rope cut
+  const h = { things, ropes: [rope(0, 0, 1), rope(1, 1, 4, true)], hidden: [{ where: 'pocket', key: 'k', thing: 4 }] };
+  const hf = firedRule([1, 4], new Set([]), h, 1);
+  assert.equal(hf.title, 'Hidden hold');
+  assert.match(hf.text, /gnome\u2019s pocket still lists the ale keg/);
+  // shared: lantern cut from one rope, still held by the other
+  const sh = { things, ropes: [rope(0, 0, 2), rope(1, 0, 3), rope(2, 2, 4, true), rope(3, 3, 4)], hidden: [] };
+  assert.equal(firedRule([2, 3, 4], new Set([]), sh, 2).title, 'Shared hold');
+  // plain fall
+  const pf = { things, ropes: [rope(0, 0, 1, true), rope(1, 1, 4)], hidden: [] };
+  const plainFall = firedRule([1, 4], new Set([1, 4]), pf, 0);
+  assert.equal(plainFall.title, 'Plain fall');
+  assert.match(plainFall.text, /rope 0 fell: oak barrel, ale keg/);
+});
+
+test('the share line has the call, the rule, the block and the transaction link', () => {
+  const line = shareText({ where: 'tonight\u2019s rigging', right: 5, total: 6, rule: 'Hidden hold', rope: 2, height: 1899500, link: 'https://gnoscan.io/x', netLabel: 'Onyx testnet', play: 'https://site.example/app/' });
+  assert.equal(line, 'Cut Loose, tonight\u2019s rigging: I called 5 of 6 right (Hidden hold). Rope 2 was cut at block 1,899,500 on Onyx testnet. https://gnoscan.io/x Play: https://site.example/app/');
+  assert.ok(!shareText({ where: 'level 1', right: 1, total: 2, rope: 0, netLabel: 'n' }).includes('undefined'));
+});
+
+test('the twins are spoken as the first and the second', () => {
+  assert.equal(spoken('Twin lantern A'), 'first twin lantern');
+  assert.equal(spoken('Twin lantern B'), 'second twin lantern');
+  assert.equal(spoken('Brass lantern'), 'brass lantern');
 });
 
 test('every kind of thing has a drawing and every drawing is misregistered', () => {

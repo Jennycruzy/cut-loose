@@ -1,6 +1,7 @@
 // Scoring a call. `standing` is the things that were still there before the cut;
 // `called` is the set the player said would fall; `gone` is the set the chain
 // answered "not found" for.
+import { spoken } from './names.js';
 
 export function scoreCall(standing, called, gone) {
   let right = 0;
@@ -55,6 +56,49 @@ export function plainNote(gone) {
   return 'The chain removed ' + gone.size + (gone.size === 1 ? ' thing.' : ' things.') + ' Cut never said which.';
 }
 
+const WHERE = { ledger: 'ledger', pocket: 'gnome\u2019s pocket', ring: 'key ring' };
+
+// firedRule names the rule that decided this cut, in the order the game teaches
+// them: a ghost pair that stayed, a hold on the wall that kept a thing, a thing
+// another rope still holds, a plain fall. `gone` is everything the chain has
+// deleted so far, `before` the things standing before this cut, `rope` the rope
+// that was cut and `rig` the realm's rig after it.
+export function firedRule(before, gone, rig, rope) {
+  const h = holds(rig, gone);
+  const by = Object.fromEntries(rig.things.map((t) => [t.id, t]));
+  const nm = (id) => spoken(by[id].name);
+  const left = before.filter((id) => !gone.has(id));
+  const stayed = left.filter((id) => !h.byRope.has(id));
+  const ghosts = stayed.filter((id) => h.ghosts.has(id));
+  if (ghosts.length) {
+    return { title: 'Ghost pair', text: `The ${ghosts.map(nm).join(' and the ')} hold only each other, so the chain keeps them with nothing above.` };
+  }
+  const placed = stayed.filter((id) => h.byPlace.has(id));
+  if (placed.length) {
+    const id = placed[0];
+    const hid = (rig.hidden || []).find((x) => x.thing === id);
+    return { title: 'Hidden hold', text: `The ${WHERE[hid && hid.where] || 'place on the wall'} still lists the ${nm(id)}, so it stays with no rope above it.` };
+  }
+  const cut = rig.ropes.find((r) => r.rope === rope);
+  if (cut && left.includes(cut.to) && h.byRope.has(cut.to)) {
+    return { title: 'Shared hold', text: `The ${nm(cut.to)} lost one rope, but another rope still holds it, so it stays.` };
+  }
+  const fell = before.filter((id) => gone.has(id));
+  if (fell.length) return { title: 'Plain fall', text: `Everything that hung only from rope ${rope} fell: ${fell.map(nm).join(', ')}.` };
+  return { title: 'Nothing fell', text: 'Everything still has a hold.' };
+}
+
+// shareText is a line a player can paste: what they called, which rule, and a
+// link to the transaction that answered it.
+export function shareText({ where, right, total, rule, rope, height, link, netLabel, play }) {
+  const parts = [`Cut Loose, ${where}: I called ${right} of ${total} right`];
+  if (rule) parts[0] += ` (${rule})`;
+  parts[0] += `. Rope ${rope} was cut${height ? ' at block ' + Number(height).toLocaleString('en-US') : ''} on ${netLabel}.`;
+  if (link) parts.push(link);
+  if (play) parts.push('Play: ' + play);
+  return parts.join(' ');
+}
+
 // money turns a storage delta in bytes into the deposit moved, at 100 ugnot a byte.
 export function deposit(storageDelta) {
   if (storageDelta === null || storageDelta === undefined) return null;
@@ -66,7 +110,7 @@ export function deposit(storageDelta) {
 // plainError turns a relay refusal into words a visitor can act on.
 export function plainError(body, status) {
   if (!body || body.ok !== false) return 'Something went wrong. Try again in a moment.';
-  if (/time.?out|timed out|took too long/i.test(body.error || '')) return 'The test network was slow to answer. Wait a few seconds and try again.';
+  if (/time.?out|timed out|took too long/i.test(body.error || '')) return 'The network was slow to answer. Wait a few seconds and try again.';
   switch (body.code) {
     case 'ip_rate_limit':
     case 'token_rate_limit':
@@ -77,12 +121,14 @@ export function plainError(body, status) {
     case 'budget_used':
       return "The tavern's budget for today is used up. It opens again at 00:00 UTC.";
     case 'chain_unreachable':
-      return 'The test network did not answer. Try again in a minute.';
+      return 'The network did not answer. Try again in a minute.';
+    case 'no_rig':
+      return 'Your rigging was taken down after a quiet while. Pick the level again to hang a new one.';
     case 'chain_refused':
       if (/no rig/i.test(body.error)) return 'Your rigging was taken down after a quiet while. Pick the level again to hang a new one.';
-      if (/daily|limit|too many|budget/i.test(body.error)) return 'The realm says: ' + body.error;
+      if (/for today|daily|limit|too many|budget/i.test(body.error)) return 'The realm says: ' + body.error + '.';
       return 'The realm refused: ' + body.error + '.';
-    case 'bad_token':
+    case 'bad_secret':
     case 'bad_input':
     case 'bad_body':
       return body.error + '.';

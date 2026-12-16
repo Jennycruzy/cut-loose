@@ -3,10 +3,10 @@
 import { NET, txLink, recordLink, sourceLink } from './config.js';
 import { evalJSON, walkRig, objectFound, abci } from './chain.js';
 import { layout, floorSlots, placeId } from './layout.js';
-import { adopt, heading, levelBlurb, levelName } from './names.js';
+import { adopt, heading, levelBlurb, levelName, spoken } from './names.js';
 import * as skin from './skin.js';
-import { getToken, getRecord, addToRecord, getBest, offerBest } from './store.js';
-import { scoreCall, surprise, plainNote, holds, deposit, plainError } from './score.js';
+import { getSecret, getRecord, addToRecord, getBest, offerBest } from './store.js';
+import { scoreCall, surprise, plainNote, holds, deposit, plainError, firedRule, shareText } from './score.js';
 
 const $ = (s) => document.querySelector(s);
 const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -15,7 +15,10 @@ const FEATURED = { 1: 0, 2: 2, 3: 1, 4: 2, 5: 4, 6: 8, 7: 0 };
 const fmt = (n) => Number(n).toLocaleString('en-US');
 
 const S = {
-  token: getToken(),
+  secret: getSecret(), // what this browser keeps; only the relay can turn it into the key on the chain
+  token: null, // the key the chain sees, told by the relay
+  coach: null, // {loop, above, step}: the guided untie of a ghost pair
+  last: null, // what the last answer said, for the share line
   level: 0,
   rig: null, // Rig(key) JSON as hung
   ids: {}, // thing id -> object id
@@ -38,7 +41,7 @@ const S = {
 async function api(path, body) {
   let res;
   try {
-    res = await fetch(NET.api + path, { method: 'POST', body: JSON.stringify(body) });
+    res = await fetch(NET.api + path, { method: 'POST', body: JSON.stringify({ secret: S.secret, ...body }) });
   } catch {
     throw new Error('Could not reach the game server. Check your connection and try again.');
   }
@@ -49,8 +52,19 @@ async function api(path, body) {
     /* handled below */
   }
   if (!json || json.ok !== true) throw new Error(plainError(json, res.status));
+  if (json.token) S.token = json.token;
   return json;
 }
+
+// the relay says which key on the chain this browser's secret stands for
+async function ensureToken() {
+  if (!S.token) await api('/token', {});
+  return S.token;
+}
+
+// what a tag says: the kind of thing and the chain's own object number
+const tagLabel = (t) => `${t.kind} #${oidNum(t.id)}`;
+const sceneLabel = (t) => (S.short ? `#${oidNum(t.id)}` : tagLabel(t));
 
 function setPhase(p) {
   S.phase = p;
@@ -101,9 +115,19 @@ function cuttable(r) {
 function draw() {
   const rig = S.rig;
   if (!rig) return;
-  const labels = rig.things.filter((t) => t.kind !== 'hook').map((t) => '#' + oidNum(t.id));
-  const ll = Math.max(4, ...labels.map((l) => l.length));
-  const { L, fs } = place(rig, ll);
+  // tags name the thing (lantern #834); on a phone, when a wide row would shrink the whole scene
+  // below a readable size, the tags on the scene keep to the number and the names stay in the lists
+  const named = rig.things.filter((t) => t.kind !== 'hook');
+  const longest = (f) => Math.max(4, ...named.map((t) => f(t).length));
+  let ll = longest(tagLabel);
+  let placed = place(rig, ll);
+  S.short = false;
+  if (S.narrow && placed.fs > 17) {
+    S.short = true;
+    ll = longest(sceneLabel);
+    placed = place(rig, ll);
+  }
+  const { L, fs } = placed;
   S.layout = L;
   S.fs = fs;
   const svg = $('#scene');
@@ -137,13 +161,13 @@ function draw() {
       // what the chain deleted leaves its dark tag behind: "not found"
       const to = slots[t.id];
       const move = S.floor && to ? ` style="transform: translate(${to.x - n.x}px, ${to.y - n.y}px)"` : '';
-      out.push(`<g class="thing gone remains" data-id="${t.id}" data-dx="${to ? to.x - n.x : 0}" data-dy="${to ? to.y - n.y : 0}"${move}><g class="tag">${skin.tag(n, '#' + oidNum(t.id), `${S.ids[t.id] || ''} ${t.name}: not found`, fs, ll)}</g>${mk}</g>`);
+      out.push(`<g class="thing gone remains" data-id="${t.id}" data-dx="${to ? to.x - n.x : 0}" data-dy="${to ? to.y - n.y : 0}"${move}><g class="tag">${skin.tag(n, sceneLabel(t), `${S.ids[t.id] || ''} ${t.name}: not found`, fs, ll)}</g>${mk}</g>`);
       continue;
     }
     const cls = ['thing', S.called.has(t.id) ? 'called' : '', S.ghosts.has(t.id) && S.phase === 'done' ? 'ghosty found' : ''].join(' ');
     out.push(`<g class="${cls}" data-id="${t.id}" tabindex="0" role="button" aria-pressed="${S.called.has(t.id)}" aria-label="${skin.esc(t.name)}, object ${oidNum(t.id)}">
       <g class="body" style="transform-origin:${n.x}px ${n.y}px"><rect class="hit" x="${n.x - 46}" y="${n.y - 46}" width="92" height="92"/>${skin.thing(t.kind, n, t.name)}</g>
-      <g class="tag">${skin.tag(n, '#' + oidNum(t.id), (S.ids[t.id] || '') + ' ' + t.name, fs, ll)}</g>${mk}</g>`);
+      <g class="tag">${skin.tag(n, sceneLabel(t), (S.ids[t.id] || '') + ' ' + t.name, fs, ll)}</g>${mk}</g>`);
   }
   svg.innerHTML = out.join('');
   bindScene();
@@ -188,8 +212,7 @@ function bindScene() {
 function ropeSentence(r) {
   const by = Object.fromEntries(S.rig.things.map((t) => [t.id, t]));
   const from = by[r.from], to = by[r.to];
-  const low = (nm) => nm.charAt(0).toLowerCase() + nm.slice(1);
-  return `Rope ${r.rope} runs from the ${low(from.name)} down to the ${low(to.name)}.`;
+  return `Rope ${r.rope} runs from the ${spoken(from.name)} down to the ${spoken(to.name)}.`;
 }
 
 function renderCopy() {
@@ -205,9 +228,17 @@ function renderCopy() {
     $('#ask').textContent = 'Hang the rigging in the rafters. Then you call which things will fall, cut one rope, and the chain answers.';
     $('#calln').textContent = '';
   } else if (S.phase === 'call' && r) {
-    $('#ask').textContent = ropeSentence(r) + ' Which things will the chain remove?';
-    $('#calln').textContent = S.called.size ? `${S.called.size} called. Tap a rope to cut a different one.` : 'Tap the things you think will fall. Tap a rope to pick another one to cut.';
+    $('#ask').textContent = coachText(r) || ropeSentence(r) + ' Which things will the chain remove?';
+    $('#calln').textContent = S.narrow
+      ? (S.called.size ? `${S.called.size} called` : 'None called yet')
+      : S.called.size ? `${S.called.size} called. Tap a rope to cut a different one.` : 'Tap the things you think will fall. Tap a rope to pick another one to cut.';
   }
+  $('#stagecap').hidden = S.phase === 'done';
+  $('#stagecap').textContent = idle
+    ? `Live on ${NET.label}. Hang a level to begin.`
+    : S.phase === 'call'
+      ? 'Each tag says what the thing is and its object number on the chain. Tap things you think will fall; tap a rope to pick which one to cut.'
+      : 'The chain is answering. Each tag will show what it says about its object.';
   const done = S.phase === 'done';
   $('#ask').hidden = done;
   $('#calln').hidden = done || idle;
@@ -244,6 +275,7 @@ async function showPreview(n) {
   S.cutRopes = new Set();
   S.called = new Set();
   S.ghosts = new Set();
+  S.coach = null;
   $('#result').hidden = true;
   setPhase('idle');
   renderCopy();
@@ -292,11 +324,12 @@ async function startLevel(n) {
   $('#result').hidden = true;
   $('#hangwrap').hidden = true;
   $('#overlay').hidden = false;
-  $('#overlayText').textContent = `Hanging level ${n} on ${NET.label}. This takes a few seconds, because it is a real transaction.`;
+  $('#overlayText').textContent = `Hanging level ${n} on the ${NET.label}. This takes a few seconds, because it is a real transaction.`;
   document.querySelectorAll('[data-level]').forEach((b) => b.setAttribute('aria-current', String(Number(b.dataset.level) === n)));
   try {
+    await ensureToken();
     try {
-      await api('/hang', { token: S.token, level: n });
+      await api('/hang', { level: n });
     } catch (e) {
       // a slow node can answer late after the hang has landed: look before giving up
       const there = await evalJSON(`Rig("${S.token}")`).catch(() => null);
@@ -315,6 +348,14 @@ async function startLevel(n) {
     S.fallStamp++;
     S.rigTotal = { right: 0, total: 0, cuts: 0 };
     S.chosen = nextRope(FEATURED[n]);
+    if (S.coach) {
+      // the guided untie: find the rope that ties one twin back to the other and the rope above the pair
+      const t = twinRopes(rig);
+      if (t) {
+        S.coach = { ...t, step: 1 };
+        S.chosen = t.loop;
+      } else S.coach = null;
+    }
     $('#overlay').hidden = true;
     setPhase('call');
     draw();
@@ -324,6 +365,7 @@ async function startLevel(n) {
   } catch (e) {
     $('#overlay').hidden = true;
     S.rig = null;
+    S.coach = null;
     setPhase('idle');
     await showPreview(n);
     showError(e.message || 'Something went wrong. Try again in a moment.');
@@ -335,6 +377,24 @@ function nextRope(prefer) {
   if (!open.length) return null;
   const p = open.find((r) => r.rope === prefer);
   return (p || open[0]).rope;
+}
+
+// twinRopes finds the two ropes of a ghost pair's lesson: the one that closes
+// the loop (ties the second twin back to the first) and the one above the pair.
+function twinRopes(rig) {
+  const loop = rig.ropes.find((r) => rig.ropes.some((q) => q.from === r.to && q.to === r.from && q.rope < r.rope));
+  if (!loop) return null;
+  const pair = new Set([loop.from, loop.to]);
+  const above = rig.ropes.find((r) => pair.has(r.to) && !pair.has(r.from));
+  return above ? { loop: loop.rope, above: above.rope } : null;
+}
+
+// what the guide says while the player unties a pair
+function coachText(r) {
+  const c = S.coach;
+  if (!c) return '';
+  if (c.step === 1) return `Untie the twins. Cut rope ${c.loop}: it ties one twin back to the other. Nothing will fall yet, so there is nothing to call.`;
+  return `Now cut rope ${c.above}, the one above the twins. Neither twin holds the other now. What will the chain do with them?`;
 }
 
 async function chainHeight() {
@@ -367,7 +427,7 @@ async function cut() {
   })();
   let tx;
   try {
-    tx = await api('/cut', { token: S.token, rope });
+    tx = await api('/cut', { rope });
   } catch (e) {
     // a slow node can answer late after the cut has landed: ask the realm before giving up
     const there = await evalJSON(`Rig("${S.token}")`).catch(() => null);
@@ -394,7 +454,7 @@ async function cut() {
     setPhase('call');
     $('#wait').textContent = '';
     renderCopy();
-    showError('The cut went through, but the test network did not answer our questions about it. Reload and look again.');
+    showError('The cut went through, but the network did not answer our questions about it. Reload and look again.');
     return;
   }
   const goneNow = new Set(answers.filter(([, f]) => !f).map(([id]) => id));
@@ -435,42 +495,60 @@ async function animateAnswer(before, goneNow, answers) {
   if (!reduce() && goneNow.size) await sleep(1200);
 }
 
-function finish({ before, calledNow, goneNow, tx, fresh }) {
+function finish({ before, calledNow, goneNow, tx, fresh, rope }) {
   const sc = scoreCall(before, calledNow, goneNow);
+  const untying = S.coach && S.coach.step === 1; // the first cut of the guided untie is not a call
   S.marks = new Map(before.map((id) => [id, calledNow.has(id) === goneNow.has(id)]));
-  addToRecord(sc.right, sc.total);
-  S.rigTotal = { right: S.rigTotal.right + sc.right, total: S.rigTotal.total + sc.total, cuts: S.rigTotal.cuts + 1 };
-  S.visit = { right: S.visit.right + sc.right, total: S.visit.total + sc.total, cuts: S.visit.cuts + 1 };
-  offerBest(S.level, S.rigTotal.right, S.rigTotal.total);
+  if (!untying) {
+    addToRecord(sc.right, sc.total);
+    S.rigTotal = { right: S.rigTotal.right + sc.right, total: S.rigTotal.total + sc.total, cuts: S.rigTotal.cuts + 1 };
+    S.visit = { right: S.visit.right + sc.right, total: S.visit.total + sc.total, cuts: S.visit.cuts + 1 };
+    offerBest(S.level, S.rigTotal.right, S.rigTotal.total);
+  } else {
+    S.marks = new Map();
+  }
   const sur = surprise(before, calledNow, S.gone, fresh);
+  const fired = firedRule(before, S.gone, fresh, rope);
   setPhase('done');
   $('#wait').textContent = '';
-  $('#score').textContent = `Your call: ${sc.right} of ${sc.total} right`;
+  $('#score').textContent = untying ? 'Untied. Nothing fell.' : `Your call: ${sc.right} of ${sc.total} right`;
   const sp = $('#surprise');
   sp.hidden = !sur;
   sp.textContent = sur ? sur.text : '';
-  $('#note').textContent = sur ? '' : plainNote(goneNow);
-  // the rule of the level, now that the chain has answered
-  const rule = fresh && fresh.title ? (S.level !== 7 ? `${fresh.title}. ${fresh.lesson}` : fresh.lesson) : '';
-  $('#rule').textContent = rule ? `The rule: ${rule}` : '';
-  const num = (id) => '#' + oidNum(id);
+  const twinsGone = S.coach && S.coach.step === 2 && goneNow.size > 0;
+  $('#note').textContent = sur ? '' : twinsGone ? 'Both twins are gone from the chain. You untied them first, so nothing held either one, and with nothing above them the chain swept them both.' : untying ? 'Each twin still holds the other, but nothing else holds either of them yet. Now cut the rope above them.' : plainNote(goneNow);
+  // the rule of the level, now that the chain has answered; tonight's rigging says which rule fired
+  const rule = S.level === 7 ? `${fired.title}. ${fired.text}` : fresh && fresh.title ? `${fresh.title}. ${fresh.lesson}` : '';
+  $('#rule').textContent = rule ? (S.level === 7 ? `The rule that fired: ${rule}` : `The rule: ${rule}`) : '';
+  const num = (id) => tagLabel(fresh.things.find((t) => t.id === id) || { kind: 'thing', id });
   const nf = before.filter((id) => goneNow.has(id)).map(num);
   const fd = before.filter((id) => !goneNow.has(id)).map(num);
-  $('#lists').textContent = `Not found: ${nf.join(' ') || 'none'} · Found: ${fd.join(' ') || 'none'}`;
+  $('#lists').textContent = `Not found: ${nf.join(', ') || 'none'} · Found: ${fd.join(', ') || 'none'}`;
   $('#block').textContent = tx.height ? fmt(tx.height) : 'a recent block';
   const a = $('#tx');
   a.textContent = tx.hash ? tx.hash.slice(0, 10) + '…' : 'confirmed by the realm';
   if (tx.hash) {
-    a.href = recordLink(tx.hash);
-    $('#txscan').href = txLink(tx.hash);
+    a.href = txLink(tx.hash);
+    $('#txscan').href = recordLink(tx.hash);
   } else {
     a.removeAttribute('href');
     $('#txscan').removeAttribute('href');
   }
   $('#txscan').hidden = !tx.hash;
   const d = deposit(tx.storageDelta);
-  $('#bytes').textContent = d ? (d.back ? `The realm freed ${fmt(d.bytes)} bytes and the deposit of ${d.gnot} GNOT came back.` : `The realm now holds ${fmt(d.bytes)} more bytes.`) : '';
-  $('#running').textContent = runningText();
+  $('#bytes').textContent = d ? (d.back ? `The realm freed ${fmt(d.bytes)} bytes. The deposit of ${d.gnot} GNOT went back to the house account that pays for every rig, not to you.` : `The realm now holds ${fmt(d.bytes)} more bytes. The house account paid the deposit, not you.`) : '';
+  $('#running').textContent = untying ? '' : runningText();
+  S.last = untying ? null : {
+    where: S.level === 7 ? 'tonight\u2019s rigging' : `level ${S.level}, ${levelName(S.level).toLowerCase()}`,
+    right: sc.right, total: sc.total, rule: fired.title, rope, height: tx.height, link: tx.hash ? txLink(tx.hash) : '',
+  };
+  $('#share').hidden = !S.last;
+  $('#share').textContent = 'Copy your result';
+  // a ghost pair that stayed can be untied: the guided retry
+  const canUntie = !!(sur && sur.kind === 'ghost' && !S.coach);
+  $('#untiebox').hidden = !canUntie;
+  if (S.coach && S.coach.step === 1) S.coach.step = 2;
+  else if (S.coach && S.coach.step === 2) S.coach = null;
   $('#result').hidden = false;
   $('#cut').hidden = true;
   const left = S.rig.ropes.filter(cuttable);
@@ -485,6 +563,28 @@ function finish({ before, calledNow, goneNow, tx, fresh }) {
   }, reduce() ? 0 : 1500);
   // on a phone keep the scene and the answer in view together; on a desktop the page stays where it is
   if (S.narrow) $('#stage').scrollIntoView({ block: 'start', behavior: reduce() ? 'auto' : 'smooth' });
+}
+
+// copy the result as one line to paste, with the link of the transaction
+async function copyResult() {
+  if (!S.last) return;
+  const text = shareText({ ...S.last, netLabel: NET.label, play: location.origin + location.pathname });
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;left:-999px';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch { /* the line stays shown below */ }
+    ta.remove();
+  }
+  $('#share').textContent = 'Copied';
+  $('#sharetext').textContent = text;
+  $('#sharetext').hidden = false;
+  setTimeout(() => { $('#share').textContent = 'Copy your result'; }, 2500);
 }
 
 // the fallen tags, with their tick or cross, slide down to a row along the floor
@@ -505,9 +605,10 @@ function anotherRope() {
   S.called = new Set();
   S.marks = new Map();
   S.fallStamp++;
-  S.chosen = nextRope();
+  S.chosen = S.coach && S.coach.step === 2 ? S.coach.above : nextRope();
   setPhase('call');
   $('#result').hidden = true;
+  $('#sharetext').hidden = true;
   draw();
 }
 
@@ -545,8 +646,14 @@ async function init() {
   $('#next').addEventListener('click', nextLevel);
   $('#replay').addEventListener('click', () => startLevel(S.level));
   $('#start').addEventListener('click', () => startLevel(S.level || 1));
+  $('#share').addEventListener('click', copyResult);
+  $('#untie').addEventListener('click', () => {
+    S.coach = { step: 0 };
+    startLevel(S.level);
+  });
   $('#sourcelink').href = sourceLink('realm');
   $('#net').textContent = `on gno.land · ${NET.label}`;
+  ensureToken().catch(() => {});
   $('#record').textContent = recordText();
   S.shapes = {};
   try {

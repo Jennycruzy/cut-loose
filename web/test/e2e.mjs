@@ -5,7 +5,8 @@
 // live through the public URL: hang, call, cut, read the chain's answer.
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
-// the page reads Onyx directly, so the test can too
+// the page reads the chain directly, so the test can too
+import { NET, netOf } from '../js/config.js';
 
 
 const base = (process.argv[2] || 'http://127.0.0.1:8080').replace(/\/$/, '');
@@ -70,6 +71,10 @@ try {
       await page.open(base + path, w, h, mobile);
       const over = await page.eval('document.documentElement.scrollWidth - window.innerWidth');
       check(over <= 0, `${path} at ${w}px has no sideways overflow (scrollWidth minus width = ${over})`);
+      if (path === '/proof/' && mobile) {
+        const tall = await page.eval('document.documentElement.scrollHeight');
+        check(tall <= 4500, `/proof/ on a ${w}px phone is short, with every run and rule folded (${tall} px tall)`);
+      }
       check(page.realErrors().length === 0, `${path} at ${w}px has no console errors ${page.errors.join(' | ')}`);
       const title = await page.eval('document.title');
       check(!!title, `${path} has a title: ${title}`);
@@ -88,8 +93,7 @@ try {
       tags: [...document.querySelectorAll('#scene .thing .tag text')].map((t) => t.textContent),
       things: document.querySelectorAll('#scene .thing').length,
       ropes: document.querySelectorAll('#scene .rope .badge').length,
-      startInStage: !!document.querySelector('#stage #start'),
-      startVisible: (() => { const r = document.querySelector('#start').getBoundingClientRect(); return r.width > 0 && r.height >= 44; })(),
+      startRect: (() => { const r = document.querySelector('#start').getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), h: Math.round(r.height), w: Math.round(r.width), vh: innerHeight }; })(),
       h1: document.querySelector('h1').textContent,
       giant: document.body.textContent.includes('The chain decides what falls.') && document.querySelector('h1').textContent.includes('decides'),
       dim: document.querySelector('#scene').classList.contains('preview'),
@@ -97,7 +101,8 @@ try {
     })`);
     check(first.things >= 4 && first.ropes >= 4, `${w}px: the level's own shape is drawn before anything is hung (${first.things} things, ${first.ropes} ropes)`);
     check(first.tags.every((t) => /^not hung( yet)?$/.test(t)), `${w}px: every tag reads "${first.tags[0]}"`);
-    check(first.startInStage && first.startVisible, `${w}px: the Hang button is inside the stage and big enough to tap`);
+    check(first.startRect.h >= 44 && first.startRect.w > 0, `${w}px: the Hang button is big enough to tap (${first.startRect.w}x${first.startRect.h})`);
+    if (w >= 390) check(first.startRect.top >= 0 && first.startRect.bottom <= first.startRect.vh, `${w}px: the Hang button is above the fold (${first.startRect.top}-${first.startRect.bottom} of ${first.startRect.vh})`);
     check(first.dim, `${w}px: the preview is dimmed`);
     check(!first.giant, `${w}px: the heading is the level title: "${first.h1}"`);
     log(`- caption colours ${first.caption} (checked below)`);
@@ -115,13 +120,15 @@ try {
   const { holds, surprise: surpriseOf } = await import('../js/score.js');
   const { heading, levelName } = await import('../js/names.js');
   const click = (sel) => page.eval(`document.querySelector(${JSON.stringify(sel)}).click()`);
+  // the key the chain sees for this browser's secret, as the relay tells it
+  const tokenOf = () => page.eval(`fetch('/api/token', {method: 'POST', body: JSON.stringify({secret: localStorage.getItem('cutloose.secret')})}).then((r) => r.json()).then((j) => j.token)`);
 
   // one cut of the rigging that is hung: call what a tree-minded player would, cut, read the answer, check it
   async function playCut(n, label, w) {
-    const token = await page.eval('localStorage.getItem("cutloose.token")');
+    const token = await tokenOf();
     const rig = await evalJSON(`Rig("${token}")`);
     const rope = await page.eval('Number(document.querySelector("#scene .rope.chosen").dataset.rope)');
-    const objOf = await page.eval(`Object.fromEntries([...document.querySelectorAll('#scene .thing[data-id][role=button]')].map((g) => [g.dataset.id, g.querySelector('.tag text').textContent]))`);
+    const objOf = await page.eval(`Object.fromEntries([...document.querySelectorAll('#scene .thing[data-id][role=button]')].map((g) => [g.dataset.id, g.querySelector('.tag text').textContent.match(/#\\d+/)[0]]))`);
     const standingIds = Object.keys(objOf).map(Number);
     const wantAll = predictFall(rig, rope); // everything the chain has deleted so far, this cut and earlier ones
     const want = new Set([...wantAll].filter((id) => standingIds.includes(id)));
@@ -139,7 +146,7 @@ try {
       const refused = await page.eval('document.body.dataset.phase === "call" && document.querySelector("#error").textContent');
       if (refused) {
         log(`- ${label}: the page said "${refused}"; pressing Cut again, as a player would`);
-        check(/slow to answer|try again|wait/i.test(refused), `${label}: the refusal is in plain words`);
+        check(/slow to answer|try again|wait|full for today/i.test(refused), `${label}: the refusal is in plain words`);
         await sleep(8000);
         await click('#cut');
         await sleep(1200);
@@ -163,6 +170,7 @@ try {
       block: document.querySelector('#block').textContent,
       href: document.querySelector('#tx').href,
       scan: document.querySelector('#txscan').href,
+      capHidden: document.querySelector('#stagecap').hidden,
       bytes: document.querySelector('#bytes').textContent,
       right: document.querySelectorAll('#scene .callmark.right').length,
       wrong: document.querySelectorAll('#scene .callmark.wrong').length,
@@ -187,20 +195,58 @@ try {
     const expected = surpriseOf(standingIds, guess, cumGone, after);
     check((res.surprise ? 1 : 0) === (expected ? 1 : 0), `${label}: "the chain surprised you" ${expected ? 'shown' : 'not shown'}${res.surprise ? ': ' + res.surprise.slice(0, 90) : ''}`);
     if (expected) check(res.surprise.includes(expected.kind === 'ghost' ? 'hold each other' : 'dotted gold thread'), `${label}: the surprise names the right cause (${expected.kind})`);
-    check(res.rule.startsWith('The rule: '), `${label}: the rule is revealed after the answer: ${res.rule.slice(0, 70)}`);
+    check(/^The rule/.test(res.rule), `${label}: the rule is revealed after the answer: ${res.rule.slice(0, 70)}`);
+    if (n === 7) check(/^The rule that fired: (Ghost pair|Hidden hold|Shared hold|Plain fall|Nothing fell)\./.test(res.rule), `${label}: tonight's result names the rule that fired: ${res.rule.slice(0, 90)}`);
+    check(/house account/.test(res.bytes), `${label}: the deposit line says it goes to the house account: ${res.bytes.slice(0, 90)}`);
+    check(res.capHidden, `${label}: the tap hint is gone after the answer`);
+    await page.eval('document.querySelector("#share").click()');
+    await sleep(400);
+    const shared = await page.eval('document.querySelector("#sharetext").textContent');
+    check(/Cut Loose, .*I called \d+ of \d+ right \(.+\)\. Rope \d+ was cut at block [\d,]+ on .+\. https:\/\/gnoscan\.io\/transactions\/details\?txhash=/.test(shared) || !res.href.includes('gnoscan'), `${label}: the share line has the call, the rule, the block and the tx link: ${shared.slice(0, 120)}`);
     check(/This rigging: \d+ of \d+ calls right over \d+ cuts?/.test(res.running), `${label}: running total "${res.running.slice(0, 80)}"`);
     check(res.remains >= predictedGone.size, `${label}: ${res.remains} fallen tags kept`);
     if (predictedGone.size) check(res.lowestRemain >= res.floorTop - 2, `${label}: the fallen tags have moved to the floor (top ${res.lowestRemain}, floor ${res.floorTop})`);
     check(res.sceneBottom > 0 && res.scoreBottom <= res.vh * (w < 600 ? 1.6 : 1.6), `${label}: scene and scorecard are close together (scene bottom ${res.sceneBottom}, score bottom ${res.scoreBottom}, screen ${res.vh})`);
-    if (res.href.includes('/tx?hash=0x')) {
-    const rec = await (await fetch(res.href)).json();
-    check(res.href.includes('/tx?hash=0x') && String(rec.result?.height) === res.block.replace(/,/g, ''), `${label}: the tx link is the chain's own record, in block ${res.block}`);
-    check(res.scan.includes('gnoscan.io') && res.scan.includes('chainId=onyx-1'), `${label}: the gnoscan link carries the chain id`);
+    if (res.scan.includes('/tx?hash=0x')) {
+    const rec = await (await fetch(res.scan)).json();
+    check(String(rec.result?.height) === res.block.replace(/,/g, ''), `${label}: the raw node record is in block ${res.block}`);
+    check(res.href.includes('gnoscan.io/transactions/details?txhash=') && (!NET.explorerChainParam || res.href.includes('chainId=' + NET.chainId)), `${label}: the main tx link is the readable explorer page and carries the chain id`);
     } else log(`- ${label}: the node was slow to confirm; the realm showed the cut landed, so the page went on without a tx link`);
     check(page.realErrors().length === 0, `${label}: no console errors ${page.errors.join(' | ')}`);
     log(`- ${label} block ${res.block}; ${res.lists}; ${res.bytes} | ${res.running} | ${res.record}`);
     await page.shot(`play-${label}-${w}`);
     return { res, y0 };
+  }
+
+  // the guided untie: hang the twins again, cut the rope that ties one twin back to the other, then the rope above them
+  async function waitDone() {
+    await page.until('!document.querySelector("#result").hidden && document.body.dataset.phase === "done"', 150000);
+  }
+  async function playUntie(w) {
+    check(await page.eval('!document.querySelector("#untiebox").hidden'), 'level 3: the answer offers to untie the twins');
+    await sleep(14000);
+    await click('#untie');
+    await page.until('document.body.dataset.phase === "call" && document.querySelectorAll("#scene .thing[role=button]").length > 0', 150000);
+    const ask1 = await page.eval('document.querySelector("#ask").textContent');
+    check(/Untie the twins\. Cut rope \d/.test(ask1), `level 3: the guide says what to cut first: ${ask1.slice(0, 80)}`);
+    await sleep(2000);
+    await click('#cut');
+    await waitDone();
+    const r1 = await page.eval('({ score: document.querySelector("#score").textContent, lists: document.querySelector("#lists").textContent, rec: document.querySelector("#record").textContent })');
+    check(r1.score === 'Untied. Nothing fell.' && /Not found: none/.test(r1.lists), `level 3: cutting the loop rope lets nothing fall: ${r1.score} | ${r1.lists.slice(0, 60)}`);
+    await sleep(8000);
+    await click('#again');
+    const ask2 = await page.eval('document.querySelector("#ask").textContent');
+    check(/^Now cut rope \d+, the one above the twins/.test(ask2), `level 3: then the rope above them: ${ask2.slice(0, 70)}`);
+    await page.eval(`[...document.querySelectorAll('#scene .thing[role=button]')].filter((g) => /twin/i.test(g.getAttribute('aria-label'))).forEach((g) => g.dispatchEvent(new MouseEvent('click', {bubbles: true})))`);
+    await sleep(2000);
+    await click('#cut');
+    await waitDone();
+    const r2 = await page.eval('({ score: document.querySelector("#score").textContent, lists: document.querySelector("#lists").textContent, note: document.querySelector("#note").textContent, surprise: document.querySelector("#surprise").hidden })');
+    check((r2.lists.match(/lantern #\d+/g) || []).length >= 2 && /Not found: [^·]*lantern #\d+, [^·]*lantern #\d+/.test(r2.lists), `level 3: both twins are not found after the untie: ${r2.lists.slice(0, 120)}`);
+    check(r2.surprise && /swept them both/.test(r2.note), `level 3: the page says why: ${r2.note.slice(0, 60)}`);
+    check(/Your call: 4 of 4 right|Your call: \d of \d right/.test(r2.score), `level 3: the second cut is scored as a call: ${r2.score}`);
+    await page.shot(`untied-${w}`);
   }
 
   async function playLevel(n, w, h, mobile, again) {
@@ -223,7 +269,7 @@ try {
       const shownError = await page.eval('document.querySelector("#error").textContent');
       if (shownError) {
         log(`- level ${n}: the page said "${shownError}"; pressing Hang again, as a player would`);
-        check(/try again|slow to answer|wait/i.test(shownError), `level ${n}: the refusal is in plain words`);
+        check(/try again|slow to answer|wait|full for today/i.test(shownError), `level ${n}: the refusal is in plain words`);
         check(await page.eval('!document.querySelector("#hangwrap").hidden'), `level ${n}: the Hang button is back after a refusal`);
         await sleep(6000);
         await click('#start');
@@ -236,7 +282,7 @@ try {
       throw err;
     }
     const hungIn = ((Date.now() - t0) / 1000).toFixed(1);
-    const token = await page.eval('localStorage.getItem("cutloose.token")');
+    const token = await tokenOf();
     const rig = await evalJSON(`Rig("${token}")`);
     const wheres = new Set(rig.hidden.map((x) => x.where));
     const live = await page.eval(`({ threads: document.querySelectorAll('#scene .thread').length, places: [...document.querySelectorAll('#scene .place')].map((p) => p.dataset.where) })`);
@@ -249,7 +295,14 @@ try {
     check(px >= 12, `level ${n}: tag text is ${px}px on screen`);
     check(tap >= 44, `level ${n}: the smallest thing is ${tap}px across to tap`);
     log(`- level ${n} (${levelName(n)}) hung in ${hungIn} s`);
+    const tags = await page.eval(`[...document.querySelectorAll('#scene .thing[role=button] .tag text')].map((t) => t.textContent)`);
+    check(tags.every((t) => (w < 600 ? /^([a-z]+ )?#\d+$/ : /^[a-z]+ #\d+$/).test(t)), `level ${n}: every tag names its thing by number, and by kind where the scene has room: ${tags.slice(0, 3).join(', ')}`);
+    if (w < 600) {
+      const cn = await page.eval(`(() => { const e = document.querySelector('#calln'); return { shown: e.getBoundingClientRect().height > 0, text: e.textContent }; })()`);
+      check(cn.shown && /called/.test(cn.text), `level ${n}: the counter shows on a phone: "${cn.text}"`);
+    }
     const first = await playCut(n, `level ${n}`, w);
+    if (n === 3 && first.res.surprise) await playUntie(w);
     if (again) {
       // keep cutting the same rigging: a second real cut, with the running total
       const left = await page.eval('!document.querySelector("#again").hidden');
@@ -264,7 +317,7 @@ try {
       check(/over 2 cuts/.test(second.res.running), `level ${n}: the total counts both cuts: ${second.res.running.slice(0, 70)}`);
       check(/Best rigging:/.test(second.res.record), `level ${n}: the personal best is shown: ${second.res.record.slice(-60)}`);
     }
-    await page.eval(`fetch('/api/reset', {method: 'POST', body: JSON.stringify({token: localStorage.getItem('cutloose.token')})}).then(r => r.status)`);
+    await page.eval(`fetch('/api/reset', {method: 'POST', body: JSON.stringify({secret: localStorage.getItem('cutloose.secret')})}).then(r => r.status)`);
     return first;
   }
 
@@ -274,18 +327,22 @@ try {
     await playLevel(n, 390, 844, true, [1, 4, 7].includes(n));
   }
 
-  log('\n## One real play on a desktop, for the README pictures\n');
+  log('\n## Every level played live on a desktop, 1440 x 900\n');
   if (process.env.DESKTOP !== '0') {
-    await page.open(base + '/app/', 1100, 760, false);
-    await playLevel(3, 1100, 760, false, false);
+    await page.open(base + '/app/', 1440, 900, false);
+    for (const n of (process.env.LEVELS || '1,2,3,4,5,6,7').split(',').map(Number)) {
+      await playLevel(n, 1440, 900, false, false);
+    }
   }
 
   log('\n## gnoscan opens a transaction that it has indexed\n');
   {
     // a proof-page transaction (indexed); gnoscan lags behind the chain for new blocks
     const receipts = JSON.parse(await (await fetch(base + '/data/receipts.json')).text());
-    const hash = receipts.rules.find((r) => r.id === 'ghost').steps.find((s) => s.call === 'Cut').tx;
-    const url = `https://gnoscan.io/transactions/details?txhash=${encodeURIComponent(hash)}&chainId=onyx-1`;
+    const run = receipts.runs.find((r) => r.id === 'v1') || receipts.runs[0]; // an older run: gnoscan has indexed it
+    const hash = run.rules.find((r) => r.id === 'ghost').steps.find((s) => s.call === 'Cut').tx;
+    const rn = netOf(run.network);
+    const url = `${rn.explorer}/transactions/details?txhash=${encodeURIComponent(hash)}${rn.explorerChainParam ? '&chainId=' + rn.chainId : ''}`;
     await page.send('Page.navigate', { url });
     let found = false;
     const g0 = Date.now();
@@ -293,7 +350,7 @@ try {
       await sleep(1000);
       found = await page.eval(`document.documentElement.outerHTML.includes(${JSON.stringify(hash)})`).catch(() => false);
     }
-    check(found, `gnoscan shows the ghost-pair cut ${hash.slice(0, 12)}… for onyx-1 (after ${((Date.now() - g0) / 1000).toFixed(0)} s)`);
+    check(found, `gnoscan shows the ghost-pair cut ${hash.slice(0, 12)}… for ${rn.chainId} (after ${((Date.now() - g0) / 1000).toFixed(0)} s)`);
     await page.shot('gnoscan-tx');
   }
 } catch (e) {

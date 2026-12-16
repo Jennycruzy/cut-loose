@@ -26,3 +26,11 @@ export const levelBlurb = (n) => (LEVELS[n] || {}).blurb || '';
 
 // The heading on the game page: "Level 3: The twins", and "Tonight's rigging" for the nightly one.
 export const heading = (n) => (n === 7 ? levelName(7) : `Level ${n}: ${levelName(n)}`);
+
+// spoken is a thing's name as it reads inside a sentence: "the brass lantern".
+// The two twins, named A and B on the chain, read as the first and second twin.
+export function spoken(name) {
+  if (/^Twin lantern A$/i.test(name)) return 'first twin lantern';
+  if (/^Twin lantern B$/i.test(name)) return 'second twin lantern';
+  return name.charAt(0).toLowerCase() + name.slice(1);
+}
