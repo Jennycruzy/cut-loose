@@ -188,7 +188,7 @@ test('the proof page has a fresh run of every rule on the current realm, named a
   assert.equal(cur.length, 1, 'exactly one run is the current one');
   assert.equal(cur[0].version, DEPLOY.version);
   assert.equal(cur[0].network, DEPLOY.network);
-  assert.deepEqual(cur[0].rules.map((r) => r.id), ['plain', 'shared', 'ghost', 'untie', 'hidden', 'pocket', 'ring']);
+  assert.deepEqual(cur[0].rules.map((r) => r.id), ['plain', 'shared', 'ghost', 'untie', 'hidden', 'pocket', 'ring', 'tonight']);
   for (const r of cur[0].rules) {
     assert.equal(r.name, levelName(r.level), `receipt ${r.id}`);
     assert.ok(r.title && r.lesson && r.steps.length >= 2 && r.answers.length >= 1);
@@ -456,7 +456,7 @@ test('tonight names the rule that fired, with the things it fired on', () => {
   const pf = { things, ropes: [rope(0, 0, 1, true), rope(1, 1, 4)], hidden: [] };
   const plainFall = firedRule([1, 4], new Set([1, 4]), pf, 0);
   assert.equal(plainFall.title, 'Plain fall');
-  assert.match(plainFall.text, /rope 0 fell: oak barrel, ale keg/);
+  assert.match(plainFall.text, /Once rope 0 let go, nothing held these any more, and they fell: oak barrel, ale keg/);
 });
 
 test('the share line is short: the night, the score, a square for each call, the rule, then the links', () => {
@@ -729,9 +729,9 @@ test('a rule that fired on an earlier cut is not announced again on the next one
 });
 
 test('the lines under a result name what fired on this cut and the lesson of the level apart', () => {
-  const fired = [{ title: 'Plain fall', text: 'Everything that hung only from rope 2 fell: the keg.' }];
+  const fired = [{ title: 'Plain fall', text: 'Once rope 2 let go, nothing held these any more, and they fell: the keg.' }];
   const a = ruleLines({ level: 2, fired, title: 'Shared hold', lesson: 'A thing with two ropes stays.' });
-  assert.equal(a.fired, 'What fired on this cut: Plain fall. Everything that hung only from rope 2 fell: the keg.');
+  assert.equal(a.fired, 'What fired on this cut: Plain fall. Once rope 2 let go, nothing held these any more, and they fell: the keg.');
   assert.equal(a.lesson, 'This level teaches: Shared hold. A thing with two ropes stays.');
   // the share line names the same rule as the box
   assert.match(shareText({ level: 2, right: 1, total: 1, calls: [true], rule: fired.map((f) => f.title).join(' + '), link: 'x' }), /Plain fall/);
@@ -882,4 +882,25 @@ test('the test counts on the proof page are what the repository runs', () => {
   assert.equal(countIn('../../p/rigging/rigging_test.gno', /^func Test/gm) + countIn('../../r/cutloose/cutloose_test.gno', /^func Test/gm) + countIn('../../r/cutloose/textdump_test.gno', /^func Test/gm), counts.unit, 'gno unit tests');
   const ci = readSource(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
   assert.ok(/agree" -days 60/.test(ci) && /60 nightly riggings/.test(counts.agreementLevels), 'CI runs the agreement test over the nights the page reports');
+});
+
+test('a thing kept by its other rope after the thing above it fell is a shared hold, and a plain fall does not say "only from"', () => {
+  const rig = {
+    things: [{ id: 0, kind: 'hook', name: 'Beam hook' }, { id: 1, kind: 'hook', name: 'Lintel hook' }, { id: 2, kind: 'barrel', name: 'Oak barrel' }, { id: 3, kind: 'lantern', name: 'Brass lantern' }, { id: 4, kind: 'chandelier', name: 'Chandelier' }],
+    ropes: [{ rope: 0, from: 0, to: 2, cut: true }, { rope: 1, from: 1, to: 3, cut: false }, { rope: 2, from: 2, to: 4, cut: false }, { rope: 3, from: 3, to: 4, cut: false }],
+    hidden: [],
+  };
+  const f = firedRules([2, 3, 4], new Set([2]), rig, 0);
+  assert.deepEqual(f.map((x) => x.title), ['Shared hold']);
+  assert.match(f[0].text, /chandelier lost one rope, but another rope still holds it/);
+  const plain = firedRules([2], new Set([2]), { things: rig.things.slice(0, 3), ropes: [rig.ropes[0]], hidden: [] }, 0);
+  assert.ok(!/only from/.test(plain[0].text), plain[0].text);
+});
+
+test('the guided untie is practice: no marks, no calls asked for and the things are not buttons', () => {
+  const src = readSource(new URL('../js/game.js', import.meta.url), 'utf8');
+  assert.ok(src.includes('if (coached) S.marks = new Map()'), 'a practice cut shows no marks');
+  assert.ok(src.includes("if (S.phase !== 'call' || S.coach) return;"), 'a thing cannot be tapped in the untie');
+  assert.ok(src.includes("const tap = S.coach ? '' :"), 'a thing is not a button in the untie');
+  assert.ok(/\$\('#calln'\)\.textContent = S\.coach\n\s+\? untieHints/.test(src), 'both untie steps say what to press, not what to call');
 });

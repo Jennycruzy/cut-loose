@@ -28,9 +28,9 @@ On a phone the scene comes first and the answer follows below it, with the objec
 
 ![The same level on a phone, before the cut](docs/play-called-phone.png) ![After the answer on a phone: the two called twins stayed, shown with red crosses](docs/play-answered-phone.png)
 
-Each thing has one name, given by the rigging package, and every tag, prompt, list and the result card uses it: a tag reads the name and the chain's object number (`Brass lantern #834`), and on a small screen the name is cut to its first word (`Brass #834`), which the package keeps different for every thing in a rigging; when a rigging is so wide that even that would shrink the tags below a readable size (level 6 on a narrow phone), the tag keeps the first word and the object numbers move to the lists under the answer, and the caption says so. The levels are named for what hangs in them, and each level's one-line blurb is written by the package from the things that hang there (a test checks every blurb against its things), so neither gives the answer away. The realm's `Render` and `Levels()` show only the name and blurb until a rope has been cut; after the chain has answered, `Rig()` and the rig page also tell the rule (the level's `Title` and `Lesson`), and the scorecard shows it. `Rig()` also says, for each rope, whether it can still be cut (`live`): a rope inside a pair that nothing above holds any more is not live, and `Cut` refuses it.
+Each thing has one name, given by the rigging package, and every tag, prompt, list and the result card uses it: a tag reads the name and the chain's object number (`Brass lantern #834`), and on a small screen the name is cut to its first word (`Brass #834`), which the package keeps different for every thing in a rigging; when a rigging is so wide that even that would shrink the tags below a readable size (level 6 on a narrow phone), the tag keeps the first word and the object numbers move to the lists under the answer, and the line above the Cut button says so. The levels are named for what hangs in them, and each level's one-line blurb is written by the package from the things that hang there (a test checks every blurb against its things), so neither gives the answer away. The realm's `Render` and `Levels()` show only the name and blurb until a rope has been cut; after the chain has answered, `Rig()` and the rig page also tell the rule (the level's `Title` and `Lesson`), and the scorecard shows it. `Rig()` also says, for each rope, whether it can still be cut (`live`): a rope inside a pair that nothing above holds any more is not live, and `Cut` refuses it.
 
-Scoring is simple: a point for each thing you called that fell. After the answer each tag that was called or that fell carries one of three marks: a green tick (called, and it fell), a red cross (called, and it stayed) or a grey ring (it fell and you did not call it). The headline says it in the same words ("2 called · 1 right"). A thing you left alone that stayed has no mark and does not count, so calling nothing cannot score. If something stays with no rope above it, the page says so whether or not you called it. The guided untie is practice: neither of its cuts is scored or added to your record. A reload picks the rigging up again from the chain, with the things you had tapped still tapped.
+Scoring is simple: a point for each thing you called that fell. After the answer each tag that was called or that fell carries one of three marks: a green tick (called, and it fell), a red cross (called, and it stayed) or a grey ring (it fell and you did not call it). The headline says it in the same words ("2 called · 1 right"). A thing you left alone that stayed has no mark and does not count, so calling nothing cannot score. If something stays with no rope above it, the page says so whether or not you called it. The guided untie is practice: neither of its cuts is scored or added to your record, nothing is asked of you but to press Cut, and no marks are shown. A reload picks the rigging up again from the chain, with the things you had tapped still tapped.
 
 | Level | Name | Rule it shows |
 |---|---|---|
@@ -53,9 +53,9 @@ The networks (chain id, RPC, explorer, label) are one table in `web/js/config.js
 | Network | Chain | Realm | Package |
 |---|---|---|---|
 | gno.land mainnet | `gnoland-1` | {{mainnet realm path}} | {{mainnet package path}} |
-| Onyx testnet (the site plays here) | `onyx-1` | [`cutloose/v10`](https://onyx.testnets.gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v10) | [`rigging/v10`](https://onyx.testnets.gno.land/p/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/rigging/v10) |
+| Onyx testnet (the site plays here) | `onyx-1` | [`cutloose/v11`](https://onyx.testnets.gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v11) | [`rigging/v11`](https://onyx.testnets.gno.land/p/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/rigging/v11) |
 
-Earlier Onyx deploys (`v0`, `v1`, `v3`, `v4`, `v5`, `v6`, `v7`, `v8`, `v9`) stay on the chain as they were, under the same namespace (`g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc`). The proof page has a fresh run of every rule on `v10` and the earlier runs, each with its transactions and the chain's answers.
+Earlier Onyx deploys (`v0`, `v1`, `v3`, `v4`, `v5`, `v6`, `v7`, `v8`, `v9`, `v10`) stay on the chain as they were, under the same namespace (`g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc`). The proof page has a fresh run of every rule on `v11` and the earlier runs, each with its transactions and the chain's answers.
 
 ## Why this only works on gno.land
 
@@ -65,16 +65,16 @@ A Gno realm keeps its state as stored objects, and the chain collects them by ho
 
 Every thing in a rigging has an object number, shown on its tag as `#N`. The full object ID is the realm's ID, a colon and that number. Ask the node about it directly, with no help from this site. A thing that is still stored answers with its data; a thing the chain deleted answers `ObjectNotFoundError`.
 
-Still stored (the tin lantern from the ghost-pair run on `v10`, shown on the proof page; nothing has ever removed it):
+Still stored (the tin lantern from the ghost-pair run on `v11`, shown on the proof page; nothing has ever removed it):
 
 ```
-curl -s "https://rpc.onyx.testnets.gno.land/abci_query?path=%22vm/qobject_json%22&data=0x$(printf '%s' 017a4fc73a1eb7c8cc391a6f668c11bbe0567cba:64 | xxd -p -c 200)"
+curl -s "https://rpc.onyx.testnets.gno.land/abci_query?path=%22vm/qobject_json%22&data=0x$(printf '%s' 0e64b9f89a03251890b6f282f878ae48bd6cb777:64 | xxd -p -c 200)"
 ```
 
-Deleted (the brass lantern of the plain-fall run on `v10`, which fell when its rope was cut):
+Deleted (the brass lantern of the plain-fall run on `v11`, which fell when its rope was cut):
 
 ```
-curl -s "https://rpc.onyx.testnets.gno.land/abci_query?path=%22vm/qobject_json%22&data=0x$(printf '%s' 017a4fc73a1eb7c8cc391a6f668c11bbe0567cba:46 | xxd -p -c 200)"
+curl -s "https://rpc.onyx.testnets.gno.land/abci_query?path=%22vm/qobject_json%22&data=0x$(printf '%s' 0e64b9f89a03251890b6f282f878ae48bd6cb777:46 | xxd -p -c 200)"
 ```
 
 The first prints `"Error": null` and a `Data` field (the object, with `RefCount` 1 inside once decoded from base64). The second prints `"Error": { "@type": "/vm.ObjectNotFoundError" }`. To check one of your own cuts, hover a tag on the page to see its full object ID and put that in the same command. These two are on Onyx; the same pair for mainnet goes in the table above once it is live.
@@ -86,7 +86,7 @@ The site hangs and cuts through a house key, so a visitor needs no wallet. You c
 Three calls on the Onyx testnet (replace `<addr>` with your address, which is also the token, and `<key>` with the name of your key in `gnokey`):
 
 ```
-REALM=gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v10
+REALM=gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v11
 CALL="-remote https://rpc.onyx.testnets.gno.land:443 -chainid onyx-1 -gas-fee 52000ugnot -gas-wanted 26000000 -max-deposit 2000000ugnot -broadcast"
 
 # hang level 1 under your address
@@ -157,15 +157,15 @@ The paths in the repository use a placeholder namespace. A chain only lets an ac
 
 ```
 (cd tools/ns && go build -o ../../ns-bin .)
-./ns-bin -to <namespace> -version v10 -out ../deploy-copy -verify
+./ns-bin -to <namespace> -version v11 -out ../deploy-copy -verify
 ```
 
-`-version` is required (there is no default): it sets the version suffix of the package and realm paths (`rigging/v10`, `cutloose/v10`), and the realm's own page links are rewritten along with the import paths. `-verify` runs the tests on the copy and requires every filetest output to match the source. The test-only realm is used for that and is removed from the output, and the tool prints the two paths to publish.
+`-version` is required (there is no default): it sets the version suffix of the package and realm paths (`rigging/v11`, `cutloose/v11`), and the realm's own page links are rewritten along with the import paths. `-verify` runs the tests on the copy and requires every filetest output to match the source. The test-only realm is used for that and is removed from the output, and the tool prints the two paths to publish.
 
 `tools/deploy.sh` does the whole deploy for one network from a table of chain ids and nodes:
 
 ```
-GNOKEY_HOME=... GNOKEY_NAME=... GNOKEY_PASS_FILE=... tools/deploy.sh -n onyx -v v10 -t <namespace address> --dry-run
+GNOKEY_HOME=... GNOKEY_NAME=... GNOKEY_PASS_FILE=... tools/deploy.sh -n onyx -v v11 -t <namespace address> --dry-run
 ```
 
 It builds and verifies the copy, publishes only the package and the realm, waits until the package is live (a network may park a package until an approver lets it go live, and the storage deposit is taken then), only then publishes the realm and waits again, and finally compares every deployed file with the build and checks that `House()` is the deploy key. `-n mainnet` uses `gnoland-1`; `--dry-run` prints every command and sends nothing.

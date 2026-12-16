@@ -30,6 +30,7 @@ async function main() {
   const t = data.tests;
   $('#tests').innerHTML = `<article class="card"><h3>Realm and package</h3><p class="big">${t.unit + t.filetests}</p><p>${t.unit} unit tests and ${t.filetests} filetests that run in the Gno VM and check the store log of every rule and every refusal.</p></article>
     <article class="card"><h3>The VM decides</h3><p class="big">${fmt(t.agreementRigs)} of ${fmt(t.agreementRigs)}</p><p>Random riggings agree with the package's prediction, plus ${esc(t.agreementLevels)}: ${fmt(t.agreementCuts)} single-rope cuts, ${fmt(t.agreementDeleted)} objects deleted by the VM, every one as predicted.</p></article>
-    <article class="card"><h3>Relay</h3><p class="big">${t.relayUnit + t.webUnit}</p><p>${t.relayUnit} unit tests of the relay (the rate limit, the daily budget, two cuts at once, the idle sweeper) and ${t.webUnit} of the website (the layout, the scoring, the card, the receipts).</p></article>`;
+    <article class="card"><h3>Relay</h3><p class="big">${t.relayUnit}</p><p>Unit tests of the relay: the rate limit, the daily budget, two cuts at once, the idle sweeper, the gas limit of each call.</p></article>
+    <article class="card"><h3>Website</h3><p class="big">${t.webUnit}</p><p>Unit tests of the website: the layout, the scoring, the result card, the receipts, and the proof page's own numbers.</p></article>`;
 }
 main();

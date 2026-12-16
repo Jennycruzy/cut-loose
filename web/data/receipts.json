@@ -1,11 +1,481 @@
 {
  "runs": [
   {
+   "id": "v11",
+   "network": "onyx",
+   "version": "v11",
+   "current": true,
+   "lede": "A run of every rule, and of tonight's rigging, on the realm the site plays on: the steps, the objects it touched, what the chain answered for each thing, and the Reset that took each rig down. The answers are what the chain said when each rule was run. The rigs were taken down afterwards, so only a ghost pair still answers found today.",
+   "deploys": [
+    {
+     "name": "Rigging package",
+     "path": "gno.land/p/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/rigging/v11",
+     "height": 1911805,
+     "tx": "U1UYSLWgHXX2Da3n+fS5uHh/aYqIUpVML5OhgJ3CBNs=",
+     "kind": "package"
+    },
+    {
+     "name": "Realm",
+     "path": "gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v11",
+     "height": 1911814,
+     "tx": "9eu/a8HXIbuVORNws/pnJDnC8pi0au3jnVoZM9v964E=",
+     "kind": "realm"
+    }
+   ],
+   "rules": [
+    {
+     "id": "plain",
+     "name": "The brass lantern",
+     "title": "Plain fall",
+     "level": 1,
+     "lesson": "Cut a rope and everything that hung only from it falls.",
+     "note": "Cutting rope 0 let go of the brass lantern. The lantern, the oak barrel, the tin lantern and the ale keg were all deleted. The inn sign hangs from another hook and stays.",
+     "steps": [
+      {
+       "call": "Hang",
+       "arg": 1,
+       "height": 1911860,
+       "tx": "5fEebW1CNVJ5pUL9moizgFNfnnHZnBU7eo9a0I/jyqM=",
+       "storage": 4342
+      },
+      {
+       "call": "Cut",
+       "arg": 0,
+       "height": 1911863,
+       "tx": "MvK+FIT+oU5QwaKWbGJb0r5Xqbs9c0rOQIPrs6mdWus=",
+       "storage": -1725
+      },
+      {
+       "call": "Reset",
+       "arg": "",
+       "height": 1911865,
+       "tx": "aUpc+kxrfMUqJPTO0iIEyB4bMYqM8FGmyfnBqgMSPy0=",
+       "storage": -2587
+      }
+     ],
+     "things": {
+      "Brass lantern": "0e64b9f89a03251890b6f282f878ae48bd6cb777:46",
+      "Oak barrel": "0e64b9f89a03251890b6f282f878ae48bd6cb777:47",
+      "Tin lantern": "0e64b9f89a03251890b6f282f878ae48bd6cb777:49",
+      "Ale keg": "0e64b9f89a03251890b6f282f878ae48bd6cb777:48",
+      "Inn sign": "0e64b9f89a03251890b6f282f878ae48bd6cb777:50"
+     },
+     "answers": [
+      {
+       "rope": 0,
+       "result": {
+        "Brass lantern": "not found",
+        "Oak barrel": "not found",
+        "Tin lantern": "not found",
+        "Ale keg": "not found",
+        "Inn sign": "found"
+       }
+      }
+     ]
+    },
+    {
+     "id": "shared",
+     "name": "The chandelier",
+     "title": "Shared hold",
+     "level": 2,
+     "lesson": "A thing held by two ropes stays until both are cut.",
+     "note": "Rope 2 cut: the chandelier is still found, the right lantern holds it. Rope 3 cut: now nothing holds it, and the chain says not found.",
+     "steps": [
+      {
+       "call": "Hang",
+       "arg": 2,
+       "height": 1911868,
+       "tx": "ChPlJC7ejysA0k+5N/ojTyRT/J7XYBfvadyBOcvIh8w=",
+       "storage": 4035
+      },
+      {
+       "call": "Cut",
+       "arg": 2,
+       "height": 1911871,
+       "tx": "eAYxhaTHdmsQbFAfCvVmYfD0t3XzO72m1EDEejF3BeE=",
+       "storage": -103
+      },
+      {
+       "call": "Cut",
+       "arg": 3,
+       "height": 1911874,
+       "tx": "0i0iAaMEXn0npfoEwIIlUh6RV6gWkucDY6+2vQf9z9o=",
+       "storage": -412
+      },
+      {
+       "call": "Reset",
+       "arg": "",
+       "height": 1911877,
+       "tx": "mV/19Oc8BrUyISRwoO156v9zOr9vkY71sxsN1hlPh5g=",
+       "storage": -3520
+      }
+     ],
+     "things": {
+      "Left lantern": "0e64b9f89a03251890b6f282f878ae48bd6cb777:55",
+      "Right lantern": "0e64b9f89a03251890b6f282f878ae48bd6cb777:58",
+      "Chandelier": "0e64b9f89a03251890b6f282f878ae48bd6cb777:56",
+      "Spare barrel": "0e64b9f89a03251890b6f282f878ae48bd6cb777:57"
+     },
+     "answers": [
+      {
+       "rope": 2,
+       "result": {
+        "Left lantern": "found",
+        "Right lantern": "found",
+        "Chandelier": "found",
+        "Spare barrel": "found"
+       }
+      },
+      {
+       "rope": 3,
+       "result": {
+        "Left lantern": "found",
+        "Right lantern": "found",
+        "Chandelier": "not found",
+        "Spare barrel": "found"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ghost",
+     "name": "The oak barrel",
+     "title": "Ghost pair",
+     "level": 3,
+     "lesson": "Two things tied only to each other stay, even with nothing above them. To let them fall, cut a rope between them while the rafters still reach them.",
+     "note": "Rope 1 was the only rope above the tin lantern and the copper lantern. Both are still found: each one holds the other, and the chain never removes a pair that only holds itself.",
+     "steps": [
+      {
+       "call": "Hang",
+       "arg": 3,
+       "height": 1911881,
+       "tx": "Ku/vzSEn3I2DwMlAPc6tWG+b0MAmT7TSKlCI4QddlGo=",
+       "storage": 4035
+      },
+      {
+       "call": "Cut",
+       "arg": 1,
+       "height": 1911883,
+       "tx": "Kw8otNQ8PCBhWTLARSLNB+mXizAEhhtrivUl++G2u+A=",
+       "storage": -98
+      },
+      {
+       "call": "Reset",
+       "arg": "",
+       "height": 1911885,
+       "tx": "cAWWaf+FG6LnDNl5UnC8iE1Kd2hcvUz8JydqvgbXTZw=",
+       "storage": -3104
+      }
+     ],
+     "things": {
+      "Oak barrel": "0e64b9f89a03251890b6f282f878ae48bd6cb777:63",
+      "Tin lantern": "0e64b9f89a03251890b6f282f878ae48bd6cb777:64",
+      "Copper lantern": "0e64b9f89a03251890b6f282f878ae48bd6cb777:65",
+      "Spare keg": "0e64b9f89a03251890b6f282f878ae48bd6cb777:66"
+     },
+     "answers": [
+      {
+       "rope": 1,
+       "result": {
+        "Oak barrel": "found",
+        "Tin lantern": "found",
+        "Copper lantern": "found",
+        "Spare keg": "found"
+       }
+      }
+     ]
+    },
+    {
+     "id": "untie",
+     "name": "The oak barrel",
+     "title": "Untied pair",
+     "level": 3,
+     "lesson": "Untie the pair first, and nothing holds either one: the chain removes both.",
+     "note": "Rope 3 tied the copper lantern back to the tin lantern, so cutting it let go of one hold and nothing fell yet. Rope 1 was then the only rope above the pair, and cutting it left both lanterns with no hold at all. Both are not found, and the deposit came back.",
+     "steps": [
+      {
+       "call": "Hang",
+       "arg": 3,
+       "height": 1911889,
+       "tx": "CLp5Wi86s9KNEUPe7pOGCkSATNT3JO6eytoZaTetDd0=",
+       "storage": 4035
+      },
+      {
+       "call": "Cut",
+       "arg": 3,
+       "height": 1911892,
+       "tx": "1z0CUMvU5GnL7d8MVwa16LRLFlJNPKxAO/viDEoMrGE=",
+       "storage": -103
+      },
+      {
+       "call": "Cut",
+       "arg": 1,
+       "height": 1911895,
+       "tx": "4MbjRgS0QGsiJnChitVdfrSAWCQBMJvOIoo+2nrCE+w=",
+       "storage": -828
+      },
+      {
+       "call": "Reset",
+       "arg": "",
+       "height": 1911897,
+       "tx": "bwqm48tq+mdOfq16iQ75Dg97zrJBOIEUhgLBBPImWUw=",
+       "storage": -3104
+      }
+     ],
+     "things": {
+      "Oak barrel": "0e64b9f89a03251890b6f282f878ae48bd6cb777:71",
+      "Tin lantern": "0e64b9f89a03251890b6f282f878ae48bd6cb777:72",
+      "Copper lantern": "0e64b9f89a03251890b6f282f878ae48bd6cb777:73",
+      "Spare keg": "0e64b9f89a03251890b6f282f878ae48bd6cb777:74"
+     },
+     "answers": [
+      {
+       "rope": 3,
+       "result": {
+        "Oak barrel": "found",
+        "Tin lantern": "found",
+        "Copper lantern": "found",
+        "Spare keg": "found"
+       }
+      },
+      {
+       "rope": 1,
+       "result": {
+        "Oak barrel": "found",
+        "Tin lantern": "not found",
+        "Copper lantern": "not found",
+        "Spare keg": "found"
+       }
+      }
+     ]
+    },
+    {
+     "id": "hidden",
+     "name": "The ledger",
+     "title": "Hidden hold",
+     "level": 4,
+     "lesson": "A thing listed somewhere else in the tavern is held even with no rope.",
+     "note": "Rope 2 was the only rope to the ale keg, but the ledger lists it, so it is still found.",
+     "steps": [
+      {
+       "call": "Hang",
+       "arg": 4,
+       "height": 1911901,
+       "tx": "4XZKX9EMr3qrrDLEmUdSJQoe46AhJaU5JlrjIBX/k1M=",
+       "storage": 4144
+      },
+      {
+       "call": "Cut",
+       "arg": 2,
+       "height": 1911904,
+       "tx": "y72CLUPR3grXIUlKXvTx23LXEmKxQYLpOUwQHSQq2aI=",
+       "storage": -103
+      },
+      {
+       "call": "Reset",
+       "arg": "",
+       "height": 1911906,
+       "tx": "7bofvpieznyREBY4HGEIJLxNWrnzCMrZOywklEDIKRc=",
+       "storage": -4041
+      }
+     ],
+     "things": {
+      "Oak barrel": "0e64b9f89a03251890b6f282f878ae48bd6cb777:79",
+      "Brass lantern": "0e64b9f89a03251890b6f282f878ae48bd6cb777:80",
+      "Ale keg": "0e64b9f89a03251890b6f282f878ae48bd6cb777:81"
+     },
+     "answers": [
+      {
+       "rope": 2,
+       "result": {
+        "Oak barrel": "found",
+        "Brass lantern": "found",
+        "Ale keg": "found"
+       }
+      }
+     ]
+    },
+    {
+     "id": "pocket",
+     "name": "The pocket",
+     "title": "Two hooks, one pocket",
+     "level": 5,
+     "lesson": "Shared holds and hidden holds in one rigging. Work out what holds what.",
+     "note": "Rope 0 let go of the oak barrel, so the barrel and the ale keg that hung only from it fell. The chandelier hung from the barrel and from the brass lantern, so it stayed. Rope 1 then let go of the brass lantern, which fell, and the chandelier lost its last rope. It is still found: the gnome’s pocket lists it, so it stays held with no rope above it.",
+     "steps": [
+      {
+       "call": "Hang",
+       "arg": 5,
+       "height": 1911910,
+       "tx": "nZcnMpJLqhVQ/XGjFW7YYT9m2kw/q6lmJCELbrSu2Nk=",
+       "storage": 6019
+      },
+      {
+       "call": "Cut",
+       "arg": 0,
+       "height": 1911912,
+       "tx": "tBtPMRk9jr48smhba9BQ+Uh2vMwg4ogIZLYNmE/z8u0=",
+       "storage": -1031
+      },
+      {
+       "call": "Cut",
+       "arg": 1,
+       "height": 1911914,
+       "tx": "nW8fI1U5Vk25Iar4kakXz55nXK+1uEx5Dvj1oGKTqjw=",
+       "storage": -544
+      },
+      {
+       "call": "Reset",
+       "arg": "",
+       "height": 1911917,
+       "tx": "wXJpa4NAKlfN9JihpsOaic7Lj+kHAkrxHvlF80fuUfs=",
+       "storage": -4444
+      }
+     ],
+     "things": {
+      "Oak barrel": "0e64b9f89a03251890b6f282f878ae48bd6cb777:87",
+      "Brass lantern": "0e64b9f89a03251890b6f282f878ae48bd6cb777:90",
+      "Chandelier": "0e64b9f89a03251890b6f282f878ae48bd6cb777:88",
+      "Ale keg": "0e64b9f89a03251890b6f282f878ae48bd6cb777:89"
+     },
+     "answers": [
+      {
+       "rope": 0,
+       "result": {
+        "Oak barrel": "not found",
+        "Brass lantern": "found",
+        "Chandelier": "found",
+        "Ale keg": "not found"
+       }
+      },
+      {
+       "rope": 1,
+       "result": {
+        "Oak barrel": "not found",
+        "Brass lantern": "not found",
+        "Chandelier": "found",
+        "Ale keg": "not found"
+       }
+      }
+     ]
+    },
+    {
+     "id": "ring",
+     "name": "The key ring",
+     "title": "The whole tavern",
+     "level": 6,
+     "lesson": "A shared hold, a ghost pair and a hidden hold together.",
+     "note": "Rope 8 was the only rope to the ale keg. A map entry keeps it: found.",
+     "steps": [
+      {
+       "call": "Hang",
+       "arg": 6,
+       "height": 1911921,
+       "tx": "x0RDgiGTcKcp29y2eo1fTYQh/7JJX3A0VA7u6Ddn2Kg=",
+       "storage": 6247
+      },
+      {
+       "call": "Cut",
+       "arg": 8,
+       "height": 1911923,
+       "tx": "M1K/m5f4UJ0l4tnwOk9iJwaVYKyzD+TCAcvjbRjJlR0=",
+       "storage": -104
+      },
+      {
+       "call": "Reset",
+       "arg": "",
+       "height": 1911925,
+       "tx": "us4h2alQNR7rmmiUETddFu02YwFYO5NzQ5fpFW43nU4=",
+       "storage": -6143
+      }
+     ],
+     "things": {
+      "Oak barrel": "0e64b9f89a03251890b6f282f878ae48bd6cb777:99",
+      "Brass lantern": "0e64b9f89a03251890b6f282f878ae48bd6cb777:104",
+      "Chandelier": "0e64b9f89a03251890b6f282f878ae48bd6cb777:100",
+      "Small bell": "0e64b9f89a03251890b6f282f878ae48bd6cb777:101",
+      "Tin lantern": "0e64b9f89a03251890b6f282f878ae48bd6cb777:102",
+      "Copper lantern": "0e64b9f89a03251890b6f282f878ae48bd6cb777:103",
+      "Ale keg": "0e64b9f89a03251890b6f282f878ae48bd6cb777:105"
+     },
+     "answers": [
+      {
+       "rope": 8,
+       "result": {
+        "Oak barrel": "found",
+        "Brass lantern": "found",
+        "Chandelier": "found",
+        "Small bell": "found",
+        "Tin lantern": "found",
+        "Copper lantern": "found",
+        "Ale keg": "found"
+       }
+      }
+     ]
+    },
+    {
+     "id": "tonight",
+     "name": "Tonight’s rigging",
+     "title": "Tonight’s mix of rules",
+     "level": 7,
+     "lesson": "Several rules can turn up in one rigging, and it is new each night.",
+     "note": "Tonight’s rigging is new every night. Rope 0 was cut. The chain removed Big bell, Gilded bell, Round bell and kept Cracked barrel, Silver bell, Oak chandelier, Velvet lantern, Tarred lantern.",
+     "steps": [
+      {
+       "call": "Hang",
+       "arg": 7,
+       "height": 1911929,
+       "tx": "fcA6ZuZr14iTAP9t6kSyVXL3iRtRC6ceMMOiCVGvL3k=",
+       "storage": 6878
+      },
+      {
+       "call": "Cut",
+       "arg": 0,
+       "height": 1911931,
+       "tx": "Ed4M9QAbvgVXFi3W5kpcm69z15pefkszkLQuOn96xek=",
+       "storage": -1581
+      },
+      {
+       "call": "Reset",
+       "arg": "",
+       "height": 1911933,
+       "tx": "7OrQWB+7ZjcGIRbhq7XdA8mn89plJepqJkpL7Gw19C8=",
+       "storage": -4464
+      }
+     ],
+     "things": {
+      "Big bell": "0e64b9f89a03251890b6f282f878ae48bd6cb777:111",
+      "Cracked barrel": "0e64b9f89a03251890b6f282f878ae48bd6cb777:118",
+      "Silver bell": "0e64b9f89a03251890b6f282f878ae48bd6cb777:112",
+      "Oak chandelier": "0e64b9f89a03251890b6f282f878ae48bd6cb777:113",
+      "Gilded bell": "0e64b9f89a03251890b6f282f878ae48bd6cb777:114",
+      "Round bell": "0e64b9f89a03251890b6f282f878ae48bd6cb777:115",
+      "Velvet lantern": "0e64b9f89a03251890b6f282f878ae48bd6cb777:116",
+      "Tarred lantern": "0e64b9f89a03251890b6f282f878ae48bd6cb777:117"
+     },
+     "answers": [
+      {
+       "rope": 0,
+       "result": {
+        "Big bell": "not found",
+        "Cracked barrel": "found",
+        "Silver bell": "found",
+        "Oak chandelier": "found",
+        "Gilded bell": "not found",
+        "Round bell": "not found",
+        "Velvet lantern": "found",
+        "Tarred lantern": "found"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
    "id": "v10",
    "network": "onyx",
    "version": "v10",
-   "current": true,
-   "lede": "A run of every rule on the realm the site plays on: the steps, the objects it touched and what the chain answered for each thing. The answers are what the chain said when each rule was run. The rigs were taken down afterwards, so only a ghost pair still answers found today.",
+   "lede": "A run of every rule on the previous realm, with the same steps and receipts.",
    "deploys": [
     {
      "name": "Rigging package",
@@ -3519,10 +3989,10 @@
   }
  ],
  "tests": {
-  "unit": 65,
+  "unit": 67,
   "filetests": 58,
   "relayUnit": 34,
-  "webUnit": 57,
+  "webUnit": 59,
   "agreementRigs": 200,
   "agreementCuts": 2432,
   "agreementDeleted": 1173,
