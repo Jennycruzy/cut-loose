@@ -416,6 +416,17 @@ test('two simultaneous requests are queued and both succeed in order', async () 
   await app.close();
 });
 
+test('CORS answers each of several site origins, and no other', async () => {
+  const { app, post } = await start({ siteOrigin: 'https://site.example, https://copy.example' });
+  for (const o of ['https://site.example', 'https://copy.example']) {
+    const r = await post('/api/hang', { secret: o === 'https://site.example' ? S1 : S2, level: 1 }, { origin: o });
+    assert.equal(r.headers.get('access-control-allow-origin'), o);
+  }
+  const bad = await post('/api/hang', { secret: S1, level: 2 }, { origin: 'https://evil.example' });
+  assert.equal(bad.headers.get('access-control-allow-origin'), null);
+  await app.close();
+});
+
 test('CORS answers only the site origin', async () => {
   const { app, base, post } = await start();
   const ok = await post('/api/hang', { secret: S1, level: 1 }, { origin: 'https://site.example' });

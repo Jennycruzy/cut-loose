@@ -30,7 +30,8 @@ export const NET = {
   ...NETWORKS[DEPLOY.network],
   realm: `gno.land/r/${NAMESPACE}/cutloose/${DEPLOY.version}`,
   packagePath: `gno.land/p/${NAMESPACE}/rigging/${DEPLOY.version}`,
-  api: '/api',
+  // the relay sits beside the site on its own server; a copy of the site served from elsewhere (Vercel) calls it there
+  api: typeof location !== 'undefined' && location.hostname.endsWith('.vercel.app') ? 'https://cutloose.38-49-216-59.sslip.io/api' : '/api',
   repo: 'https://github.com/Jennycruzy/cut-loose',
 };
 

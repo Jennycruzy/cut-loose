@@ -10,6 +10,8 @@ import { SlidingWindow, Budget, validateSecret, validateLevel, validateRope, der
 // anyone: only the browser that holds the secret can act on that rig.
 export function createApp(cfg, chain) {
   const now = cfg.now || (() => Date.now());
+  // the site can be served from more than one address (comma-separated); CORS answers only those
+  const siteOrigins = String(cfg.siteOrigin || '').split(',').map((o) => o.trim()).filter(Boolean);
   const ipLimit = new SlidingWindow(cfg.ipPerMinute, 60000, now);
   const tokenLimit = new SlidingWindow(cfg.tokenPerMinute, 60000, now);
   const lastSeen = new Map(); // token -> ms of the last action
@@ -52,7 +54,7 @@ export function createApp(cfg, chain) {
   function send(res, status, body, req) {
     const headers = { 'content-type': 'application/json', 'cache-control': 'no-store' };
     const origin = res.req && res.req.headers.origin;
-    if (origin && cfg.siteOrigin && origin === cfg.siteOrigin) {
+    if (origin && siteOrigins.includes(origin)) {
       headers['access-control-allow-origin'] = origin;
       headers.vary = 'Origin';
     }
@@ -241,7 +243,7 @@ export function createApp(cfg, chain) {
       const url = new URL(req.url, 'http://x');
       if (req.method === 'OPTIONS') {
         const origin = req.headers.origin;
-        if (origin && cfg.siteOrigin && origin === cfg.siteOrigin) {
+        if (origin && siteOrigins.includes(origin)) {
           res.writeHead(204, {
             'access-control-allow-origin': origin,
             'access-control-allow-methods': 'GET, POST, OPTIONS',

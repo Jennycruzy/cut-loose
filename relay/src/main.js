@@ -21,7 +21,7 @@ const cfg = {
   passFile: need('CUTLOOSE_PASS_FILE'), // file with the key password; never in the repository
   address: need('CUTLOOSE_ADDRESS'),
   gnokey: env.CUTLOOSE_GNOKEY || 'gnokey',
-  siteOrigin: need('CUTLOOSE_SITE_ORIGIN'), // the only origin allowed by CORS
+  siteOrigin: need('CUTLOOSE_SITE_ORIGIN'), // the origins allowed by CORS, comma-separated
   explorer: env.CUTLOOSE_EXPLORER || 'https://gnoscan.io',
   gasFee: env.CUTLOOSE_GAS_FEE || '', // empty: read the price from the chain
   // one and a half times the most each call used when measured over every level and 60 nights
