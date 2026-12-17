@@ -263,29 +263,105 @@ func partner(s Shape, i int) int {
 
 type spot struct{ x, y int }
 
-// ropeEnds returns where rope i starts and ends in the drawing, and which way a
-// rope of a loop bends: one side for a rope, the other for its partner, none
-// for an ordinary rope.
-func ropeEnds(s Shape, xs, ys []int, i int) (x1, y1, x2, y2, side int) {
-	rp := s.Ropes[i]
-	x1, y1, x2, y2 = xs[rp.From], ys[rp.From], xs[rp.To], ys[rp.To]
-	if partner(s, i) >= 0 {
-		side = 1
-		if rp.From > rp.To {
-			side = -1
-		}
+// shape is the path of one rope in the drawing: a straight line, or a quadratic
+// curve through the control point cx, cy.
+type shape struct {
+	x1, y1, x2, y2, cx, cy int
+	curved                 bool
+}
+
+// clearance is how far a rope must stay from the middle of a thing it does not end at:
+// the thing's radius of 14 and a margin.
+const clearance = 22
+
+func isqrt(n int) int {
+	if n <= 0 {
+		return 0
 	}
-	return
+	x := n
+	y := (x + 1) / 2
+	for y < x {
+		x = y
+		y = (x + n/x) / 2
+	}
+	return x
 }
 
 // pointOn is the point t per cent along a rope.
-func pointOn(x1, y1, x2, y2, side, t int) spot {
-	if side == 0 {
-		return spot{x1 + (x2-x1)*t/100, y1 + (y2-y1)*t/100}
+func (r shape) pointOn(t int) spot {
+	if !r.curved {
+		return spot{r.x1 + (r.x2-r.x1)*t/100, r.y1 + (r.y2-r.y1)*t/100}
 	}
-	cx, cy := (x1+x2)/2+side*76, (y1+y2)/2 // the control point sits twice as far out as the curve does
 	u := 100 - t
-	return spot{(u*u*x1 + 2*u*t*cx + t*t*x2) / 10000, (u*u*y1 + 2*u*t*cy + t*t*y2) / 10000}
+	return spot{(u*u*r.x1 + 2*u*t*r.cx + t*t*r.x2) / 10000, (u*u*r.y1 + 2*u*t*r.cy + t*t*r.y2) / 10000}
+}
+
+// passesThing reports the nearest a rope comes to the middle of any thing that is not
+// one of its two ends (as a squared distance), sampled along its whole length, and
+// whether it leaves the drawing.
+func passesThing(s Shape, xs, ys []int, h int, r shape, from, to int) (nearest int, outside bool) {
+	nearest = 1 << 30
+	for t := 2; t <= 98; t += 2 {
+		p := r.pointOn(t)
+		if p.x < 6 || p.x > 634 || p.y < 6 || p.y > h {
+			outside = true
+		}
+		for k := range s.Things {
+			if k == from || k == to {
+				continue
+			}
+			dx, dy := p.x-xs[k], p.y-ys[k]
+			if d := dx*dx + dy*dy; d < nearest {
+				nearest = d
+			}
+		}
+	}
+	return nearest, outside
+}
+
+// ropeShape returns the path of rope i. A rope of a loop bends to one side and its
+// partner to the other. Any other rope is a straight line unless that line would pass
+// through a thing it does not end at: then it bends around it, as a curve on the side
+// (and by the amount) that clears everything, the smallest bend first.
+func ropeShape(s Shape, xs, ys []int, h, i int) shape {
+	rp := s.Ropes[i]
+	r := shape{x1: xs[rp.From], y1: ys[rp.From], x2: xs[rp.To], y2: ys[rp.To]}
+	r.cx, r.cy = (r.x1+r.x2)/2, (r.y1+r.y2)/2
+	if partner(s, i) >= 0 {
+		side := 1
+		if rp.From > rp.To {
+			side = -1
+		}
+		r.curved = true
+		r.cx += side * 76 // the control point sits twice as far out as the curve does
+		return r
+	}
+	if near, out := passesThing(s, xs, ys, h, r, rp.From, rp.To); near >= clearance*clearance && !out {
+		return r
+	}
+	dx, dy := r.x2-r.x1, r.y2-r.y1
+	ln := isqrt(dx*dx + dy*dy)
+	if ln == 0 {
+		return r
+	}
+	mx, my := r.cx, r.cy
+	best, bestNear := r, -1
+	for _, k := range []int{50, -50, 80, -80, 110, -110, 150, -150, 200, -200, 260, -260} {
+		c := r
+		c.curved = true
+		c.cx, c.cy = mx+(-dy)*k/ln, my+dx*k/ln // k is how far out the control point sits
+		near, out := passesThing(s, xs, ys, h, c, rp.From, rp.To)
+		if out {
+			continue
+		}
+		if near >= clearance*clearance {
+			return c
+		}
+		if near > bestNear {
+			best, bestNear = c, near
+		}
+	}
+	return best
 }
 
 // thingLabel is where the name of thing i is written: below it, or beside it
@@ -325,7 +401,7 @@ func labelBox(s Shape, xs, ys []int, i int) (l, r, t, b int) {
 // numberSpots picks where each rope's number goes: on the rope, where it covers
 // no other number, no thing and no name. It always gives the same answer.
 func numberSpots(s Shape) []spot {
-	xs, ys, _, _ := layoutAll(s)
+	xs, ys, _, h := layoutAll(s)
 	var placed []spot
 	abs := func(n int) int {
 		if n < 0 {
@@ -351,10 +427,10 @@ func numberSpots(s Shape) []spot {
 		return true
 	}
 	for i := range s.Ropes {
-		x1, y1, x2, y2, side := ropeEnds(s, xs, ys, i)
-		pos := pointOn(x1, y1, x2, y2, side, 50)
+		r := ropeShape(s, xs, ys, h, i)
+		pos := r.pointOn(50)
 		for _, t := range []int{50, 40, 60, 35, 65, 30, 70, 25, 75, 45, 55, 20, 80, 15, 85, 10, 90} {
-			if p := pointOn(x1, y1, x2, y2, side, t); free(p) {
+			if p := r.pointOn(t); free(p) {
 				pos = p
 				break
 			}
@@ -403,12 +479,11 @@ func Draw(s Shape, cut uint64, reached []bool) string {
 		case !stored[rp.From]:
 			stroke = `stroke="#6b5a45" stroke-width="2" stroke-dasharray="3 3"`
 		}
-		x1, y1, x2, y2, side := ropeEnds(s, xs, ys, i)
-		if side == 0 {
-			b.WriteString(`<line x1="` + strconv.Itoa(x1) + `" y1="` + strconv.Itoa(y1) + `" x2="` + strconv.Itoa(x2) + `" y2="` + strconv.Itoa(y2) + `" ` + stroke + `/>`)
+		r := ropeShape(s, xs, ys, h, i)
+		if !r.curved {
+			b.WriteString(`<line x1="` + strconv.Itoa(r.x1) + `" y1="` + strconv.Itoa(r.y1) + `" x2="` + strconv.Itoa(r.x2) + `" y2="` + strconv.Itoa(r.y2) + `" ` + stroke + `/>`)
 		} else {
-			cx, cy := (x1+x2)/2+side*76, (y1+y2)/2
-			b.WriteString(`<path d="M` + strconv.Itoa(x1) + ` ` + strconv.Itoa(y1) + ` Q` + strconv.Itoa(cx) + ` ` + strconv.Itoa(cy) + ` ` + strconv.Itoa(x2) + ` ` + strconv.Itoa(y2) + `" fill="none" ` + stroke + `/>`)
+			b.WriteString(`<path d="M` + strconv.Itoa(r.x1) + ` ` + strconv.Itoa(r.y1) + ` Q` + strconv.Itoa(r.cx) + ` ` + strconv.Itoa(r.cy) + ` ` + strconv.Itoa(r.x2) + ` ` + strconv.Itoa(r.y2) + `" fill="none" ` + stroke + `/>`)
 		}
 		pos := spots[i]
 		b.WriteString(`<text x="` + strconv.Itoa(pos.x+4) + `" y="` + strconv.Itoa(pos.y+4) + `" text-anchor="middle" fill="#a89268" stroke="#1b1410" stroke-width="3" paint-order="stroke">` + strconv.Itoa(i) + `</text>`)

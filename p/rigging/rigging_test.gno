@@ -984,7 +984,7 @@ func TestDrawKeepsNumbersClearOfEverything(t *testing.T) {
 	for l := 1; l <= 6; l++ {
 		shapes = append(shapes, LevelShape(l, 0))
 	}
-	for d := int64(20800); d < 20860; d++ {
+	for d := int64(20800); d < 20800+3650; d++ {
 		shapes = append(shapes, LevelShape(NightlyLevel, d))
 	}
 	abs := func(n int) int {
@@ -1014,6 +1014,77 @@ func TestDrawKeepsNumbersClearOfEverything(t *testing.T) {
 					t.Fatalf("%s: rope number %d sits on the name %s", s.Name, i, s.Things[k].Name)
 				}
 			}
+		}
+	}
+}
+
+// no rope, straight or curved, passes through a thing it does not end at, on any level or any of ten years of nights
+func TestNoRopePassesThroughAThing(t *testing.T) {
+	shapes := []Shape{}
+	for l := 1; l <= 6; l++ {
+		shapes = append(shapes, LevelShape(l, 0))
+	}
+	for d := int64(20800); d < 20800+3650; d++ {
+		shapes = append(shapes, LevelShape(NightlyLevel, d))
+	}
+	bad, bent := 0, 0
+	for _, s := range shapes {
+		xs, ys, _, h := layoutAll(s)
+		for i, rp := range s.Ropes {
+			r := ropeShape(s, xs, ys, h, i)
+			if r.curved && partner(s, i) < 0 {
+				bent++
+			}
+			for tt := 1; tt <= 99; tt += 2 {
+				p := r.pointOn(tt)
+				for k := range s.Things {
+					if k == rp.From || k == rp.To {
+						continue
+					}
+					dx, dy := p.x-xs[k], p.y-ys[k]
+					if dx*dx+dy*dy < 20*20 {
+						bad++
+						if bad <= 5 {
+							t.Logf("%s: rope %d passes %d from the middle of %s", s.Name, i, 20, s.Things[k].Name)
+						}
+						tt = 100
+						break
+					}
+				}
+			}
+		}
+	}
+	t.Logf("%d ropes bend around a thing; %d ropes still pass too close to one", bent, bad)
+	if bad > 0 {
+		t.Fatalf("%d ropes pass through a thing", bad)
+	}
+}
+
+// the geometry of a drawing does not change with the cuts: only the way each rope is drawn does
+func TestRopeGeometryIsTheSameBeforeAndAfterCuts(t *testing.T) {
+	geometry := func(svg string) string {
+		var out []string
+		for _, el := range strings.Split(svg, "<")[1:] {
+			if strings.HasPrefix(el, "line ") || strings.HasPrefix(el, "path ") {
+				if k := strings.Index(el, " stroke="); k > 0 && !strings.Contains(el, `stroke-dasharray="2 5"`) {
+					out = append(out, el[:k])
+				}
+			}
+		}
+		return strings.Join(out, "|")
+	}
+	for l := 1; l <= 6; l++ {
+		s := LevelShape(l, 0)
+		all := (uint64(1) << uint(len(s.Ropes))) - 1
+		if geometry(Draw(s, 0, nil)) != geometry(Draw(s, all, nil)) || geometry(Draw(s, 0, nil)) != geometry(Draw(s, 1, nil)) {
+			t.Fatalf("level %d: a cut moved a rope", l)
+		}
+	}
+	for d := int64(20800); d < 20830; d++ {
+		s := LevelShape(NightlyLevel, d)
+		all := (uint64(1) << uint(len(s.Ropes))) - 1
+		if geometry(Draw(s, 0, nil)) != geometry(Draw(s, all, nil)) || geometry(Draw(s, 0, nil)) != geometry(Draw(s, 1, nil)) {
+			t.Fatalf("day %d: a cut moved a rope", d)
 		}
 	}
 }
