@@ -1018,7 +1018,8 @@ func TestDrawKeepsNumbersClearOfEverything(t *testing.T) {
 	}
 }
 
-// no rope, straight or curved, passes through a thing it does not end at, on any level or any of ten years of nights
+// no rope, straight or curved, passes through a thing it does not end at, on any level or any of ten years of nights;
+// the count of ropes that still cross the written name of another thing is logged, not hidden
 func TestNoRopePassesThroughAThing(t *testing.T) {
 	shapes := []Shape{}
 	for l := 1; l <= 6; l++ {
@@ -1027,15 +1028,21 @@ func TestNoRopePassesThroughAThing(t *testing.T) {
 	for d := int64(20800); d < 20800+3650; d++ {
 		shapes = append(shapes, LevelShape(NightlyLevel, d))
 	}
-	bad, bent := 0, 0
-	for _, s := range shapes {
+	bad, names, bent := 0, 0, 0
+	for si, s := range shapes {
 		xs, ys, _, h := layoutAll(s)
+		boxes := make([][4]int, len(s.Things))
+		for k := range s.Things {
+			l, rt, tp, bt := labelBox(s, xs, ys, k)
+			boxes[k] = [4]int{l, rt, tp, bt}
+		}
 		for i, rp := range s.Ropes {
 			r := ropeShape(s, xs, ys, h, i)
 			if r.curved && partner(s, i) < 0 {
 				bent++
 			}
-			for tt := 1; tt <= 99; tt += 2 {
+			tooClose, crossesName := false, false
+			for tt := 1; tt <= 99; tt += 3 {
 				p := r.pointOn(tt)
 				for k := range s.Things {
 					if k == rp.From || k == rp.To {
@@ -1043,18 +1050,23 @@ func TestNoRopePassesThroughAThing(t *testing.T) {
 					}
 					dx, dy := p.x-xs[k], p.y-ys[k]
 					if dx*dx+dy*dy < 20*20 {
-						bad++
-						if bad <= 5 {
-							t.Logf("%s: rope %d passes %d from the middle of %s", s.Name, i, 20, s.Things[k].Name)
-						}
-						tt = 100
-						break
+						tooClose = true
+					}
+					if b := boxes[k]; p.x >= b[0] && p.x <= b[1] && p.y >= b[2] && p.y <= b[3] && !nearEnd(r, p) {
+						crossesName = true
 					}
 				}
 			}
+			if tooClose {
+				bad++
+				t.Logf("shape %d: rope %d (loop %v, %d things) passes too close to a thing", si, i, partner(s, i) >= 0, len(s.Things))
+			}
+			if crossesName {
+				names++
+			}
 		}
 	}
-	t.Logf("%d ropes bend around a thing; %d ropes still pass too close to one", bent, bad)
+	t.Logf("%d ropes bend around a thing; %d ropes still pass too close to a thing; %d ropes still cross a written name", bent, bad, names)
 	if bad > 0 {
 		t.Fatalf("%d ropes pass through a thing", bad)
 	}

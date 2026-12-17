@@ -296,11 +296,23 @@ func (r shape) pointOn(t int) spot {
 	return spot{(u*u*r.x1 + 2*u*t*r.cx + t*t*r.x2) / 10000, (u*u*r.y1 + 2*u*t*r.cy + t*t*r.y2) / 10000}
 }
 
+// nearEnd is whether a point is within a thing's own radius of either end of the rope.
+func nearEnd(r shape, p spot) bool {
+	a, b := p.x-r.x1, p.y-r.y1
+	c, d := p.x-r.x2, p.y-r.y2
+	return a*a+b*b < 24*24 || c*c+d*d < 24*24
+}
+
 // passesThing reports the nearest a rope comes to the middle of any thing that is not
-// one of its two ends (as a squared distance), sampled along its whole length, and
-// whether it leaves the drawing.
+// one of its two ends (as a squared distance, and 0 when it crosses the name of one),
+// sampled along its whole length, and whether it leaves the drawing.
 func passesThing(s Shape, xs, ys []int, h int, r shape, from, to int) (nearest int, outside bool) {
 	nearest = 1 << 30
+	var boxes [][4]int // the names of the other things: a rope may not cross one
+	for k := range s.Things {
+		l, rt, tp, bt := labelBox(s, xs, ys, k)
+		boxes = append(boxes, [4]int{l - 3, rt + 3, tp - 3, bt + 3})
+	}
 	for t := 2; t <= 98; t += 2 {
 		p := r.pointOn(t)
 		if p.x < 6 || p.x > 634 || p.y < 6 || p.y > h {
@@ -313,6 +325,9 @@ func passesThing(s Shape, xs, ys []int, h int, r shape, from, to int) (nearest i
 			dx, dy := p.x-xs[k], p.y-ys[k]
 			if d := dx*dx + dy*dy; d < nearest {
 				nearest = d
+			}
+			if b := boxes[k]; p.x >= b[0] && p.x <= b[1] && p.y >= b[2] && p.y <= b[3] && !nearEnd(r, p) {
+				nearest = 0
 			}
 		}
 	}
@@ -333,8 +348,23 @@ func ropeShape(s Shape, xs, ys []int, h, i int) shape {
 			side = -1
 		}
 		r.curved = true
-		r.cx += side * 76 // the control point sits twice as far out as the curve does
-		return r
+		best, bestNear := r, -1
+		for _, k := range []int{76, 110, 150, 200} {
+			c := r
+			c.cx += side * k // the control point sits twice as far out as the curve does
+			near, out := passesThing(s, xs, ys, h, c, rp.From, rp.To)
+			if near >= clearance*clearance && !out {
+				return c
+			}
+			if !out && near > bestNear {
+				best, bestNear = c, near
+			}
+		}
+		if bestNear < 0 {
+			r.cx += side * 76
+			return r
+		}
+		return best
 	}
 	if near, out := passesThing(s, xs, ys, h, r, rp.From, rp.To); near >= clearance*clearance && !out {
 		return r
@@ -346,7 +376,7 @@ func ropeShape(s Shape, xs, ys []int, h, i int) shape {
 	}
 	mx, my := r.cx, r.cy
 	best, bestNear := r, -1
-	for _, k := range []int{50, -50, 80, -80, 110, -110, 150, -150, 200, -200, 260, -260} {
+	for _, k := range []int{40, -40, 50, -50, 65, -65, 80, -80, 95, -95, 110, -110, 130, -130, 150, -150, 175, -175, 200, -200, 230, -230, 260, -260} {
 		c := r
 		c.curved = true
 		c.cx, c.cy = mx+(-dy)*k/ln, my+dx*k/ln // k is how far out the control point sits
