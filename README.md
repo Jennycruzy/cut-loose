@@ -52,7 +52,7 @@ The networks (chain id, RPC, explorer, label) are one table in `web/js/config.js
 
 | Network | Chain | Realm | Package |
 |---|---|---|---|
-| gno.land mainnet | `gnoland-1` | {{mainnet realm path}} | {{mainnet package path}} |
+| gno.land mainnet | `gnoland-1` | `gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v1` | [`rigging/v1`](https://gno.land/p/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/rigging/v1) |
 | Onyx testnet (the site plays here) | `onyx-1` | [`cutloose/v13`](https://onyx.testnets.gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v13) | [`rigging/v13`](https://onyx.testnets.gno.land/p/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/rigging/v13) |
 
 Earlier Onyx deploys (`v0`, `v1`, `v3`, `v4`, `v5`, `v6`, `v7`, `v8`, `v9`, `v10`, `v11`, `v12`) stay on the chain as they were, under the same namespace (`g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc`). The proof page has a fresh run of every rule on `v13` and the earlier runs, each with its transactions and the chain's answers.
