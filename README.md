@@ -52,10 +52,10 @@ The networks (chain id, RPC, explorer, label) are one table in `web/js/config.js
 
 | Network | Chain | Realm | Package |
 |---|---|---|---|
-| gno.land mainnet | `gnoland-1` | `gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v1` | [`rigging/v1`](https://gno.land/p/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/rigging/v1) |
-| Onyx testnet (the site plays here) | `onyx-1` | [`cutloose/v13`](https://onyx.testnets.gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v13) | [`rigging/v13`](https://onyx.testnets.gno.land/p/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/rigging/v13) |
+| gno.land mainnet (the site plays here) | `gnoland-1` | [`cutloose/v1`](https://gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v1) | [`rigging/v1`](https://gno.land/p/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/rigging/v1) |
+| Onyx testnet | `onyx-1` | [`cutloose/v13`](https://onyx.testnets.gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v13) | [`rigging/v13`](https://onyx.testnets.gno.land/p/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/rigging/v13) |
 
-Earlier Onyx deploys (`v0`, `v1`, `v3`, `v4`, `v5`, `v6`, `v7`, `v8`, `v9`, `v10`, `v11`, `v12`) stay on the chain as they were, under the same namespace (`g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc`). The proof page has a fresh run of every rule on `v13` and the earlier runs, each with its transactions and the chain's answers.
+Earlier Onyx deploys (`v0`, `v1`, `v3`, `v4`, `v5`, `v6`, `v7`, `v8`, `v9`, `v10`, `v11`, `v12`) stay on the chain as they were, under the same namespace (`g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc`). The proof page has a fresh run of every rule on mainnet `v1`, the same run on Onyx `v13`, and the earlier runs, each with its transactions and the chain's answers.
 
 ## Why this only works on gno.land
 
@@ -65,19 +65,19 @@ A Gno realm keeps its state as stored objects, and the chain collects them by ho
 
 Every thing in a rigging has an object number, shown on its tag as `#N`. The full object ID is the realm's ID, a colon and that number. Ask the node about it directly, with no help from this site. A thing that is still stored answers with its data; a thing the chain deleted answers `ObjectNotFoundError`.
 
-Still stored (the tin lantern from the ghost-pair run on `v13`, shown on the proof page; nothing has ever removed it):
+Still stored (the tin lantern from the ghost-pair run on mainnet `v1`, shown on the proof page; nothing has ever removed it):
 
 ```
-curl -s "https://rpc.onyx.testnets.gno.land/abci_query?path=%22vm/qobject_json%22&data=0x$(printf '%s' 008d0727332f5424ac9057745683650391c9cb45:64 | xxd -p -c 200)"
+curl -s "https://rpc.gno.land/abci_query?path=%22vm/qobject_json%22&data=0x$(printf '%s' 03528af1272ee61819ad95a37eeff3d092d9bc8c:86 | xxd -p -c 200)"
 ```
 
-Deleted (the brass lantern of the plain-fall run on `v13`, which fell when its rope was cut):
+Deleted (the brass lantern of the plain-fall run on mainnet `v1`, which fell when its rope was cut):
 
 ```
-curl -s "https://rpc.onyx.testnets.gno.land/abci_query?path=%22vm/qobject_json%22&data=0x$(printf '%s' 008d0727332f5424ac9057745683650391c9cb45:46 | xxd -p -c 200)"
+curl -s "https://rpc.gno.land/abci_query?path=%22vm/qobject_json%22&data=0x$(printf '%s' 03528af1272ee61819ad95a37eeff3d092d9bc8c:56 | xxd -p -c 200)"
 ```
 
-The first prints `"Error": null` and a `Data` field (the object, with `RefCount` 1 inside once decoded from base64). The second prints `"Error": { "@type": "/vm.ObjectNotFoundError" }`. To check one of your own cuts, hover a tag on the page to see its full object ID and put that in the same command. These two are on Onyx; the same pair for mainnet goes in the table above once it is live.
+The first prints `"Error": null` and a `Data` field (the object, with `RefCount` 1 inside once decoded from base64). The second prints `"Error": { "@type": "/vm.ObjectNotFoundError" }`. To check one of your own cuts, hover a tag on the page to see its full object ID and put that in the same command. These two are on gno.land mainnet.
 
 ## Play with your own wallet
 
@@ -98,6 +98,8 @@ gnokey maketx call -pkgpath $REALM -func Cut -args <addr> -args 0 $CALL <key>
 # take the rig down and get the deposit back (all but the address's day-count entry, about 0.19 GNOT, kept after the first play)
 gnokey maketx call -pkgpath $REALM -func Reset -args <addr> $CALL <key>
 ```
+
+On gno.land mainnet the same three calls work with `REALM=gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v1` and `-remote https://rpc.gno.land:443 -chainid gnoland-1` in `CALL`; there the fees and the deposit are real GNOT.
 
 The gas limit is about one and a half times the most any call used when measured over levels 1 to 6 and sixty nights of tonight's rigging, each hung over the rig before it: `Hang` at most 17.1 million (11.6 million on the fixed levels), `Cut` at most 12.8 million (9.5 million), `Reset` at most 11.8 million (7.9 million). A `Cut` or `Reset` needs only 20 million or 18 million, and the site's relay asks for exactly those limits; the one number above is the largest. At the node's lowest price (1 ugnot for every 1,000 gas) the limit costs 0.026 GNOT, and the fee given above is twice that.
 
