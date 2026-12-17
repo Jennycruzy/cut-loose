@@ -10,7 +10,7 @@ const fmt = (n) => Number(n).toLocaleString('en-US');
 
 async function main() {
   const data = await (await fetch('../data/receipts.json')).json();
-  $('#net').textContent = `on gno.land · ${NET.label}`;
+  $('#net').textContent = `on ${NET.label}`;
   $('#sourcelink').href = pathLink(NET.realm);
   $('#pkglink').href = pathLink(NET.packagePath);
   evalJSON('Stranded()').then((j) => { const t = strandedText(j.pairs); if (t) { $('#stranded').textContent = t; $('#stranded').hidden = false; } }).catch(() => {});

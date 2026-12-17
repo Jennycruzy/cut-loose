@@ -814,7 +814,7 @@ async function init() {
     startLevel(S.level);
   });
   $('#sourcelink').href = sourceLink('realm');
-  $('#net').textContent = `on gno.land · ${NET.label}`;
+  $('#net').textContent = `on ${NET.label}`;
   ensureToken().catch(() => {});
   $('#record').textContent = recordText();
   S.shapes = {};

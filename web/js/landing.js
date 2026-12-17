@@ -65,7 +65,7 @@ async function codeCard() {
 async function main() {
   $('#sourcelink').href = sourceLink('realm');
   $('#netname').textContent = NET.label;
-  $('#net').textContent = `on gno.land · ${NET.label}`;
+  $('#net').textContent = `on ${NET.label}`;
   codeCard().catch(() => {});
   evalJSON('Stranded()').then((j) => { const t = strandedText(j.pairs); if (t) { $('#stranded').textContent = t; $('#stranded').hidden = false; } }).catch(() => {});
   const data = await (await fetch('data/receipts.json')).json();
