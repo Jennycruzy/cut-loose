@@ -2,7 +2,7 @@
 
 Cut one rope, and gno.land decides what falls. This program never deletes an object: a cut only lets go of a rope, and the chain sweeps away whatever nothing holds any more.
 
-**[Play now, no wallet](https://cutloose.vercel.app)** · [Demo video](https://youtu.be/gSuVMN5C_bU) · [Proof page](https://cutloose.vercel.app/proof/) · [The realm on gno.land mainnet](https://gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v1)
+**[Play now, no wallet](https://cutloose.vercel.app)** · [Demo video](https://youtu.be/OgG7qGtjfOU) · [Proof page](https://cutloose.vercel.app/proof/) · [The realm on gno.land mainnet](https://gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v1)
 
 ## Judges: start here
 
@@ -29,7 +29,7 @@ You are asked to call the drop before you cut: which things will fall? Four thin
 
 ## Demo video
 
-[Watch the demo on YouTube](https://youtu.be/gSuVMN5C_bU) (4 minutes): the problem, a full play on the live site, every rule, and how to check a cut on the chain yourself.
+[Watch the demo on YouTube](https://youtu.be/OgG7qGtjfOU) (under 3 minutes, recorded on gno.land mainnet): the problem, a full play on the live site, every rule, the guided untie, tonight's rigging, and how to check a cut on the chain yourself.
 
 ## Play
 
