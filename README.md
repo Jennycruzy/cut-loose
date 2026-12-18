@@ -83,11 +83,11 @@ The first prints `"Error": null` and a `Data` field (the object, with `RefCount`
 
 The site hangs and cuts through a house key, so a visitor needs no wallet. You can also play the realm directly with your own key, with no help from the site. The realm's rule: the `token` you pass to `Hang`, `Cut` and `Reset` is the rig's key, and for anyone but the house it must be your own address. Your rig lives under that address, you pay for its bytes yourself, and a stranger who passes someone else's token (or acts on a rig that is not theirs) gets `this rig belongs to someone else: use your own address as the key`. A stranger's first hang stores about 7.3 KB (7,278 bytes measured on level 1, about 0.73 GNOT of deposit), so the call needs a deposit allowance. `Reset` gives back almost all of it, but not every byte: on the first play by an address `Cut` freed 1,716 bytes and `Reset` freed 3,638, so 1,924 bytes (about 0.19 GNOT) stay with the address. That is the address's entry in the daily-count table, which by design outlives `Reset` so that taking a rig down does not reset the day's limit. Later plays by the same address balance to within about 20 bytes.
 
-Three calls on the Onyx testnet (replace `<addr>` with your address, which is also the token, and `<key>` with the name of your key in `gnokey`):
+Three calls on gno.land mainnet (replace `<addr>` with your address, which is also the token, and `<key>` with the name of your key in `gnokey`):
 
 ```
-REALM=gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v13
-CALL="-remote https://rpc.onyx.testnets.gno.land:443 -chainid onyx-1 -gas-fee 52000ugnot -gas-wanted 26000000 -max-deposit 2000000ugnot -broadcast"
+REALM=gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v1
+CALL="-remote https://rpc.gno.land:443 -chainid gnoland-1 -gas-fee 52000ugnot -gas-wanted 26000000 -max-deposit 2000000ugnot -broadcast"
 
 # hang level 1 under your address
 gnokey maketx call -pkgpath $REALM -func Hang -args <addr> -args 1 $CALL <key>
@@ -99,7 +99,7 @@ gnokey maketx call -pkgpath $REALM -func Cut -args <addr> -args 0 $CALL <key>
 gnokey maketx call -pkgpath $REALM -func Reset -args <addr> $CALL <key>
 ```
 
-On gno.land mainnet the same three calls work with `REALM=gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v1` and `-remote https://rpc.gno.land:443 -chainid gnoland-1` in `CALL`; there the fees and the deposit are real GNOT.
+On the Onyx testnet the same three calls work with `REALM=gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v13` and `-remote https://rpc.onyx.testnets.gno.land:443 -chainid onyx-1` in `CALL`; there the GNOT comes from the faucet. On mainnet the fees and the deposit are real GNOT.
 
 The gas limit is about one and a half times the most any call used when measured over levels 1 to 6 and sixty nights of tonight's rigging, each hung over the rig before it: `Hang` at most 17.1 million (11.6 million on the fixed levels), `Cut` at most 12.8 million (9.5 million), `Reset` at most 11.8 million (7.9 million). A `Cut` or `Reset` needs only 20 million or 18 million, and the site's relay asks for exactly those limits; the one number above is the largest. At the node's lowest price (1 ugnot for every 1,000 gas) the limit costs 0.026 GNOT, and the fee given above is twice that.
 
