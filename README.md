@@ -2,6 +2,20 @@
 
 Cut one rope, and gno.land decides what falls. This program never deletes an object: a cut only lets go of a rope, and the chain sweeps away whatever nothing holds any more.
 
+**[Play now, no wallet](https://cutloose.vercel.app)** · [Demo video](https://youtu.be/gSuVMN5C_bU) · [Proof page](https://cutloose.vercel.app/proof/) · [The realm on gno.land mainnet](https://gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v1)
+
+## Judges: start here
+
+| What to try | Where | Time | You need |
+|---|---|---|---|
+| Play a level on gno.land mainnet | [cutloose.vercel.app](https://cutloose.vercel.app): Hang, tap what will fall, Cut | 1 min | nothing |
+| See the chain surprise you | Level 3: call the two lanterns, cut rope 0. They stay, because they hold each other | 1 min | nothing |
+| Check a cut on the chain yourself | One `curl` in [Check a cut yourself](#check-a-cut-yourself) | 1 min | a terminal |
+| See every rule run on mainnet | [The proof page](https://cutloose.vercel.app/proof/): blocks, transactions, the chain's answer for every object | 2 min | nothing |
+| See the realm draw itself | [The realm on gnoweb](https://gno.land/r/g1ac5vadt60742hxduwg7rldmhhsgn69yxdwcssc/cutloose/v1) | 1 min | nothing |
+| Play with your own wallet | [Three `gnokey` calls](#play-with-your-own-wallet) | 5 min | a funded key |
+| Run the agreement test against the Gno VM | [Run the tests](#run-the-tests) | 10 min | Go 1.25 and `gno` |
+
 ## What it is
 
 Lanterns, barrels and a chandelier hang in the rafters of a tavern, each on a rope from a hook or from another thing. `Cut` lets go of one rope. The only line in it that lets go of a hold is `*slot = nil`; the program never deletes an object itself. When the transaction ends, the Gno VM deletes every stored object that nothing holds any more.
